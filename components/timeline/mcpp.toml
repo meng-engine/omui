@@ -1,0 +1,45 @@
+# omui.ui.timeline — the timeline every editor shares, as a component
+# (D-86): tracks of clips in exact time (hanim.timeline), a ruler, markers
+# and a playhead; clips selected, moved, trimmed, split and removed by the
+# pointer, the keys or an agent's actions, every edit undone exactly.
+# Contract-first: contract/timeline_editor.contract.xdef.ts becomes the base,
+# builders, stubs and schema when it builds (omui.build.contracts).
+[package]
+namespace   = "omui.ui"
+name        = "timeline"
+version     = "0.1.0"
+description = "A timeline to edit: tracks of clips, a playhead, moves, trims, splits and removals, every edit undone exactly"
+license     = "Apache-2.0"
+repo        = "https://github.com/meng-engine/omui"
+
+[package.metadata.openmui]
+maturity = "stable"  # release plan §2.1: stable, preview or experimental (lint maturity)
+separate = "dependency: hanim.timeline's editing model and its editor, kept out of every application the base components make"
+kind = "component"
+agent = { part = "omui.agent" }
+
+[targets.openmui-ui-timeline]
+kind = "lib"
+
+[build]
+sources  = ["src/*.cppm", "src/*.cpp"]
+cxxflags = ["-ffp-contract=off", "-fno-fast-math"]
+
+[dependencies]
+omui.core = { path = "../../modules/core" }
+omui.view = { path = "../../modules/view" }
+mrender.vector = { git = "https://github.com/meng-engine/mrender", rev = "5f215988ec1d154039e839f9f827d9695df27da9" }
+omui.ui.base = { path = "../base" }
+sunrisepeak.hanim.timeline = { git = "https://github.com/Sunrisepeak/hanim", rev = "f5cffee1a4f3411f17ba7a78747f33f213b8f1d8" }
+
+[build-dependencies]
+omui.build = { path = "../../tools/build", host-module = true }
+openlifa.openmui = { git = "https://github.com/openlifa/openmui", rev = "a4b5610164b8ed3843d895b567d5e9e19ab74374" }  # its registry/: what the contracts are generated against
+
+[dev-dependencies]
+mlibs.text.harfbuzz = { git = "https://github.com/meng-engine/mlibs", rev = "c2c1cb45ef8c40e201b21603bba858907fcc660a" }  # the shaper its tests draw text with (mlibs.text's slot)
+mcpplibs.mtest = "0.11.6"
+mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "c2c1cb45ef8c40e201b21603bba858907fcc660a" }
+omui.host.headless = { path = "../../modules/host/headless" }
+omui.semantic = { path = "../../modules/semantic" }
+mlibs.i18n.cldr = { git = "https://github.com/meng-engine/mlibs", rev = "c2c1cb45ef8c40e201b21603bba858907fcc660a" }

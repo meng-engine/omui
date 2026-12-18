@@ -1,0 +1,54 @@
+# omui.abi — openmui.h implemented (spec §8): the one boundary every
+# language binding is written against. Handles and values cross it, never a
+# C++ type or an exception; text and structured results reach the caller's
+# sink; views are view documents (omui.viewdoc), queries and actions the
+# bus interface's (omui.agent). Its types and declarations are generated
+# from spec/registry/abi.toml (`omui-gen abi`), and a native unit checks every
+# layout against the header.
+[package]
+namespace   = "omui"
+name        = "abi"
+version     = "0.1.0"
+description = "openmui's C ABI (openmui.h): runtimes, view documents, signals, verbs, frames and the semantic tree"
+license     = "Apache-2.0"
+repo        = "https://github.com/meng-engine/omui"
+
+[package.metadata.openmui]
+maturity = "stable"  # release plan §2.1: stable, preview or experimental (lint maturity)
+separate = "library: the C ABI every language binding and plugin uses"
+kind = "runtime"
+agent = { part = "omui.agent" }
+
+[targets.openmui-abi]
+kind = "lib"
+
+[build]
+sources = ["src/*.cppm", "src/*.cpp", "src/generated/*.cppm", "src/native/*.cpp"]
+
+[test]
+# The C++ suite, and a C program that includes openmui.h.
+discover = ["tests/**/*.cpp", "tests/**/*.c"]
+
+[dependencies]
+mrender.text = { git = "https://github.com/meng-engine/mrender", rev = "5f215988ec1d154039e839f9f827d9695df27da9" }
+openlifa.openmui = { git = "https://github.com/openlifa/openmui", rev = "a4b5610164b8ed3843d895b567d5e9e19ab74374" }
+omui.core = { path = "../core" }
+omui.view = { path = "../view" }
+omui.viewdoc = { path = "../viewdoc" }
+omui.semantic = { path = "../semantic" }
+omui.agent = { path = "../agent" }
+mrender.vector = { git = "https://github.com/meng-engine/mrender", rev = "5f215988ec1d154039e839f9f827d9695df27da9" }
+mrender.raster = { git = "https://github.com/meng-engine/mrender", rev = "5f215988ec1d154039e839f9f827d9695df27da9" }
+mlibs.text = { git = "https://github.com/meng-engine/mlibs", rev = "c2c1cb45ef8c40e201b21603bba858907fcc660a" }
+omui.native = { path = "../native" }
+omui.theme = { path = "../theme" }
+nlohmann.json    = "3.12.0"
+mlibs.image = { git = "https://github.com/meng-engine/mlibs", rev = "c2c1cb45ef8c40e201b21603bba858907fcc660a" }  # the PNG reader it installs where none is
+
+[dev-dependencies]
+mcpplibs.mtest = "0.11.6"
+# The test is the program here: it installs the shaper its frames' words are drawn with (terminal design §9 — the
+# library installs none: a program's root chooses its text measure).
+mlibs.text.harfbuzz = { git = "https://github.com/meng-engine/mlibs", rev = "c2c1cb45ef8c40e201b21603bba858907fcc660a" }
+mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "c2c1cb45ef8c40e201b21603bba858907fcc660a" }
+omui.ui.base = { path = "../../components/base" }
