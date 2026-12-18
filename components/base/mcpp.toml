@@ -33,16 +33,16 @@ sources  = ["src/*.cppm", "src/*.cpp", "src/generated/*.cppm", "src/generated/*.
 cxxflags = ["-ffp-contract=off", "-fno-fast-math"]
 
 [dependencies]
-mrender.text = { git = "https://github.com/meng-engine/mrender", rev = "5f215988ec1d154039e839f9f827d9695df27da9" }
-mrender.vector = { git = "https://github.com/meng-engine/mrender", rev = "5f215988ec1d154039e839f9f827d9695df27da9" }  # the window frame's and liquid glass's own drawing
+mrender.text = { git = "https://github.com/meng-engine/mrender", rev = "04e2f7b1860aece5aed472843a4f0484efd0fb06" }
+mrender.vector = { git = "https://github.com/meng-engine/mrender", rev = "04e2f7b1860aece5aed472843a4f0484efd0fb06" }  # the window frame's and liquid glass's own drawing
 omui.core = { path = "../../modules/core" }
 omui.view = { path = "../../modules/view" }
-mlibs.unicode = { git = "https://github.com/meng-engine/mlibs", rev = "c2c1cb45ef8c40e201b21603bba858907fcc660a" }
-mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "c2c1cb45ef8c40e201b21603bba858907fcc660a" }
+mlibs.unicode = { git = "https://github.com/meng-engine/mlibs", rev = "6a7ea13e34882a6718c02ef640ceaac50bbb0750" }
+mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "6a7ea13e34882a6718c02ef640ceaac50bbb0750" }
 # agent_presence shows who holds which part: the claims are the agent kernel's (D-160, D-173).
-mlibs.agent = { git = "https://github.com/meng-engine/mlibs", rev = "c2c1cb45ef8c40e201b21603bba858907fcc660a" }
+mlibs.agent = { git = "https://github.com/meng-engine/mlibs", rev = "6a7ea13e34882a6718c02ef640ceaac50bbb0750" }
 # A drawer let go mid-drag stays or closes by where its fling would come to rest (hanim's glide, B5).
-sunrisepeak.hanim.core = { git = "https://github.com/Sunrisepeak/hanim", rev = "f5cffee1a4f3411f17ba7a78747f33f213b8f1d8" }
+sunrisepeak.hanim.core = { git = "https://github.com/Sunrisepeak/hanim", rev = "13c9de6266d9113fc9f21439341a4a12db54d147" }
 
 [build-dependencies]
 omui.build = { path = "../../tools/build", host-module = true }
@@ -53,11 +53,11 @@ openlifa.openmui = { git = "https://github.com/openlifa/openmui", rev = "a4b5610
 programs = "directory"
 
 [dev-dependencies]
-mlibs.text.harfbuzz = { git = "https://github.com/meng-engine/mlibs", rev = "c2c1cb45ef8c40e201b21603bba858907fcc660a" }  # the shaper its tests draw text with (mlibs.text's slot)
+mlibs.text.harfbuzz = { git = "https://github.com/meng-engine/mlibs", rev = "6a7ea13e34882a6718c02ef640ceaac50bbb0750" }  # the shaper its tests draw text with (mlibs.text's slot)
 mcpplibs.mtest = "0.11.6"
-mrender.text = { git = "https://github.com/meng-engine/mrender", rev = "5f215988ec1d154039e839f9f827d9695df27da9" }
+mrender.text = { git = "https://github.com/meng-engine/mrender", rev = "04e2f7b1860aece5aed472843a4f0484efd0fb06" }
 omui.host.headless = { path = "../../modules/host/headless" }
 # platform_styles_test: the platform packs (fluent, cupertino, material) over the components.
 omui.theme = { path = "../../modules/theme" }
 # window_test: the window's strings in every language.
-mlibs.i18n.cldr = { git = "https://github.com/meng-engine/mlibs", rev = "c2c1cb45ef8c40e201b21603bba858907fcc660a" }
+mlibs.i18n.cldr = { git = "https://github.com/meng-engine/mlibs", rev = "6a7ea13e34882a6718c02ef640ceaac50bbb0750" }

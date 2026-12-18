@@ -32,15 +32,15 @@ sources = ["src/*.cppm", "src/*.cpp"]
 cxxflags = ["-O2"]  # its checks read and compare large pages, pictures and reports
 
 [dependencies]
-mlibs.devtools = { git = "https://github.com/meng-engine/mlibs", rev = "c2c1cb45ef8c40e201b21603bba858907fcc660a" }  # the common commands and what the steps share (run, lead, gpu)
+mlibs.devtools = { git = "https://github.com/meng-engine/mlibs", rev = "6a7ea13e34882a6718c02ef640ceaac50bbb0750" }  # the common commands and what the steps share (run, lead, gpu)
 nlohmann.json    = "3.12.0"
 marzer.tomlplusplus = "3.4.0"  # a rendered template's manifest read as TOML
-mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "c2c1cb45ef8c40e201b21603bba858907fcc660a" }  # mlibs.http: the test page's server; mlibs.hash: bench apps' pictures
-mlibs.image = { git = "https://github.com/meng-engine/mlibs", rev = "c2c1cb45ef8c40e201b21603bba858907fcc660a" }  # atspi's and the window's pictures
-mlibs.delivery = { git = "https://github.com/meng-engine/mlibs", rev = "c2c1cb45ef8c40e201b21603bba858907fcc660a" }  # gzip and the kinds a host compresses: the site served as Pages serves it
+mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "6a7ea13e34882a6718c02ef640ceaac50bbb0750" }  # mlibs.http: the test page's server; mlibs.hash: bench apps' pictures
+mlibs.image = { git = "https://github.com/meng-engine/mlibs", rev = "6a7ea13e34882a6718c02ef640ceaac50bbb0750" }  # atspi's and the window's pictures
+mlibs.delivery = { git = "https://github.com/meng-engine/mlibs", rev = "6a7ea13e34882a6718c02ef640ceaac50bbb0750" }  # gzip and the kinds a host compresses: the site served as Pages serves it
 mcpplibs.cmdline = "0.6.0"
 mcpplibs.os      = "0.4.14"
-mcpplibs.mpal = { git = "https://github.com/meng-engine/mpal", rev = "6a0fac7562e169aa015e89feb3c7d1b85e94ac31" }  # its D-Bus: atspi speaks AT-SPI with it
+mcpplibs.mpal = { git = "https://github.com/meng-engine/mpal", rev = "7f5d61a1e320dfd447a99e5a331dff1e326094b1" }  # its D-Bus: atspi speaks AT-SPI with it
 
 [test]
 programs = "directory"  # tests/devtools/: one program, each file run and filtered as before
