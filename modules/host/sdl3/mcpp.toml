@@ -48,7 +48,7 @@ software-present = { forward = ["compat.sdl3/no-render-accelerated"] }
 
 [dependencies]
 # The system's notifications (mpal: the OS's services above mcpplibs.os).
-mcpplibs.mpal = { git = "https://github.com/meng-engine/mpal", rev = "0bc73a82569b304b547c6cbc1d80e1738cb7c92e" }
+mcpplibs.mpal = { git = "https://github.com/meng-engine/mpal", rev = "643962f2977804e5c7028fc3cf33346aec74d1d2" }
 mrender.text = { git = "https://github.com/meng-engine/mrender", rev = "ce98fe6bf23e13926e29440c5d75631c526346cd" }
 omui.core = { path = "../../core" }
 omui.view = { path = "../../view" }
