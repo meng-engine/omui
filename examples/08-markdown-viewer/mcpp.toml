@@ -28,7 +28,7 @@ main = "src/main.cpp"
 sources = ["src/*.cppm", "src/*.cpp"]
 
 [dependencies]
-mlibs.text.fonts = { git = "https://github.com/meng-engine/mlibs", rev = "4b8b08a29287d721593454affc4a50c509df74eb" }  # every script it shows carried with it (D-214)
+mlibs.text.fonts = { git = "https://github.com/meng-engine/mlibs", rev = "dd800fbf4c9d9ed8a5dcb4b58359e03c866e28e7" }  # every script it shows carried with it (D-214)
 omui.sdk = { path = "../../modules/sdk" }
 omui.ui.markdown = { path = "../../components/markdown" }
 mcpplibs.os         = "0.4.14"
@@ -36,4 +36,4 @@ mcpplibs.cmdline    = "0.6.0"
 
 [dev-dependencies]
 mcpplibs.mtest = "0.11.6"
-mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "4b8b08a29287d721593454affc4a50c509df74eb" }
+mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "dd800fbf4c9d9ed8a5dcb4b58359e03c866e28e7" }

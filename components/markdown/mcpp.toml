@@ -45,12 +45,12 @@ views = { sources = ["src/views/*.cppm", "src/views/*.cpp"] }
 omui.viewdoc = { path = "../../modules/viewdoc" }
 
 [dependencies]
-mlibs.compose = { git = "https://github.com/meng-engine/mlibs", rev = "4b8b08a29287d721593454affc4a50c509df74eb" }  # the slot of who runs a block of code
-mrender.text = { git = "https://github.com/meng-engine/mrender", rev = "2097eabccb1e747d9432685074154e83e9d4cba0" }
-mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "4b8b08a29287d721593454affc4a50c509df74eb" }
+mlibs.compose = { git = "https://github.com/meng-engine/mlibs", rev = "dd800fbf4c9d9ed8a5dcb4b58359e03c866e28e7" }  # the slot of who runs a block of code
+mrender.text = { git = "https://github.com/meng-engine/mrender", rev = "ce98fe6bf23e13926e29440c5d75631c526346cd" }
+mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "dd800fbf4c9d9ed8a5dcb4b58359e03c866e28e7" }
 omui.core = { path = "../../modules/core" }
 omui.view = { path = "../../modules/view" }
-mlibs.markdown = { git = "https://github.com/meng-engine/mlibs", rev = "4b8b08a29287d721593454affc4a50c509df74eb" }
+mlibs.markdown = { git = "https://github.com/meng-engine/mlibs", rev = "dd800fbf4c9d9ed8a5dcb4b58359e03c866e28e7" }
 
 [build-dependencies]
 omui.build = { path = "../../tools/build", host-module = true }

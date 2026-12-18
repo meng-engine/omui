@@ -192,12 +192,18 @@ struct Player::Impl {
         return true;
     }
 
+    // The code a script runs: its edit not committed, or its file's. A save of the script drops its edit first; a
+    // module saved under it runs it again and keeps the edit.
+    std::expected<std::string, Failure> script_code(const File& f) {
+        if (const auto edit = edited.find(name(f.path)); edit != edited.end()) return compiled(f, edit->second);
+        if (f.lang->load) return f.lang->load(full(f.path));
+        auto text = read_file(full(f.path));
+        if (!text) return std::unexpected(Failure{mlibs::error::Kind::not_found, "cannot be read"});
+        return *text;
+    }
+
     bool run(File& f, bool again) {
-        auto code = f.lang->load ? f.lang->load(full(f.path)) : [&]() -> std::expected<std::string, Failure> {
-            auto t = read_file(full(f.path));
-            if (!t) return std::unexpected(Failure{mlibs::error::Kind::not_found, "cannot be read"});
-            return *t;
-        }();
+        auto code = script_code(f);
         if (!code) {
             problem(std::format("{}: {}", name(f.path), code.error()));
             return false;
@@ -307,11 +313,7 @@ struct Player::Impl {
             if (!ok) fail(name(f.path), problems.size() > said ? problems.back() : std::string("not reloaded"));
         }
         for (File* f : scripts) {
-            auto code = f->lang->load ? f->lang->load(full(f->path)) : [&]() -> std::expected<std::string, Failure> {
-                auto text = read_file(full(f->path));
-                if (!text) return std::unexpected(Failure{mlibs::error::Kind::not_found, "cannot be read"});
-                return *text;
-            }();
+            auto code = script_code(*f);
             if (!code) {
                 fail(name(f->path), code.error().text());
                 continue;
@@ -507,7 +509,12 @@ Player::Player(Runtime& runtime, Manifest manifest, std::vector<Language> langua
     });
 }
 
-Player::~Player() { impl_->rt.set_source_reloader({}); }
+// The designer goes first, while the player is whole: it stands on the player and takes its verbs back through it.
+// From the Impl's own destructor it would reach a player whose `impl_` libc++'s unique_ptr has already let go of.
+Player::~Player() {
+    impl_->designer.reset();
+    impl_->rt.set_source_reloader({});
+}
 
 Status Player::start() {
     mlibs::trace::Span span("player.start", "player");
