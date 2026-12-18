@@ -7,7 +7,7 @@ Its operations are its catalog's, [`omui.ops.xdef.ts`](omui.ops.xdef.ts)
 (convergence plan §10.3): `ops-gen` makes the protocol's table
 (`omui::agent::catalog`, effects and admission from it), the CLI/MCP listing
 and the reference in `src/catalog/`; how an Agent works with it is
-[`skill.omui.md`](skill.omui.md).
+[`omui.ops.md`](src/catalog/omui.ops.md).
 
 - `Protocol` — one request per line (`describe`, `snapshot`, `changes`,
   `find`, `act`, `invoke`, `undo`, `redo`, `history`, `transaction`, `wait`,
@@ -15,8 +15,9 @@ and the reference in `src/catalog/`; how an Agent works with it is
   `result`; `"re"` correlates records with requests; `wait` answers when the
   condition holds (checked after every frame) or times out with exit code 3;
   `act` applies the effect rules (`needs-answer`, exit code 2) and records the
-  actor (`agent:planner;via=person:alice`) in the runtime's journal. Errors
-  carry hints that show the correct form.
+  actor (`agent:planner;via=person:alice`) in the runtime's journal. An error
+  carries what helps: a request of the correct form, to send as it is, in
+  `next` (with why), or a step that is no request, in words (openas's `hint`).
 - Undo, transactions, dry runs (S-12, S-13): `undo` / `redo` take back or
   put forward a step of a scope's history (`"scope"`, default the window),
   `history` lists it, `transaction` performs `steps` as one step (the first
@@ -58,7 +59,7 @@ Depends on `omui.core`, `omui.view`, `omui.semantic`, `openmui.trace` and `mcppl
 
 The interface is the model the other engines' subjects are written after, and is itself a `Subject` of the agent kernel ([mlibs.agent](https://github.com/meng-engine/mlibs/blob/main/modules/base/agent); D-173): `InterfaceSubject`, `ui`. It adds no operation and changes none — `ui.snapshot` is the protocol's `snapshot`, decided by the runtime's own access as ever, answered in the same records. What is new is where it is found: `ProcessSession` — a connection's conversation with an application — speaks `openmui.tree@0.1` as it always did and, on the same lines, the kernel's requests for everything the process holds: `subjects`, `describe` a subject or an operation, any operation by its whole name (`ui.find`, `world.observe`, `frame.at`). The two cannot be taken for each other: the protocol's requests have no dot in their names. What else the process holds is the runtime's (`Runtime::add_subject`; a component through `Services::add_subject`): a game shown in a viewport, the host's frame.
 
-Its operations are [omui.ops.xdef.ts](omui.ops.xdef.ts); how to use them, [skill.omui.md](skill.omui.md).
+Its operations are [omui.ops.xdef.ts](omui.ops.xdef.ts); how to use them, [omui.ops.md](src/catalog/omui.ops.md).
 
 | | |
 |---|---|
@@ -78,6 +79,6 @@ The agent contract's suite ([mlibs.agent.cts](https://github.com/meng-engine/mli
 
 ## The slot a host reaches it through
 
-A host does not make the endpoint or call the captures by name: it reads the slot `omui.agent.endpoint` (`omui::agent::endpoint_slot`, `EndpointService`, `Served`; [`mlibs.compose`](https://github.com/meng-engine/mlibs/blob/main/modules/base/compose), a preview, `lower` in the manifest) and calls through its table. `omui::agent::install()` installs this package's own endpoint and captures there — the provider lives with its owner, there being no dependency to keep apart — and only a program's root calls it (`omui.sdk`, by its feature `agent`, in the worlds `app` and `full`). A program that installs none serves no agent and has no captures, as a platform without local endpoints does not. Reached through the slot: the desktop host and the headless host (their endpoints and what those capture), and omui.sdk (an application's background tasks, a replay's two hashes); `omui::run` installs what the program was built with before it makes a host. Still by name: the Web's host, and omui.sdk's runtime generation. Example 01 built without the surface is 1.19 MB smaller.
+A host does not make the endpoint or call the captures by name: it reads the slot `omui.agent.endpoint` (`omui::agent::endpoint_slot`, `EndpointService`, `Served`; [`mlibs.compose`](https://github.com/meng-engine/mlibs/blob/main/modules/base/compose), a preview, `lower` in the manifest) and calls through its table. `omui::agent::install()` installs this package's own endpoint and captures there — the provider lives with its owner, there being no dependency to keep apart — and only a program's root calls it (`omui.sdk`, by its feature `agent`, in the worlds `app` and `full`). A program that installs none serves no agent and has no captures, as a platform without local endpoints does not. Reached through the slot: the desktop host and the headless host (their endpoints and what those capture), and omui.sdk (an application's background jobs, a replay's two hashes); `omui::run` installs what the program was built with before it makes a host. Still by name: the Web's host, and omui.sdk's runtime generation. Example 01 built without the surface is 1.19 MB smaller.
 
 The captures are a slot of their own, `omui.agent.captures` (`CaptureService`, `captures()`): the display list as SVG over a region (its islands drawn by the CPU renderer), pixels as PNG and back, a picture's hash — what the hosts that draw pixels capture with, and what the protocol reads a reload's pictures and a recording's expected pixels by. `install()` installs the endpoint and the captures; `install_endpoint()` the endpoint alone, for a program that draws no pixels (a terminal's: terminal design §9 step ③), which then carries no PNG coder, SVG writer or renderer — a capture there says it has no pixels, a recording expects its tree alone.

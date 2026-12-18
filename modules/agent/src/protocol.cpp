@@ -113,11 +113,28 @@ Value pipeline_value(Runtime& rt) {
     return v;
 }
 
-Envelope invalid(std::string message, std::string_view hint = {}) {
-    Envelope e;
+// What helps, as openas's envelope and the tool kernel's carry it: a step that is a request, in `next` with why
+// (sent as it is); a step that is none, in words (`hint`).
+Value helps(std::string_view step, std::string_view why) {
     Value extra;
-    if (!hint.empty()) extra.set("hint", hint);
-    e.error(spec::error_code::invalid_argument, message, std::move(extra)).result(spec::exit_code::failure);
+    if (step.empty()) return extra;
+    if (auto request = parse_json(step); request && request->map() && request->get("op")) {
+        Value way;
+        way.set("why", why).set("request", std::move(*request));
+        extra.set("next", Value(Value::List{std::move(way)}));
+    } else
+        extra.set("hint", step);
+    return extra;
+}
+
+// What usually follows an answer, at run time: requests to send as they are, each with why (openas §6.6), on the
+// result; the protocol's own names, which it answers to.
+Value way(std::string_view why, Value request) { return Value{}.set("why", why).set("request", std::move(request)); }
+Value next_of(Value::List ways) { return Value{}.set("next", Value(std::move(ways))); }
+
+Envelope invalid(std::string message, std::string_view step = {}) {
+    Envelope e;
+    e.error(spec::error_code::invalid_argument, message, helps(step, "a request of it that is well formed")).result(spec::exit_code::failure);
     return e;
 }
 
@@ -429,9 +446,7 @@ void Protocol::request(std::string_view line, const Reply& reply) {
     mlibs::trace::Span span("request", "agent");
     auto req = parse_json(line);
     if (!req) {
-        send(reply, invalid(std::format("the request is not JSON: {}", req.error().text()),
-                            R"(one JSON object per line, e.g. {"op":"snapshot"})"),
-             {});
+        send(reply, invalid(std::format("the request is not JSON: {}; a request is one JSON object a line", req.error().text()), R"({"op":"snapshot"})"), {});
         return;
     }
     if (!req->map()) {
@@ -481,6 +496,16 @@ Envelope Protocol::handle(const Value& req, const Value& re, const Reply& reply,
         for (const auto& entry : catalog) ops.emplace_back(wire_name(entry));
         Value d;
         d.set("interface", interface_name).set("spec", spec::version).set("app", options_.app).set("operations", Value(std::move(ops)));
+        // What the endpoint is and the tasks to begin with (D-186), as the tool kernel's `describe` gives a catalog's
+        // guide: an agent that knows nothing of it reads where to start here, not only the operations' names.
+        d.set("about", std::string(guide.about));
+        Value::List tasks;
+        for (const mlibs::control::Task& task : guide.tasks) {
+            Value::List steps;
+            for (const std::string_view step : task.steps) steps.push_back(parse_json(step).value_or(Value{}));
+            tasks.push_back(Value{}.set("name", std::string(task.name)).set("summary", std::string(task.summary)).set("steps", Value(std::move(steps))));
+        }
+        d.set("tasks", Value(std::move(tasks)));
         d.set("revision", static_cast<std::int64_t>(runtime_.semantic_revision()));
         d.set("capture", static_cast<bool>(options_.capture));
         const auto state = runtime_.agent_access().effective(session_.get());
@@ -556,8 +581,17 @@ Envelope Protocol::handle(const Value& req, const Value& re, const Reply& reply,
         auto query = semantic::Query::parse(*q);
         if (!query) return invalid(query.error().message);
         Value::List nodes;
-        for (const spec::SemanticNode& n : tree_.find(*query)) nodes.push_back(spec::to_value(n));
-        return e.data(Value{}.set("nodes", Value(std::move(nodes)))).result(spec::exit_code::success);
+        const auto found = tree_.find(*query);
+        for (const spec::SemanticNode& n : found) nodes.push_back(spec::to_value(n));
+        // What follows: the first one acted on (its first action) and seen as drawn; nothing found, the tree to ask again.
+        Value::List ways;
+        if (found.empty()) ways.push_back(way("what there is, to ask for otherwise", Value{}.set("op", "snapshot")));
+        else {
+            const spec::SemanticNode& first = found.front();
+            if (!first.actions.empty()) ways.push_back(way("the first found, its first action", Value{}.set("op", "act").set("node", first.id).set("action", first.actions.front().name)));
+            ways.push_back(way("the first found, as drawn", Value{}.set("op", "capture").set("node", first.id)));
+        }
+        return e.data(Value{}.set("nodes", Value(std::move(nodes)))).result(spec::exit_code::success, next_of(std::move(ways)));
     }
     if (op == "act" && req.get("steps")) {
         // Several actions in order, in one request (C7): each as `act` alone — its own effect, answer and history —
@@ -794,7 +828,9 @@ Envelope Protocol::handle(const Value& req, const Value& re, const Reply& reply,
         Value d;
         d.set("format", "png").set("bounds", Value(Value::List{Value(region.x), Value(region.y), Value(region.width), Value(region.height)}));
         d.set("base64", mlibs::base64::encode(*png));
-        return e.data(std::move(d)).result(spec::exit_code::success);
+        // What follows a picture: which node drew a place of it (its middle), and why it is there.
+        const Value middle(Value::List{Value(region.x + region.width / 2), Value(region.y + region.height / 2)});
+        return e.data(std::move(d)).result(spec::exit_code::success, next_of({way("which node drew its middle, and the steps that put it there", Value{}.set("op", "drew").set("at", middle))}));
     }
     if (op == "input") {
         // A person's input, as their devices give it, delivered a frame at a
@@ -1183,10 +1219,13 @@ Envelope Protocol::handle(const Value& req, const Value& re, const Reply& reply,
         d.set("slow_frame_ms", o.slow_frame_ms);
         return e.data(std::move(d)).result(spec::exit_code::success);
     }
+    // Not one of them: their names in words, and the request that describes them.
     std::string known;
     for (const auto& entry : catalog) known += std::format("{}{}", known.empty() ? "" : ", ", wire_name(entry));
-    return invalid(op.empty() ? std::string("a request names its operation in `op`") : std::format("no operation `{}`", op),
-                   std::format("operations: {}", known));
+    Value extra = helps(R"({"op":"describe"})", "what this application is, its operations and the tasks to begin with");
+    extra.set("hint", std::format("operations: {}", known));
+    return e.error(spec::error_code::invalid_argument, op.empty() ? std::string("a request names its operation in `op`") : std::format("no operation `{}`", op), std::move(extra))
+        .result(spec::exit_code::failure);
 }
 
 std::optional<AgentInput> Protocol::take_input() {

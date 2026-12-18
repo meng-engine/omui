@@ -270,7 +270,11 @@ UTest cases{"viewdoc", [] {
         diagnoses(view_of(R"j({"type": "button", "id": "a b"})j"), "id", "is not an id", 0, 0, "S-8");
         diagnoses(view_of(R"j({"type": "row", "children": [{"type": "button", "id": "x"}, {"type": "button", "id": "x"}]})j"), "duplicate-id",
                   "two children are named `x`");
-        diagnoses(view_of(R"j({"type": "row", "children": [{"type": "button", "props": {"text": "Go"}}]})j"), "missing-id", "has no id");
+        diagnoses(view_of(R"j({"type": "row", "children": [{"type": "button", "props": {"text": "Go"}}]})j"), "explicit-ids", "has no id");
+        // A runtime property's word outside its closed set (spec V-5), with the word meant; a node's own `align` is its own.
+        diagnoses(view_of(R"j({"type": "column", "props": {"justify": "space-between"}})j"), "closed-set-words", "`justify` is `space-between`, none of its set", 0, 0,
+                  "`space_between`");
+        diagnoses(view_of(R"j({"type": "column", "props": {"position": "fixed"}})j"), "closed-set-words", "none of its set (relative absolute)");
         diagnoses(view_of(R"j({"type": "column", "children": [{"for": "n", "in": "notes", "body": [{"type": "text"}]}]})j"), "unknown-model",
                   "`notes`");
         diagnoses(view_of(R"j({"type": "column", "children": [{"for": "n", "in": "notes", "body": [{"type": "text", "id": "t"}]}]})j",
@@ -678,7 +682,8 @@ UTest cases{"viewdoc", [] {
         }
         set_log_level(level);
         expect(loaded > 20) << std::format("{} loaded", loaded);
-        expect(eq(h.hex(), std::string("02819cb2dcd45461")));
+        // The diagnostics' codes are hashed: the rule names since A5 (`explicit-ids`, `closed-set-words`).
+        expect(eq(h.hex(), std::string("53208173b7b07ad0")));
     };
 
     "a slot no code fills is an outlet: a view mounted under its name shows there, before or after"_test = [] {

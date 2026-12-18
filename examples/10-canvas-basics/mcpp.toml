@@ -31,8 +31,8 @@ sources = ["src/*.cppm", "src/*.cpp"]
 
 [dependencies]
 mcpplibs.cmdline = "0.6.0"
-mrender.text = { git = "https://github.com/meng-engine/mrender", rev = "ce98fe6bf23e13926e29440c5d75631c526346cd" }
-mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "dd800fbf4c9d9ed8a5dcb4b58359e03c866e28e7" }
+mrender.text = { git = "https://github.com/meng-engine/mrender", rev = "06e5ee33a8da7daa0fe1699cf6f2bc8baadcd86e" }
+mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "9a1b1cc3620b99955241ed8a22886757640dba60" }
 omui.sdk = { path = "../../modules/sdk" }
 omui.ui.canvas = { path = "../../components/canvas" }
 

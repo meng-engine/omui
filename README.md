@@ -36,7 +36,7 @@ ui.column({.padding = 24, .gap = 12}, [&] {
 
 ## Agent surface
 
-Every application is a subject `ui` at its agent endpoint ([omui.agent](modules/agent)): the tree as snapshots and deltas, queries, actions, waits and checks, region pixels and SVG, `ui.timeline` and `ui.explain` for causes, transactions and dry runs, decided by openas. Catalogs: [omui.ops.xdef.ts](modules/agent/omui.ops.xdef.ts), [tasks](modules/agent/tasks.ops.xdef.ts), [generate](modules/agent/generate.ops.xdef.ts); the command `omui` and `omui mcp` offer them; `describe` answers first. Skill: [agent/skill.omui.md](modules/agent/skill.omui.md).
+Every application is a subject `ui` at its agent endpoint ([omui.agent](modules/agent)): the tree as snapshots and deltas, queries, actions, waits and checks, region pixels and SVG, `ui.timeline` and `ui.explain` for causes, transactions and dry runs, decided by openas. Catalogs: [omui.ops.xdef.ts](modules/agent/omui.ops.xdef.ts), [jobs](modules/agent/jobs.ops.xdef.ts), [generate](modules/agent/generate.ops.xdef.ts); the command `omui` and `omui mcp` offer them; `describe` answers first. Tasks: [omui.ops.md](modules/agent/src/catalog/omui.ops.md).
 
 ## Packages
 

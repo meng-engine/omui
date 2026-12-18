@@ -54,6 +54,18 @@ int operate_running(std::vector<std::string> words, const Transport& send, std::
 // `omui agent …` (agent.cpp): an application by its endpoint's name (in `dir`, else the per-user directory), with the
 // catalogs `more` carries beside the protocol's — what `mstudio agent` runs with its designer's.
 int agent(std::vector<std::string> words, const std::optional<std::string>& dir, std::ostream& out, std::ostream& err, std::span<const Verbs> more = {});
+// What a program with that command carries of a running application (G3): the protocol's catalogs and those `more`
+// carries, each a subject its session describes and finds (SessionOptions::carried), sent through
+// `<program> agent <operation> <app>`.
+class Reached {
+public:
+    explicit Reached(std::string_view program, std::span<const Verbs> more = {});
+    [[nodiscard]] std::vector<mlibs::agent::Carried> carried() const;
+
+private:
+    std::vector<std::unique_ptr<mlibs::agent::CatalogSubject>> subjects_;
+    std::string                                                through_;
+};
 // `omui mcp` (agent.cpp): the MCP server on this process's standard streams, until they end, with the verbs `more`
 // carries listed as tools beside the protocol's — what `mstudio mcp` runs with its designer's.
 int serve_mcp(const mlibs::agent::Arguments& a, std::ostream& err, std::span<const Verbs> more = {});
@@ -98,8 +110,8 @@ struct Found {
 int report(const std::vector<Found>& found, std::size_t files, bool json, std::ostream& out, std::ostream& err);
 // `omui check` with no files: the project here (typecheck.cpp).
 int check_project(bool json, bool portable, std::ostream& out, std::ostream& err);
-// omui.describe: the project's API (typecheck.cpp), also written as llms.txt to `llms` when given.
-int describe(const std::optional<std::string>& llms, std::ostream& out, std::ostream& err);
+// omui.api: the project's API (typecheck.cpp), also written as llms.txt to `llms` when given.
+int api(const std::optional<std::string>& llms, std::ostream& out, std::ostream& err);
 // omui.fmt and omui.schema: view documents in the canonical format; their JSON Schema.
 int fmt(const mlibs::agent::Arguments& a, std::ostream& out, std::ostream& err);
 int schema(const mlibs::agent::Arguments& a, std::ostream& out, std::ostream& err);

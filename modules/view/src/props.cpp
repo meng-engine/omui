@@ -107,11 +107,59 @@ std::optional<E> choose(std::string_view s, const std::array<std::pair<std::stri
     return std::nullopt;
 }
 
+// A word of a property's closed set, or its fallback with a warning that names the set and the word meant (D-186: a
+// refusal says the way out). Before, a word not in the set was the fallback in silence: a script's
+// `justify: "space-between"` (CSS's spelling) laid its column out as `start`, and nothing said why.
+template <class E, std::size_t N>
+E chosen(std::string_view property, const Value& value, const std::array<std::pair<std::string_view, E>, N>& table, E fallback) {
+    const std::string_view word = value.as_string();
+    if (const auto found = choose(word, table)) return *found;
+    std::string words, fallen = "its default";
+    for (const auto& [name, each] : table) {
+        words += std::format("{}`{}`", words.empty() ? "" : ", ", name);
+        if (each == fallback && fallen == "its default") fallen = std::format("`{}`", name);
+    }
+    std::string underscored(word);
+    std::ranges::replace(underscored, '-', '_');
+    const std::string meant = underscored != word && choose(underscored, table) ? std::format(" — `{}`?", underscored) : std::string();
+    warn("`{}`: `{}` is none of {}{}; {} is used", property, word, words, meant, fallen);
+    return fallback;
+}
+
+// The closed sets of the layout and input properties (spec V-5): the words read here, and with them the sets
+// `runtime_closed_sets` gives the schema and the documents' checks — one table each.
 constexpr std::array<std::pair<std::string_view, mlibs::layout::Align>, 7> aligns{{
     {"auto", mlibs::layout::Align::auto_}, {"start", mlibs::layout::Align::start}, {"end", mlibs::layout::Align::end},
     {"center", mlibs::layout::Align::center}, {"stretch", mlibs::layout::Align::stretch}, {"baseline", mlibs::layout::Align::baseline},
     {"flex_start", mlibs::layout::Align::start},
 }};
+constexpr std::array<std::pair<std::string_view, mlibs::layout::Direction>, 4> directions{
+    {{"row", mlibs::layout::Direction::row}, {"column", mlibs::layout::Direction::column}, {"row_reverse", mlibs::layout::Direction::row_reverse}, {"column_reverse", mlibs::layout::Direction::column_reverse}}};
+constexpr std::array<std::pair<std::string_view, mlibs::layout::Wrap>, 3> wraps{{{"no_wrap", mlibs::layout::Wrap::no_wrap}, {"wrap", mlibs::layout::Wrap::wrap}, {"wrap_reverse", mlibs::layout::Wrap::wrap_reverse}}};
+constexpr std::array<std::pair<std::string_view, mlibs::layout::Justify>, 6> justifies{
+    {{"start", mlibs::layout::Justify::start}, {"end", mlibs::layout::Justify::end}, {"center", mlibs::layout::Justify::center}, {"space_between", mlibs::layout::Justify::space_between},
+     {"space_around", mlibs::layout::Justify::space_around}, {"space_evenly", mlibs::layout::Justify::space_evenly}}};
+constexpr std::array<std::pair<std::string_view, mlibs::layout::Position>, 2> positions{{{"relative", mlibs::layout::Position::relative}, {"absolute", mlibs::layout::Position::absolute}}};
+constexpr std::array<std::pair<std::string_view, mlibs::layout::Display>, 4> displays{{{"flex", mlibs::layout::Display::flex}, {"grid", mlibs::layout::Display::grid}, {"stack", mlibs::layout::Display::stack}, {"none", mlibs::layout::Display::none}}};
+constexpr std::array<std::pair<std::string_view, mlibs::layout::Overflow>, 3> overflows{{{"visible", mlibs::layout::Overflow::visible}, {"clip", mlibs::layout::Overflow::clip}, {"scroll", mlibs::layout::Overflow::scroll}}};
+constexpr std::array<std::pair<std::string_view, mlibs::layout::GridFlow>, 2> grid_flows{{{"row", mlibs::layout::GridFlow::row}, {"column", mlibs::layout::GridFlow::column}}};
+// `pointer_events`: whether it and its children are hit (`auto`), neither (`none`), or only its children.
+constexpr std::array<std::string_view, 3> pointer_words{"auto", "none", "children"};
+
+template <class E, std::size_t N>
+consteval std::array<std::string_view, N> words_of(const std::array<std::pair<std::string_view, E>, N>& table) {
+    std::array<std::string_view, N> out{};
+    for (std::size_t index = 0; index < N; ++index) out[index] = table[index].first;
+    return out;
+}
+constexpr auto align_words = words_of(aligns);
+constexpr auto direction_words = words_of(directions);
+constexpr auto wrap_words = words_of(wraps);
+constexpr auto justify_words = words_of(justifies);
+constexpr auto position_words = words_of(positions);
+constexpr auto display_words = words_of(displays);
+constexpr auto overflow_words = words_of(overflows);
+constexpr auto grid_flow_words = words_of(grid_flows);
 
 mlibs::layout::GridLine to_grid_line(const Value& v, mlibs::layout::GridLine current) {
     if (v.is_number()) return mlibs::layout::GridLine::at(static_cast<std::int16_t>(v.as_int()), current.span);
@@ -177,46 +225,25 @@ void apply_layout(mlibs::layout::Style& s, std::string_view k, const Value& v, c
     else if (k == "gap") s.row_gap = s.column_gap = to_space(v, theme);
     else if (k == "row_gap") s.row_gap = to_space(v, theme);
     else if (k == "column_gap") s.column_gap = to_space(v, theme);
-    else if (k == "direction") {
-        constexpr std::array<std::pair<std::string_view, Direction>, 4> t{
-            {{"row", Direction::row}, {"column", Direction::column}, {"row_reverse", Direction::row_reverse},
-             {"column_reverse", Direction::column_reverse}}};
-        s.direction = choose(v.as_string(), t).value_or(Direction::row);
-    } else if (k == "wrap") {
-        if (v.type() == Value::Type::boolean) s.wrap = v.as_bool() ? Wrap::wrap : Wrap::no_wrap;
-        else {
-            constexpr std::array<std::pair<std::string_view, Wrap>, 3> t{
-                {{"no_wrap", Wrap::no_wrap}, {"wrap", Wrap::wrap}, {"wrap_reverse", Wrap::wrap_reverse}}};
-            s.wrap = choose(v.as_string(), t).value_or(Wrap::no_wrap);
-        }
-    } else if (k == "justify") {
-        constexpr std::array<std::pair<std::string_view, Justify>, 6> t{
-            {{"start", Justify::start}, {"end", Justify::end}, {"center", Justify::center},
-             {"space_between", Justify::space_between}, {"space_around", Justify::space_around},
-             {"space_evenly", Justify::space_evenly}}};
-        s.justify = choose(v.as_string(), t).value_or(Justify::start);
-    } else if (k == "align" || k == "align_items") s.align_items = choose(v.as_string(), aligns).value_or(Align::stretch);
-    else if (k == "align_content") s.align_content = choose(v.as_string(), aligns).value_or(Align::start);
-    else if (k == "align_self") s.align_self = choose(v.as_string(), aligns).value_or(Align::auto_);
-    else if (k == "justify_self") s.justify_self = choose(v.as_string(), aligns).value_or(Align::auto_);
+    else if (k == "direction") s.direction = chosen(k, v, directions, Direction::row);
+    else if (k == "wrap") s.wrap = v.type() == Value::Type::boolean ? (v.as_bool() ? Wrap::wrap : Wrap::no_wrap) : chosen(k, v, wraps, Wrap::no_wrap);
+    else if (k == "justify") s.justify = chosen(k, v, justifies, Justify::start);
+    else if (k == "align" || k == "align_items") s.align_items = chosen(k, v, aligns, Align::stretch);
+    else if (k == "align_content") s.align_content = chosen(k, v, aligns, Align::start);
+    else if (k == "align_self") s.align_self = chosen(k, v, aligns, Align::auto_);
+    else if (k == "justify_self") s.justify_self = chosen(k, v, aligns, Align::auto_);
     else if (k == "grow") s.grow = static_cast<float>(v.as_double());
     else if (k == "shrink") s.shrink = static_cast<float>(v.as_double(1));
     else if (k == "basis") s.basis = to_length(v, theme);
-    else if (k == "position") s.position = v.as_string() == "absolute" ? Position::absolute : Position::relative;
+    else if (k == "position") s.position = chosen(k, v, positions, Position::relative);
     else if (k == "left") s.left = to_length(v, theme);
     else if (k == "top") s.top = to_length(v, theme);
     else if (k == "right") s.right = to_length(v, theme);
     else if (k == "bottom") s.bottom = to_length(v, theme);
     else if (k == "aspect_ratio") s.aspect_ratio = static_cast<float>(v.as_double());
-    else if (k == "display") {
-        constexpr std::array<std::pair<std::string_view, Display>, 4> t{
-            {{"flex", Display::flex}, {"grid", Display::grid}, {"stack", Display::stack}, {"none", Display::none}}};
-        s.display = choose(v.as_string(), t).value_or(Display::flex);
-    } else if (k == "overflow") {
-        constexpr std::array<std::pair<std::string_view, Overflow>, 3> t{
-            {{"visible", Overflow::visible}, {"clip", Overflow::clip}, {"scroll", Overflow::scroll}}};
-        s.overflow_x = s.overflow_y = choose(v.as_string(), t).value_or(Overflow::visible);
-    } else if (k == "columns") s.columns = to_tracks(v);
+    else if (k == "display") s.display = chosen(k, v, displays, Display::flex);
+    else if (k == "overflow") s.overflow_x = s.overflow_y = chosen(k, v, overflows, Overflow::visible);
+    else if (k == "columns") s.columns = to_tracks(v);
     else if (k == "rows") s.rows = to_tracks(v);
     else if (k == "auto_rows") {
         auto t = to_tracks(v);
@@ -226,7 +253,7 @@ void apply_layout(mlibs::layout::Style& s, std::string_view k, const Value& v, c
         s.auto_columns = t.empty() ? Track::automatic() : t.front();
     } else if (k == "column") s.column_start = to_grid_line(v, s.column_start);
     else if (k == "row") s.row_start = to_grid_line(v, s.row_start);
-    else if (k == "grid_flow") s.grid_flow = v.as_string() == "column" ? GridFlow::column : GridFlow::row;
+    else if (k == "grid_flow") s.grid_flow = chosen(k, v, grid_flows, GridFlow::row);
     else if (k == "border_width") s.border = Insets::all(static_cast<float>(v.as_double()));
 }
 
@@ -245,6 +272,16 @@ float scalar_default(Field f) { return f == Field::opacity || f == Field::scale 
 }  // namespace
 
 bool is_layout_prop(std::string_view name) noexcept { return in(layout_props, name); }
+
+std::span<const ClosedSet> runtime_closed_sets() noexcept {
+    static constexpr std::array<ClosedSet, 13> sets{{
+        {"align", align_words},         {"align_items", align_words},   {"align_content", align_words}, {"align_self", align_words},
+        {"justify_self", align_words},  {"direction", direction_words}, {"wrap", wrap_words},           {"justify", justify_words},
+        {"display", display_words},     {"overflow", overflow_words},   {"position", position_words},   {"grid_flow", grid_flow_words},
+        {"pointer_events", pointer_words},
+    }};
+    return sets;
+}
 
 std::span<const std::string_view> runtime_properties() noexcept {
     static const auto all = [] {

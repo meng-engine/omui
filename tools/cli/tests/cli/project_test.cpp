@@ -149,7 +149,7 @@ static UTest cases{"cli.project", [] {
         }
         // A sound one: no finding of it, and the runtime it takes — the directory of one installed, or why none is and
         // the command that installs one; never required (omui run falls back to the tool's player).
-        const auto sound = doctor("openmui = \"0.4\"\nneeds = [\"agent\"]\n");
+        const auto sound = doctor("openmui = \"0.5\"\nneeds = [\"agent\"]\n");  // the specification this runtime line was released with
         const auto record = runtime_record(sound);
         expect(!finding(sound) && record.has_value()) << sound.out;
         if (!record) return;
@@ -160,11 +160,13 @@ static UTest cases{"cli.project", [] {
     };
 
     "the help names the project commands first"_test = [] {
+        // The tool kernel's tree, made from the catalog (D-324): each command with its catalog's line.
         const auto ran = invoke({"omui"});
         expect(eq(ran.code, 0));
-        for (const auto* command : {"omui new NAME", "omui dev", "omui run | build | test", "omui doctor"})
-            expect(ran.out.contains(command)) << command;
-        expect(ran.out.find("omui new") < ran.out.find("omui agent")) << "a project's commands before the agent's";
+        for (const auto* command : {"    new ", "    dev ", "    run ", "    build ", "    test ", "    doctor ", "    api ", "    agent ", "    page "})
+            expect(ran.out.contains(command)) << command << ran.out;
+        expect(ran.out.find("    new ") < ran.out.find("    agent ")) << "a project's commands before the running applications'";
+        expect(invoke({"--version"}).out.contains("omui 0.1.0"));
     };
 
     "omui mcp: the command line's commands as tools — one that reads runs, one that writes something to keep asks the user first"_test = [] {

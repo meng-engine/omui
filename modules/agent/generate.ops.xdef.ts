@@ -34,7 +34,7 @@ export default defineOps({
         { name: "code", type: "string", doc: "code that makes the document (limited, all), with language", optional: true },
         { name: "language", type: "string", doc: "the code's language: ts", optional: true },
         { name: "piece", type: "string", doc: "a piece kept for reuse (generate.pieces), drafted again for this surface", optional: true },
-        { name: "background", type: "bool", doc: "run it as a task: answered at once with its handle (task.status, task.cancel); the interface runs on meanwhile", optional: true },
+        { name: "background", type: "bool", doc: "run it as a job: answered at once with its handle (job.status, job.cancel); the interface runs on meanwhile", optional: true },
         { name: "commit", type: "bool", doc: "with background: commit the draft as soon as it is prepared (decided as generate.commit is, then)", optional: true },
       ],
       result: "json",
@@ -183,6 +183,58 @@ export default defineOps({
       result: "json",
       cost: "instant",
       undo: "generate.draft with the same document",
+    },
+  ],
+  tasks: [
+    {
+      name: "see-where-generation-may-go",
+      summary: "Read the places generated interface may go, how open generation is here and the limits",
+      doc: "Where an application lets generated interface in (D-144), `generate.surfaces` comes first: the places it may go, how open generation is (off, data, limited, all) and the limits. Off is an answer. Data means a view document and no verbs. Limited lists the components and verbs that may be used. These are the application's to decide: do not try to get around them.",
+      steps: [
+        { op: "generate.surfaces" },
+      ],
+    },
+    {
+      name: "draft-preview-and-commit",
+      summary: "Draft a view document for a surface, show the person what it would make, and commit it as the surface's next version",
+      doc: "`generate.draft` takes a view document for a surface (or code, where the openness allows it). A refusal names every problem at its place: fix them all and draft again. When the person is to decide, `generate.preview` the draft and show them the pictures and the changes; nothing of it stays. `generate.commit` makes the draft the surface's next version, and `generate.versions` says who made each version. Undo takes a commit back to the version before.",
+      steps: [
+        { op: "generate.draft", surface: "extras", document: { omui: "0.1", view: { root: { type: "box" } } } },
+        { op: "generate.preview", draft: "d1" },
+        { op: "generate.commit", draft: "d1" },
+        { op: "generate.versions", surface: "extras" },
+      ],
+    },
+    {
+      name: "go-back-to-a-version",
+      summary: "Put a surface back to a version it had",
+      doc: "`generate.restore` goes to any version `generate.versions` lists (0 for none), as a new step that undo takes back.",
+      steps: [
+        { op: "generate.versions", surface: "extras" },
+        { op: "generate.restore", surface: "extras", version: 1 },
+      ],
+    },
+  ],
+  // What a draft must hold (D-322, D-325): `generate.draft` refuses a document that breaks one, naming it; the same
+  // checks are view documents' own (omui.viewdoc), which `omui check` and the designer report.
+  rules: [
+    {
+      name: "explicit-ids",
+      summary: "Every node a person or an agent operates has an explicit id.",
+      why: "A node's id is how an agent, a test and the next edit name it (spec S-8); one taken from its text or place names another node, or none, once they change.",
+      applies: ["generate.draft", "generate.commit"],
+      check: "generate.draft",
+      bad: { op: "generate.draft", surface: "extras", document: { omui: "0.1", view: { root: { type: "button", props: { text: "Go" } } } } },
+      good: { op: "generate.draft", surface: "extras", document: { omui: "0.1", view: { root: { type: "button", id: "go", props: { text: "Go" } } } } },
+    },
+    {
+      name: "closed-set-words",
+      summary: "A runtime property with a closed set takes its words only (spec V-5).",
+      why: "A word outside the set is the default at run time: `justify: \"space-between\"` (CSS's spelling) lays a column out at its start.",
+      applies: ["generate.draft", "generate.commit"],
+      check: "generate.draft",
+      bad: { op: "generate.draft", surface: "extras", document: { omui: "0.1", view: { root: { type: "column", props: { justify: "space-between" } } } } },
+      good: { op: "generate.draft", surface: "extras", document: { omui: "0.1", view: { root: { type: "column", props: { justify: "space_between" } } } } },
     },
   ],
 });

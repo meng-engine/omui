@@ -143,6 +143,15 @@ static UTest cases{"agent", [] {
         agent::Protocol p(app.rt, {.app = "org.example.notes"});
         auto d = talk(p, R"({"op":"describe"})");
         expect(exit_of(d) == 0 && d[0].get("data")->get("interface")->as_string() == "openmui.tree@0.1");
+        // What it is and how to begin come with it: the catalog's words and its tasks, each step a request.
+        const Value* tasks = d[0].get("data")->get("tasks");
+        expect(d[0].get("data")->get("about") && tasks && tasks->list() && !tasks->list()->empty()) << d[0].json();
+        const bool sees = tasks && tasks->list() && std::ranges::any_of(*tasks->list(), [](const Value& task) {
+            const Value* steps = task.get("steps");
+            return task.get("name")->as_string() == "see-what-it-looks-like" && steps && steps->list()->size() == 2 &&
+                   steps->list()->front().get("op")->as_string() == "ui.capture";
+        });
+        expect(sees) << d[0].json();
         auto snap = talk(p, R"({"op":"snapshot","interactive":true})");
         expect(exit_of(snap) == 0);
         const Value* nodes = snap[0].get("data")->get("nodes");
@@ -462,7 +471,13 @@ static UTest cases{"agent", [] {
         expect(!added || added->list()->empty()) << "nothing new for this client";
         expect(exit_of(talk(p, "not json")) == 1);
         auto unknown = talk(p, R"({"op":"click"})");
-        expect(exit_of(unknown) == 1 && unknown[0].get("hint")->as_string().find("snapshot") != std::string_view::npos);
+        expect(exit_of(unknown) == 1 && unknown[0].get("hint")->as_string().find("snapshot") != std::string_view::npos) << "the operations, in words";
+        expect(unknown[0].get("next") && unknown[0].get("next")->list()->front().get("request")->get("op")->as_string() == "describe") << "and the request that describes them";
+        // A step that is a request is in `next`, sent as it is; one that is none stays words (openas's `hint`).
+        auto steps = talk(p, R"({"op":"transaction"})");
+        expect(exit_of(steps) == 1 && steps[0].get("next") && !steps[0].get("hint") && steps[0].get("next")->list()->front().get("request")->get("op")->as_string() == "transaction");
+        auto actor = talk(p, R"({"op":"snapshot","actor":"nobody"})");
+        expect(exit_of(actor) == 1 && actor[0].get("hint") && !actor[0].get("next")) << "an actor's form is words, not a request";
         expect(exit_of(talk(p, R"({"op":"find"})")) == 1);
         expect(exit_of(talk(p, R"({"op":"find","q":{"role":"knob"}})")) == 1);
         expect(exit_of(talk(p, R"({"op":"capture"})")) == 1) << "no renderer: refused";
@@ -471,6 +486,16 @@ static UTest cases{"agent", [] {
                                                }});
         auto cap = talk(with_capture, R"({"op":"capture","node":"notes/save"})");
         expect(exit_of(cap) == 0 && cap[0].get("data")->get("base64")->as_string() == "UE5H");
+        // What follows a picture and a find, on the result (openas §6.6): requests to send as they are.
+        const Value* drawn_next = cap.back().get("next");
+        expect(drawn_next && drawn_next->list() && drawn_next->list()->front().get("request")->get("op")->as_string() == "drew") << cap.back().json();
+        auto found = talk(with_capture, R"({"op":"find","q":{"id":"notes/save"}})");
+        const Value* found_next = found.back().get("next");
+        expect(exit_of(found) == 0 && found_next && found_next->list() && found_next->list()->back().get("request")->get("op")->as_string() == "capture" &&
+               found_next->list()->back().get("request")->get("node")->as_string() == "notes/save")
+            << found.back().json();
+        auto nothing = talk(with_capture, R"({"op":"find","q":{"id":"notes/nowhere"}})");
+        expect(nothing.back().get("next") && nothing.back().get("next")->list()->front().get("request")->get("op")->as_string() == "snapshot") << nothing.back().json();
         // A part of the window, to look closer: clipped to what is captured; outside, refused.
         Rect asked{};
         agent::Protocol closer(app.rt, {.capture = [&](Rect r) -> std::expected<std::vector<std::uint8_t>, ViewFailure> {
