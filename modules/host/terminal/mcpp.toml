@@ -36,17 +36,17 @@ omui.core = { path = "../../core" }
 omui.view = { path = "../../view" }
 omui.semantic = { path = "../../semantic" }
 omui.agent = { path = "../../agent" }  # the endpoint, through the agent surface's slot (installed by the program's root)
-mrender.cells = { git = "https://github.com/meng-engine/mrender", rev = "d4cd0feda3f0e414e8ccee3308a9d337f58c3e41" }
-mlibs.text = { git = "https://github.com/meng-engine/mlibs", rev = "0433e07942620d68d9b214a51577725ea76a798d" }  # the cell measure, its own
-mlibs.compose = { git = "https://github.com/meng-engine/mlibs", rev = "0433e07942620d68d9b214a51577725ea76a798d" }
-mlibs.agent = { git = "https://github.com/meng-engine/mlibs", rev = "0433e07942620d68d9b214a51577725ea76a798d" }
-mlibs.control = { git = "https://github.com/meng-engine/mlibs", rev = "0433e07942620d68d9b214a51577725ea76a798d" }
-mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "0433e07942620d68d9b214a51577725ea76a798d" }
+mrender.cells = { git = "https://github.com/meng-engine/mrender", rev = "2097eabccb1e747d9432685074154e83e9d4cba0" }
+mlibs.text = { git = "https://github.com/meng-engine/mlibs", rev = "4b8b08a29287d721593454affc4a50c509df74eb" }  # the cell measure, its own
+mlibs.compose = { git = "https://github.com/meng-engine/mlibs", rev = "4b8b08a29287d721593454affc4a50c509df74eb" }
+mlibs.agent = { git = "https://github.com/meng-engine/mlibs", rev = "4b8b08a29287d721593454affc4a50c509df74eb" }
+mlibs.control = { git = "https://github.com/meng-engine/mlibs", rev = "4b8b08a29287d721593454affc4a50c509df74eb" }
+mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "4b8b08a29287d721593454affc4a50c509df74eb" }
 openlifa.openas = "0.2.1"
 mcpplibs.os   = "0.4.14"  # raw keys, the terminal's size, the standard streams
 
 [dev-dependencies]
 mcpplibs.mtest = "0.11.6"
-mlibs.agent.cts = { git = "https://github.com/meng-engine/mlibs", rev = "0433e07942620d68d9b214a51577725ea76a798d" }  # the agent contract's suite on the terminal's subject
+mlibs.agent.cts = { git = "https://github.com/meng-engine/mlibs", rev = "4b8b08a29287d721593454affc4a50c509df74eb" }  # the agent contract's suite on the terminal's subject
 omui.ui.base = { path = "../../../components/base" }         # the components a window shows, in cells
-mlibs.image = { git = "https://github.com/meng-engine/mlibs", rev = "0433e07942620d68d9b214a51577725ea76a798d" }         # its decoder's slot, absent here as in a terminal's program
+mlibs.image = { git = "https://github.com/meng-engine/mlibs", rev = "4b8b08a29287d721593454affc4a50c509df74eb" }         # its decoder's slot, absent here as in a terminal's program

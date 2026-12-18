@@ -173,7 +173,13 @@ public:
         }
         host_.settle();
     }
-    void frame() override { (void)host_.step(); }
+    // A frame as a browser has one: the page's tasks first — an edited module settles over a few of them, the page
+    // taking turns until it has (page_settled) — then the frame drawn; elsewhere the script thread has run it already.
+    void frame() override {
+        for (int turn = 0; turn < 100 && !lang::js::page_settled(); ++turn)
+            if (!lang::js::let_page_run()) break;
+        (void)host_.step();
+    }
     std::vector<std::uint8_t> picture() override {
         const auto bytes = host_.pixels().bytes();
         return {bytes.begin(), bytes.end()};

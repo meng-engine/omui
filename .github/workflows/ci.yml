@@ -88,4 +88,6 @@ jobs:
       - name: The repositories below, checked out beside it (a test reads a lower repository's files there)
         run: mcpp run omui-devtools -p tools/devtools --profile ci -- lower
       - name: Every member's tests
-        run: mcpp test --workspace --profile ci --exclude omui.reflect --exclude omui.devtools
+        run: |
+          mcpp test --workspace --profile ci --exclude omui.reflect --exclude omui.devtools --exclude omui.example.headless-and-agent
+          mcpp test -p omui.example.headless-and-agent --profile ci --cache local
