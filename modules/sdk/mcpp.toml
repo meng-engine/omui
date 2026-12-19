@@ -103,27 +103,27 @@ minimal = { implies = ["lean", "no-gamepad-hidapi", "software-present", "no-aat-
 omui.core = { path = "../core" }
 omui.view = { path = "../view" }
 omui.semantic = { path = "../semantic" }
-sunrisepeak.hanim.visual = { git = "https://github.com/Sunrisepeak/hanim", rev = "20072b62b5e49cf850073fa5acc7b69f24380efc" }
+sunrisepeak.hanim.visual = { git = "https://github.com/Sunrisepeak/hanim", rev = "52cb87e55cfa02cb7f366bca380709708551a3c3" }
 omui.agent = { path = "../agent" }
-mlibs.control = { git = "https://github.com/meng-engine/mlibs", rev = "54c330639b509c410c7c89708954d8bab3998031" }  # generate: its catalog
-mlibs.agent = { git = "https://github.com/meng-engine/mlibs", rev = "54c330639b509c410c7c89708954d8bab3998031" }    # generate: the design shown in place (replay@1)
-sunrisepeak.hanim.timeline = { git = "https://github.com/Sunrisepeak/hanim", rev = "20072b62b5e49cf850073fa5acc7b69f24380efc" }   # generate: a replay's show, each step for its beat (design.show)
+"meng.agent.control" = { git = "https://github.com/meng-engine/magent", rev = "6f6746217feafe19640827acb2e0bf9e1db12b75" }  # generate: its catalog
+meng.agent = { git = "https://github.com/meng-engine/magent", rev = "6f6746217feafe19640827acb2e0bf9e1db12b75" }    # generate: the design shown in place (replay@1)
+sunrisepeak.hanim.timeline = { git = "https://github.com/Sunrisepeak/hanim", rev = "52cb87e55cfa02cb7f366bca380709708551a3c3" }   # generate: a replay's show, each step for its beat (design.show)
 omui.expr = { path = "../expr" }
 omui.viewdoc = { path = "../viewdoc" }
-mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "54c330639b509c410c7c89708954d8bab3998031" }
-mlibs.compose = { git = "https://github.com/meng-engine/mlibs", rev = "54c330639b509c410c7c89708954d8bab3998031" }  # the agent surface's slot: tasks, replay
-mlibs.text.harfbuzz = { git = "https://github.com/meng-engine/mlibs", rev = "54c330639b509c410c7c89708954d8bab3998031" }  # installed by the generated unit (feature shaping)
-mlibs.image = { git = "https://github.com/meng-engine/mlibs", rev = "54c330639b509c410c7c89708954d8bab3998031" }    # a replay's frame, handed to the surface's encoder
+mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "bbb42e6ab1746c3650a674d0f58d8b348780d4f5" }
+mlibs.compose = { git = "https://github.com/meng-engine/mlibs", rev = "bbb42e6ab1746c3650a674d0f58d8b348780d4f5" }  # the agent surface's slot: tasks, replay
+mlibs.text.harfbuzz = { git = "https://github.com/meng-engine/mlibs", rev = "bbb42e6ab1746c3650a674d0f58d8b348780d4f5" }  # installed by the generated unit (feature shaping)
+mlibs.image = { git = "https://github.com/meng-engine/mlibs", rev = "bbb42e6ab1746c3650a674d0f58d8b348780d4f5" }    # a replay's frame, handed to the surface's encoder
 omui.ui.base = { path = "../../components/base" }
 omui.host.headless = { path = "../host/headless" }
-mlibs.i18n = { git = "https://github.com/meng-engine/mlibs", rev = "54c330639b509c410c7c89708954d8bab3998031" }
-"mlibs.i18n.cldr" = { git = "https://github.com/meng-engine/mlibs", rev = "54c330639b509c410c7c89708954d8bab3998031" }
+mlibs.i18n = { git = "https://github.com/meng-engine/mlibs", rev = "bbb42e6ab1746c3650a674d0f58d8b348780d4f5" }
+"mlibs.i18n.cldr" = { git = "https://github.com/meng-engine/mlibs", rev = "bbb42e6ab1746c3650a674d0f58d8b348780d4f5" }
 mcpplibs.os           = "0.4.14"
 # The development host (:devhost) draws the application's frames itself, glyphs too.
-mrender.vector = { git = "https://github.com/meng-engine/mrender", rev = "4d5de349c916ea6f025c2a2f6a866b721f49b642" }
-mrender.frame = { git = "https://github.com/meng-engine/mrender", rev = "4d5de349c916ea6f025c2a2f6a866b721f49b642" }
-mrender.raster = { git = "https://github.com/meng-engine/mrender", rev = "4d5de349c916ea6f025c2a2f6a866b721f49b642" }
-mrender.text = { git = "https://github.com/meng-engine/mrender", rev = "4d5de349c916ea6f025c2a2f6a866b721f49b642" }
+mrender.vector = { git = "https://github.com/meng-engine/mrender", rev = "2f7617a56f7dc745ff6999f4baf783e078a8be5e" }
+mrender.frame = { git = "https://github.com/meng-engine/mrender", rev = "2f7617a56f7dc745ff6999f4baf783e078a8be5e" }
+mrender.raster = { git = "https://github.com/meng-engine/mrender", rev = "2f7617a56f7dc745ff6999f4baf783e078a8be5e" }
+mrender.text = { git = "https://github.com/meng-engine/mrender", rev = "2f7617a56f7dc745ff6999f4baf783e078a8be5e" }
 mcpplibs.cmdline      = { version = "0.7.0", features = ["agent-skills"] }
 
 # Where `omui::run` shows an application (D-84): a desktop window, on the
@@ -151,7 +151,7 @@ sources = ["src/host/android/*.cppm", "src/host/android/*.cpp"]
 sources = ["src/host/web/*.cppm", "src/host/web/*.cpp"]
 
 [build-dependencies]
-mlibs.build = { git = "https://github.com/meng-engine/mlibs", rev = "54c330639b509c410c7c89708954d8bab3998031", host-module = true }  # compose: the unit that installs (build.mcpp)
+mlibs.build = { git = "https://github.com/meng-engine/mlibs", rev = "bbb42e6ab1746c3650a674d0f58d8b348780d4f5", host-module = true }  # compose: the unit that installs (build.mcpp)
 
 # SDK startup CTS exercise the actual generated profile and AppSpec run path.
 [dev-dependencies]

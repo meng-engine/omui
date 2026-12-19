@@ -31,7 +31,7 @@ omui.sdk = { path = "../../modules/sdk" }
 
 [dev-dependencies]
 mcpplibs.mtest = "0.11.6"
-mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "54c330639b509c410c7c89708954d8bab3998031" }
+mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "bbb42e6ab1746c3650a674d0f58d8b348780d4f5" }
 
 
 # The declared data kinds this package owns (mlibs.xdef registry, D-209): each kind and its major

@@ -12,7 +12,7 @@ license     = "Apache-2.0"
 repo        = "https://github.com/meng-engine/omui"
 
 [package.metadata.openmui]
-reexports = ["mlibs.agent"]  # what its interface re-exports (lint module-closure): films() is an mlibs.agent Subject
+reexports = ["meng.agent"]  # what its interface re-exports (lint module-closure): films() is an meng.agent Subject
 maturity = "stable"  # release plan §2.1: stable, preview or experimental (lint maturity)
 separate = "product: the omui command"
 lower = ["mlibs.project", "omui.entry.launcher"]  # lower-labelled parts it uses, each marked in its README
@@ -33,16 +33,16 @@ sources = ["src/*.cppm", "src/*.cpp", "src/catalog/*.cppm", "src/generated/*.cpp
 omui.core = { path = "../../modules/core" }
 omui.agent = { path = "../../modules/agent" }
 # The tool kernel (T0): the subject `omui`, its command line and MCP entries, the project's operations.
-mlibs.agent = { git = "https://github.com/meng-engine/mlibs", rev = "54c330639b509c410c7c89708954d8bab3998031" }
+meng.agent = { git = "https://github.com/meng-engine/magent", rev = "6f6746217feafe19640827acb2e0bf9e1db12b75" }
 omui.mcp = { path = "../mcp" }
 omui.viewdoc = { path = "../../modules/viewdoc" }
 omui.lang.ts = { path = "../../modules/lang/ts" }
-mlibs.ts = { git = "https://github.com/meng-engine/mlibs", rev = "54c330639b509c410c7c89708954d8bab3998031" }  # strip_types: a data module's syntax checked (typecheck)
+mlibs.ts = { git = "https://github.com/meng-engine/mlibs", rev = "bbb42e6ab1746c3650a674d0f58d8b348780d4f5" }  # strip_types: a data module's syntax checked (typecheck)
 omui.ui.base = { path = "../../components/base" }
 omui.ui.markdown = { path = "../../components/markdown" }
 omui.host.headless = { path = "../../modules/host/headless" }
 mcpplibs.os      = "0.4.14"
-mlibs.project = { git = "https://github.com/meng-engine/mlibs", rev = "54c330639b509c410c7c89708954d8bab3998031" }  # omui doctor: the project's health (general rules, omui's profiles)
+mlibs.project = { git = "https://github.com/meng-engine/mlibs", rev = "bbb42e6ab1746c3650a674d0f58d8b348780d4f5" }  # omui doctor: the project's health (general rules, omui's profiles)
 omui.entry.launcher = { path = "../../modules/entry/launcher" }  # omui doctor: a declared runtime read as omui-launch reads it, and the one it takes
 marzer.tomlplusplus = "3.4.0"
 
@@ -52,4 +52,4 @@ programs = "directory"  # tests/cli/: one program, each file run and filtered as
 [dev-dependencies]
 # Tests are mtest's (D-147).
 mcpplibs.mtest = "0.11.6"
-mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "54c330639b509c410c7c89708954d8bab3998031" }
+mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "bbb42e6ab1746c3650a674d0f58d8b348780d4f5" }

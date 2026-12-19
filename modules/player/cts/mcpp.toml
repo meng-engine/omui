@@ -27,8 +27,8 @@ sources = ["src/*.cppm", "src/*.cpp"]
 omui.player = { path = ".." }
 omui.core = { path = "../../core" }
 omui.view = { path = "../../view" }
-mlibs.cts = { git = "https://github.com/meng-engine/mlibs", rev = "54c330639b509c410c7c89708954d8bab3998031" }
-mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "54c330639b509c410c7c89708954d8bab3998031" }  # a refusal's kind (mlibs.error)
+mlibs.cts = { git = "https://github.com/meng-engine/mlibs", rev = "bbb42e6ab1746c3650a674d0f58d8b348780d4f5" }
+mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "bbb42e6ab1746c3650a674d0f58d8b348780d4f5" }  # a refusal's kind (mlibs.error)
 mcpplibs.os = "0.4.14"
 
 [dev-dependencies]
