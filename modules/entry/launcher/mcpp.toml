@@ -46,8 +46,8 @@ cxx_runtime = "toolchain-coupled"
 mcpplibs.os = "0.4.14"
 mcpplibs.cmdline = "0.6.0"
 marzer.tomlplusplus = "3.4.0"  # the application's mcpp.toml: 76,998 B of the program (red 145: its reader is a decision)
-mlibs.json = { git = "https://github.com/meng-engine/mlibs", rev = "9a1b1cc3620b99955241ed8a22886757640dba60" }  # runtime.json read in place by its own scanner, --which quoted by it: no parser linked
-mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "9a1b1cc3620b99955241ed8a22886757640dba60" }  # mlibs.version: the installed runtimes compared (the one implementation)
+mlibs.json = { git = "https://github.com/meng-engine/mlibs", rev = "e1bb904a72bd83da551bfddd8a9946ffea5f3274" }  # runtime.json read in place by its own scanner, --which quoted by it: no parser linked
+mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "e1bb904a72bd83da551bfddd8a9946ffea5f3274" }  # mlibs.version: the installed runtimes compared (the one implementation)
 
 [dev-dependencies]
 mcpplibs.mtest = "0.11.6"
