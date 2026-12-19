@@ -35,7 +35,7 @@ sources = ["src/native/web/*.cpp"]
 mlibs.control = { git = "https://github.com/meng-engine/mlibs", rev = "e1bb904a72bd83da551bfddd8a9946ffea5f3274" }
 mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "e1bb904a72bd83da551bfddd8a9946ffea5f3274" }
 openlifa.openmui = { git = "https://github.com/openlifa/openmui", rev = "82f9cd43d036af508b327128764f2138f9b84418" }
-sunrisepeak.hanim.core = { git = "https://github.com/Sunrisepeak/hanim", rev = "00f63a1d7412adddb7ec90a108d49142ecd97f0e" }
+sunrisepeak.hanim.core = { git = "https://github.com/Sunrisepeak/hanim", rev = "7dee83dc6aacb4163bff96beef880d28eddda8f4" }
 mlibs.geom = { git = "https://github.com/meng-engine/mlibs", rev = "e1bb904a72bd83da551bfddd8a9946ffea5f3274" }
 mlibs.memory = { git = "https://github.com/meng-engine/mlibs", rev = "e1bb904a72bd83da551bfddd8a9946ffea5f3274" }
 mlibs.json = { git = "https://github.com/meng-engine/mlibs", rev = "e1bb904a72bd83da551bfddd8a9946ffea5f3274" }

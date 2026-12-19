@@ -40,6 +40,6 @@ omui.ui.base = { path = "../../components/base" }
 # omui.agent, which depends on this package. The component sweep, which needs the
 # headless host, is that host's test.
 omui.semantic = { path = "../semantic" }
-mrender.vector = { git = "https://github.com/meng-engine/mrender", rev = "06e5ee33a8da7daa0fe1699cf6f2bc8baadcd86e" }
-mrender.raster = { git = "https://github.com/meng-engine/mrender", rev = "06e5ee33a8da7daa0fe1699cf6f2bc8baadcd86e" }
-mrender.text = { git = "https://github.com/meng-engine/mrender", rev = "06e5ee33a8da7daa0fe1699cf6f2bc8baadcd86e" }
+mrender.vector = { git = "https://github.com/meng-engine/mrender", rev = "a30244e2c7aba05745c3e614885c85eb583a6652" }
+mrender.raster = { git = "https://github.com/meng-engine/mrender", rev = "a30244e2c7aba05745c3e614885c85eb583a6652" }
+mrender.text = { git = "https://github.com/meng-engine/mrender", rev = "a30244e2c7aba05745c3e614885c85eb583a6652" }

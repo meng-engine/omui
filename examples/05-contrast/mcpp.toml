@@ -38,7 +38,7 @@ sources = ["src/*.cppm", "src/*.cpp"]
 [dependencies]
 omui.entry.player = { path = "../../modules/entry/player" }
 omui.native = { path = "../../modules/native" }
-sunrisepeak.hanim.core = { git = "https://github.com/Sunrisepeak/hanim", rev = "00f63a1d7412adddb7ec90a108d49142ecd97f0e" }
+sunrisepeak.hanim.core = { git = "https://github.com/Sunrisepeak/hanim", rev = "7dee83dc6aacb4163bff96beef880d28eddda8f4" }
 nlohmann.json        = "3.12.0"
 
 [build-dependencies]
