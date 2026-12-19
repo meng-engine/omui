@@ -32,15 +32,15 @@ sources = ["src/*.cppm", "src/*.cpp"]
 cxxflags = ["-O2"]  # its checks read and compare large pages, pictures and reports
 
 [dependencies]
-mlibs.devtools = { git = "https://github.com/meng-engine/mlibs", rev = "e1bb904a72bd83da551bfddd8a9946ffea5f3274" }  # the common commands and what the steps share (run, lead, gpu)
+mlibs.devtools = { git = "https://github.com/meng-engine/mlibs", rev = "8d91a5b96cd73ed794bfdadbfaa8b84ae28ec02e" }  # the common commands and what the steps share (run, lead, gpu)
 nlohmann.json    = "3.12.0"
 marzer.tomlplusplus = "3.4.0"  # a rendered template's manifest read as TOML
-mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "e1bb904a72bd83da551bfddd8a9946ffea5f3274" }  # mlibs.http: the test page's server; mlibs.hash: bench apps' pictures
-mlibs.image = { git = "https://github.com/meng-engine/mlibs", rev = "e1bb904a72bd83da551bfddd8a9946ffea5f3274" }  # atspi's and the window's pictures
-mlibs.delivery = { git = "https://github.com/meng-engine/mlibs", rev = "e1bb904a72bd83da551bfddd8a9946ffea5f3274" }  # gzip and the kinds a host compresses: the site served as Pages serves it
-mcpplibs.cmdline = "0.6.0"
+mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "8d91a5b96cd73ed794bfdadbfaa8b84ae28ec02e" }  # mlibs.http: the test page's server; mlibs.hash: bench apps' pictures
+mlibs.image = { git = "https://github.com/meng-engine/mlibs", rev = "8d91a5b96cd73ed794bfdadbfaa8b84ae28ec02e" }  # atspi's and the window's pictures
+mlibs.delivery = { git = "https://github.com/meng-engine/mlibs", rev = "8d91a5b96cd73ed794bfdadbfaa8b84ae28ec02e" }  # gzip and the kinds a host compresses: the site served as Pages serves it
+mcpplibs.cmdline = "0.7.0"
 mcpplibs.os      = "0.4.14"
-mcpplibs.mpal = { git = "https://github.com/meng-engine/mpal", rev = "9b5d35b0dba0318debd0656861a6cdcb6de61ef4" }  # its D-Bus: atspi speaks AT-SPI with it
+mcpplibs.mpal = { git = "https://github.com/meng-engine/mpal", rev = "af1691120692955b2769e3d1278e8a35419d757c" }  # its D-Bus: atspi speaks AT-SPI with it
 
 [test]
 programs = "directory"  # tests/devtools/: one program, each file run and filtered as before

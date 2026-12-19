@@ -34,27 +34,27 @@ sources  = ["src/*.cppm", "src/*.cpp"]
 cxxflags = ["-ffp-contract=off", "-fno-fast-math"]
 
 [dependencies]
-mrender.text = { git = "https://github.com/meng-engine/mrender", rev = "a30244e2c7aba05745c3e614885c85eb583a6652" }
-mlibs.math = { git = "https://github.com/meng-engine/mlibs", rev = "e1bb904a72bd83da551bfddd8a9946ffea5f3274" }
-mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "e1bb904a72bd83da551bfddd8a9946ffea5f3274" }
+mrender.text = { git = "https://github.com/meng-engine/mrender", rev = "ff8cf6fc95efae011c9ba3aa7186430cca90b9cd" }
+mlibs.math = { git = "https://github.com/meng-engine/mlibs", rev = "8d91a5b96cd73ed794bfdadbfaa8b84ae28ec02e" }
+mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "8d91a5b96cd73ed794bfdadbfaa8b84ae28ec02e" }
 omui.core = { path = "../core" }
-mlibs.geom = { git = "https://github.com/meng-engine/mlibs", rev = "e1bb904a72bd83da551bfddd8a9946ffea5f3274" }
-mlibs.memory = { git = "https://github.com/meng-engine/mlibs", rev = "e1bb904a72bd83da551bfddd8a9946ffea5f3274" }
-"sunrisepeak.hanim.core" = { git = "https://github.com/Sunrisepeak/hanim", rev = "7dee83dc6aacb4163bff96beef880d28eddda8f4" }
-sunrisepeak.hanim = { git = "https://github.com/Sunrisepeak/hanim", rev = "7dee83dc6aacb4163bff96beef880d28eddda8f4", default-features = false, features = ["engine"] }
-mlibs.layout = { git = "https://github.com/meng-engine/mlibs", rev = "e1bb904a72bd83da551bfddd8a9946ffea5f3274" }
-mrender.raster = { git = "https://github.com/meng-engine/mrender", rev = "a30244e2c7aba05745c3e614885c85eb583a6652" }
-mrender.vector = { git = "https://github.com/meng-engine/mrender", rev = "a30244e2c7aba05745c3e614885c85eb583a6652" }
-"sunrisepeak.hanim.visual" = { git = "https://github.com/Sunrisepeak/hanim", rev = "7dee83dc6aacb4163bff96beef880d28eddda8f4" }
-mlibs.image = { git = "https://github.com/meng-engine/mlibs", rev = "e1bb904a72bd83da551bfddd8a9946ffea5f3274" }
-mlibs.text = { git = "https://github.com/meng-engine/mlibs", rev = "e1bb904a72bd83da551bfddd8a9946ffea5f3274" }
-mlibs.pipeline = { git = "https://github.com/meng-engine/mlibs", rev = "e1bb904a72bd83da551bfddd8a9946ffea5f3274" }
+mlibs.geom = { git = "https://github.com/meng-engine/mlibs", rev = "8d91a5b96cd73ed794bfdadbfaa8b84ae28ec02e" }
+mlibs.memory = { git = "https://github.com/meng-engine/mlibs", rev = "8d91a5b96cd73ed794bfdadbfaa8b84ae28ec02e" }
+"sunrisepeak.hanim.core" = { git = "https://github.com/Sunrisepeak/hanim", rev = "c5f3c05337f9fda499301c817d56e3585f41c2dd" }
+sunrisepeak.hanim = { git = "https://github.com/Sunrisepeak/hanim", rev = "c5f3c05337f9fda499301c817d56e3585f41c2dd", default-features = false, features = ["engine"] }
+mlibs.layout = { git = "https://github.com/meng-engine/mlibs", rev = "8d91a5b96cd73ed794bfdadbfaa8b84ae28ec02e" }
+mrender.raster = { git = "https://github.com/meng-engine/mrender", rev = "ff8cf6fc95efae011c9ba3aa7186430cca90b9cd" }
+mrender.vector = { git = "https://github.com/meng-engine/mrender", rev = "ff8cf6fc95efae011c9ba3aa7186430cca90b9cd" }
+"sunrisepeak.hanim.visual" = { git = "https://github.com/Sunrisepeak/hanim", rev = "c5f3c05337f9fda499301c817d56e3585f41c2dd" }
+mlibs.image = { git = "https://github.com/meng-engine/mlibs", rev = "8d91a5b96cd73ed794bfdadbfaa8b84ae28ec02e" }
+mlibs.text = { git = "https://github.com/meng-engine/mlibs", rev = "8d91a5b96cd73ed794bfdadbfaa8b84ae28ec02e" }
+mlibs.pipeline = { git = "https://github.com/meng-engine/mlibs", rev = "8d91a5b96cd73ed794bfdadbfaa8b84ae28ec02e" }
 # A world drawn on the host's device and shown as it is (Services::device, add_device_picture).
-mlibs.rhi = { git = "https://github.com/meng-engine/mlibs", rev = "e1bb904a72bd83da551bfddd8a9946ffea5f3274" }
+mlibs.rhi = { git = "https://github.com/meng-engine/mlibs", rev = "8d91a5b96cd73ed794bfdadbfaa8b84ae28ec02e" }
 # What else a process holds for agents beside the interface (Services::add_subject): the kernel's Subject (D-173).
-mlibs.agent = { git = "https://github.com/meng-engine/mlibs", rev = "e1bb904a72bd83da551bfddd8a9946ffea5f3274" }
-mlibs.i18n = { git = "https://github.com/meng-engine/mlibs", rev = "e1bb904a72bd83da551bfddd8a9946ffea5f3274" }
-mlibs.compose = { git = "https://github.com/meng-engine/mlibs", rev = "e1bb904a72bd83da551bfddd8a9946ffea5f3274" }  # the morphs' slot (and mrender's effects and mlibs.image's decoder, read at theirs)
+mlibs.agent = { git = "https://github.com/meng-engine/mlibs", rev = "8d91a5b96cd73ed794bfdadbfaa8b84ae28ec02e" }
+mlibs.i18n = { git = "https://github.com/meng-engine/mlibs", rev = "8d91a5b96cd73ed794bfdadbfaa8b84ae28ec02e" }
+mlibs.compose = { git = "https://github.com/meng-engine/mlibs", rev = "8d91a5b96cd73ed794bfdadbfaa8b84ae28ec02e" }  # the morphs' slot (and mrender's effects and mlibs.image's decoder, read at theirs)
 mcpplibs.os      = "0.4.14"
 
 # The files of tests/view/ are one program, run a file at a time: one link of the closure for all of them.
@@ -62,10 +62,10 @@ mcpplibs.os      = "0.4.14"
 programs = "directory"
 
 [dev-dependencies]
-mlibs.text.harfbuzz = { git = "https://github.com/meng-engine/mlibs", rev = "e1bb904a72bd83da551bfddd8a9946ffea5f3274" }  # the shaper its tests draw text with (mlibs.text's slot)
+mlibs.text.harfbuzz = { git = "https://github.com/meng-engine/mlibs", rev = "8d91a5b96cd73ed794bfdadbfaa8b84ae28ec02e" }  # the shaper its tests draw text with (mlibs.text's slot)
 # Tests are mtest's (D-147).
 mcpplibs.mtest = "0.11.6"
-mlibs.cts = { git = "https://github.com/meng-engine/mlibs", rev = "e1bb904a72bd83da551bfddd8a9946ffea5f3274" }
+mlibs.cts = { git = "https://github.com/meng-engine/mlibs", rev = "8d91a5b96cd73ed794bfdadbfaa8b84ae28ec02e" }
 
 # Optional native adapter. Ordinary views do not force the full Hanim player.
 [features]
@@ -73,4 +73,4 @@ default = []
 hanim = { sources = ["src/hanim/*.cppm", "src/hanim/*.cpp"] }
 
 [feature-deps.hanim]
-sunrisepeak.hanim = { git = "https://github.com/Sunrisepeak/hanim", rev = "7dee83dc6aacb4163bff96beef880d28eddda8f4", default-features = false, features = ["engine", "render-vector"] }
+sunrisepeak.hanim = { git = "https://github.com/Sunrisepeak/hanim", rev = "c5f3c05337f9fda499301c817d56e3585f41c2dd", default-features = false, features = ["engine", "render-vector"] }

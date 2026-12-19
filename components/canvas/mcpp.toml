@@ -32,19 +32,19 @@ sources  = ["src/*.cppm", "src/*.cpp", "src/kit/*.cppm", "src/kit/*.cpp"]
 cxxflags = ["-ffp-contract=off", "-fno-fast-math"]
 
 [dependencies]
-mrender.text = { git = "https://github.com/meng-engine/mrender", rev = "a30244e2c7aba05745c3e614885c85eb583a6652" }
+mrender.text = { git = "https://github.com/meng-engine/mrender", rev = "ff8cf6fc95efae011c9ba3aa7186430cca90b9cd" }
 omui.core = { path = "../../modules/core" }
 omui.view = { path = "../../modules/view" }
-mrender.vector = { git = "https://github.com/meng-engine/mrender", rev = "a30244e2c7aba05745c3e614885c85eb583a6652" }
-mlibs.memory = { git = "https://github.com/meng-engine/mlibs", rev = "e1bb904a72bd83da551bfddd8a9946ffea5f3274" }
-mrender.raster = { git = "https://github.com/meng-engine/mrender", rev = "a30244e2c7aba05745c3e614885c85eb583a6652" }
-mlibs.geom = { git = "https://github.com/meng-engine/mlibs", rev = "e1bb904a72bd83da551bfddd8a9946ffea5f3274" }
-mlibs.text = { git = "https://github.com/meng-engine/mlibs", rev = "e1bb904a72bd83da551bfddd8a9946ffea5f3274" }
-sunrisepeak.hanim.core = { git = "https://github.com/Sunrisepeak/hanim", rev = "7dee83dc6aacb4163bff96beef880d28eddda8f4" }
-mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "e1bb904a72bd83da551bfddd8a9946ffea5f3274" }
+mrender.vector = { git = "https://github.com/meng-engine/mrender", rev = "ff8cf6fc95efae011c9ba3aa7186430cca90b9cd" }
+mlibs.memory = { git = "https://github.com/meng-engine/mlibs", rev = "8d91a5b96cd73ed794bfdadbfaa8b84ae28ec02e" }
+mrender.raster = { git = "https://github.com/meng-engine/mrender", rev = "ff8cf6fc95efae011c9ba3aa7186430cca90b9cd" }
+mlibs.geom = { git = "https://github.com/meng-engine/mlibs", rev = "8d91a5b96cd73ed794bfdadbfaa8b84ae28ec02e" }
+mlibs.text = { git = "https://github.com/meng-engine/mlibs", rev = "8d91a5b96cd73ed794bfdadbfaa8b84ae28ec02e" }
+sunrisepeak.hanim.core = { git = "https://github.com/Sunrisepeak/hanim", rev = "c5f3c05337f9fda499301c817d56e3585f41c2dd" }
+mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "8d91a5b96cd73ed794bfdadbfaa8b84ae28ec02e" }
 omui.expr = { path = "../../modules/expr" }              # the kit's declarative behaviours
-mlibs.json = { git = "https://github.com/meng-engine/mlibs", rev = "e1bb904a72bd83da551bfddd8a9946ffea5f3274" }   # … read as their JSON
-mlibs.xdef = { git = "https://github.com/meng-engine/mlibs", rev = "e1bb904a72bd83da551bfddd8a9946ffea5f3274" }   # … their snapshot's format checked first (D-209)
+mlibs.json = { git = "https://github.com/meng-engine/mlibs", rev = "8d91a5b96cd73ed794bfdadbfaa8b84ae28ec02e" }   # … read as their JSON
+mlibs.xdef = { git = "https://github.com/meng-engine/mlibs", rev = "8d91a5b96cd73ed794bfdadbfaa8b84ae28ec02e" }   # … their snapshot's format checked first (D-209)
 
 [build-dependencies]
 omui.build = { path = "../../tools/build", host-module = true }

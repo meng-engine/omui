@@ -35,7 +35,7 @@ sources = ["src/native/web/*.cpp"]
 [dependencies]
 omui.lang = { path = ".." }
 "omui.lang.ts" = { path = "../ts" }
-mlibs.ts = { git = "https://github.com/meng-engine/mlibs", rev = "e1bb904a72bd83da551bfddd8a9946ffea5f3274" }  # TypeScript blanked (re-exported: what a script binding compiles with)
+mlibs.ts = { git = "https://github.com/meng-engine/mlibs", rev = "8d91a5b96cd73ed794bfdadbfaa8b84ae28ec02e" }  # TypeScript blanked (re-exported: what a script binding compiles with)
 omui.abi = { path = "../../abi" }
 omui.player = { path = "../../player" }
 openlifa.openmui = { git = "https://github.com/openlifa/openmui", rev = "82f9cd43d036af508b327128764f2138f9b84418" }
@@ -51,7 +51,7 @@ programs = "directory"  # tests/js/: one program, each file run and filtered as 
 [dev-dependencies]
 # Tests are mtest's (D-147).
 mcpplibs.mtest     = "0.11.6"
-mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "e1bb904a72bd83da551bfddd8a9946ffea5f3274" }
+mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "8d91a5b96cd73ed794bfdadbfaa8b84ae28ec02e" }
 omui.cts = { path = "../../cts" }
 omui.native = { path = "../../native" }  # with its modules (fuzzy, store)
 omui.theme = { path = "../../theme" }  # with its packs

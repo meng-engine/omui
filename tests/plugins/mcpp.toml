@@ -32,5 +32,5 @@ openlifa.openmui = { git = "https://github.com/openlifa/openmui", rev = "82f9cd4
 
 [dev-dependencies]
 mcpplibs.mtest = "0.11.6"
-mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "e1bb904a72bd83da551bfddd8a9946ffea5f3274" }
+mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "8d91a5b96cd73ed794bfdadbfaa8b84ae28ec02e" }
 omui.host.headless = { path = "../../modules/host/headless" }
