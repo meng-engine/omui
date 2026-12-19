@@ -1,0 +1,48 @@
+# omui.theme — themes as data (view-data-files §3, component-binding §11):
+# `*.theme.xdef.ts` files declare themes (light, dark) and overlays
+# (density, reduced motion); a library composes layers into the runtime's
+# Theme, with every mistake reported where it is. The built-in packs are such files, embedded (packs/<name>/:
+# its .theme.xdef.ts, src/ with the generated partition): default, compact, and the
+# style packs (packs/styles/styles/*.style.xdef.ts: glass, neon, retro CRT, ink on paper, liquid; fluent,
+# cupertino, material). Each keeps its module (omui.theme.default_theme, omui.theme.compact, omui.theme.styles)
+# and is added by a call (`omui::themes::add_compact()` …): a program links the packs it adds. A theme of one's
+# own is a package of its own (templates/theme).
+[package]
+namespace   = "omui"
+name        = "theme"
+version     = "0.1.0"
+description = "Themes as data: *.theme.xdef.ts evaluated to JSON, read, checked and composed into openmui's design tokens"
+license     = "Apache-2.0"
+repo        = "https://github.com/meng-engine/omui"
+
+[package.metadata.openmui]
+maturity = "stable"  # release plan §2.1: stable, preview or experimental (lint maturity)
+separate = "library: themes and style packs for every interface"
+kind = "runtime"
+agent = { library = "theme data and its reader: tokens and recipes, read once" }
+
+[targets.openmui-theme]
+kind = "lib"
+
+[build]
+sources = ["src/*.cppm", "src/*.cpp", "packs/*/src/*.cppm", "packs/*/src/*.cpp", "packs/*/src/generated/*.cppm"]
+
+[dependencies]
+omui.core = { path = "../core" }
+omui.view = { path = "../view" }
+sunrisepeak.hanim.core = { git = "https://github.com/Sunrisepeak/hanim", rev = "20072b62b5e49cf850073fa5acc7b69f24380efc" }
+mrender.vector = { git = "https://github.com/meng-engine/mrender", rev = "4d5de349c916ea6f025c2a2f6a866b721f49b642" }
+mlibs.json = { git = "https://github.com/meng-engine/mlibs", rev = "54c330639b509c410c7c89708954d8bab3998031" }
+mlibs.xdef = { git = "https://github.com/meng-engine/mlibs", rev = "54c330639b509c410c7c89708954d8bab3998031" }  # a snapshot's format checked first (D-209)
+mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "54c330639b509c410c7c89708954d8bab3998031" }  # mlibs.error: why a theme cannot be composed
+
+[build-dependencies]
+omui.build = { path = "../../tools/build", host-module = true }  # the style packs
+
+[test]
+programs = "directory"  # tests/theme/: one program, each file run and filtered as before
+
+[dev-dependencies]
+mcpplibs.mtest = "0.11.6"
+omui.lang.ts = { path = "../lang/ts" }  # the theme packages' modules, evaluated as the build does
+mlibs.cts = { git = "https://github.com/meng-engine/mlibs", rev = "54c330639b509c410c7c89708954d8bab3998031" }

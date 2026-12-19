@@ -1,0 +1,55 @@
+# omui.ui.canvas — the infinite canvas's core (canvas-markdown §1,
+# OMUI_EXT_canvas): a scene stored by column with a grid index, a camera in
+# double precision, tiers of detail per node kind (instanced boxes, a kind's
+# own drawing, a live component), pan / zoom about the cursor / pinch /
+# fling, named views on springs, and semantics that state what is on screen
+# and find anything in the scene. Beside it, src/kit (module omui.ui.canvas.kit,
+# canvas-markdown §1.1, the optional layer): select, drag, resize, snap
+# (alignment guides, a grid), connect, grid, minimap and delete, as behaviours a
+# canvas names in `behaviors`, each adding to the semantic tree what it makes
+# possible; and declarative ones, statecharts in *.behavior.xdef.ts run by C++.
+# Contract-first (omui.build.contracts).
+[package]
+namespace   = "omui.ui"
+name        = "canvas"
+version     = "0.1.0"
+description = "An infinite canvas (a columnar scene with a grid index, a double-precision camera, tiers of detail, live promotion, semantic queries) and its kit: selection, dragging, handles, snapping, connectors, minimap, declarative behaviours"
+license     = "Apache-2.0"
+repo        = "https://github.com/meng-engine/omui"
+
+[package.metadata.openmui]
+maturity = "stable"  # release plan §2.1: stable, preview or experimental (lint maturity)
+separate = "library: the infinite canvas for applications and tools"
+reexports = ["omui.core", "omui.view"]  # what its interface re-exports (lint module-closure)
+kind = "component"
+agent = { part = "omui.agent" }
+
+[targets.openmui-ui-canvas]
+kind = "lib"
+
+[build]
+sources  = ["src/*.cppm", "src/*.cpp", "src/kit/*.cppm", "src/kit/*.cpp"]
+cxxflags = ["-ffp-contract=off", "-fno-fast-math"]
+
+[dependencies]
+mrender.text = { git = "https://github.com/meng-engine/mrender", rev = "4d5de349c916ea6f025c2a2f6a866b721f49b642" }
+omui.core = { path = "../../modules/core" }
+omui.view = { path = "../../modules/view" }
+mrender.vector = { git = "https://github.com/meng-engine/mrender", rev = "4d5de349c916ea6f025c2a2f6a866b721f49b642" }
+mlibs.memory = { git = "https://github.com/meng-engine/mlibs", rev = "54c330639b509c410c7c89708954d8bab3998031" }
+mrender.raster = { git = "https://github.com/meng-engine/mrender", rev = "4d5de349c916ea6f025c2a2f6a866b721f49b642" }
+mlibs.geom = { git = "https://github.com/meng-engine/mlibs", rev = "54c330639b509c410c7c89708954d8bab3998031" }
+mlibs.text = { git = "https://github.com/meng-engine/mlibs", rev = "54c330639b509c410c7c89708954d8bab3998031" }
+sunrisepeak.hanim.core = { git = "https://github.com/Sunrisepeak/hanim", rev = "20072b62b5e49cf850073fa5acc7b69f24380efc" }
+mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "54c330639b509c410c7c89708954d8bab3998031" }
+omui.expr = { path = "../../modules/expr" }              # the kit's declarative behaviours
+mlibs.json = { git = "https://github.com/meng-engine/mlibs", rev = "54c330639b509c410c7c89708954d8bab3998031" }   # … read as their JSON
+mlibs.xdef = { git = "https://github.com/meng-engine/mlibs", rev = "54c330639b509c410c7c89708954d8bab3998031" }   # … their snapshot's format checked first (D-209)
+
+[build-dependencies]
+omui.build = { path = "../../tools/build", host-module = true }
+openlifa.openmui = { git = "https://github.com/openlifa/openmui", rev = "82f9cd43d036af508b327128764f2138f9b84418" }  # its registry/: what the contracts are generated against
+
+[dev-dependencies]
+mcpplibs.mtest = "0.11.6"
+omui.host.headless = { path = "../../modules/host/headless" }
