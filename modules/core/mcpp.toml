@@ -12,7 +12,7 @@ repo        = "https://github.com/meng-engine/omui"
 [package.metadata.openmui]
 maturity = "stable"  # release plan §2.1: stable, preview or experimental (lint maturity)
 separate = "library: omui's semantic tree, the core every package builds on"
-reexports = ["sunrisepeak.hanim.core", "meng.agent.control", "mlibs.geom", "mlibs.memory", "mlibs.utils", "openlifa.openmui"]  # what its interface re-exports (lint module-closure)
+reexports = ["sunrisepeak.hanim", "meng.agent.control", "mlibs.geom", "mlibs.memory", "mlibs.utils", "openlifa.openmui"]  # what its interface re-exports (lint module-closure)
 kind = "runtime"
 agent = { part = "omui.agent" }
 
@@ -32,13 +32,13 @@ sources = ["src/native/pool/*.cpp"]
 sources = ["src/native/web/*.cpp"]
 
 [dependencies]
-meng.agent.control = { git = "https://github.com/meng-engine/magent", rev = "1b30c955815db013596e750caeda5c954cfb61ea" }
-mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "e579070cdd9f3c289b85b018b9888b0b07ce1c97" }
+meng.agent.control = { git = "https://github.com/meng-engine/magent", rev = "1b09f44ad8fd2eef8afdce82ed58c25f33e35519" }
+mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "47aec0375c380a79a8c3aba69bd2e8a10c7dabea" }
 openlifa.openmui = { git = "https://github.com/openlifa/openmui", rev = "82f9cd43d036af508b327128764f2138f9b84418" }
-sunrisepeak.hanim.core = { git = "https://github.com/Sunrisepeak/hanim", rev = "1505e557e7946c758a21854db6ae3239cb8a6251" }
-mlibs.geom = { git = "https://github.com/meng-engine/mlibs", rev = "e579070cdd9f3c289b85b018b9888b0b07ce1c97" }
-mlibs.memory = { git = "https://github.com/meng-engine/mlibs", rev = "e579070cdd9f3c289b85b018b9888b0b07ce1c97" }
-mlibs.json = { git = "https://github.com/meng-engine/mlibs", rev = "e579070cdd9f3c289b85b018b9888b0b07ce1c97" }
+sunrisepeak.hanim = { git = "https://github.com/Sunrisepeak/hanim", rev = "e93e80de8c7fc216131a809f4204fdf2f49e01d6", default-features = false }
+mlibs.geom = { git = "https://github.com/meng-engine/mlibs", rev = "47aec0375c380a79a8c3aba69bd2e8a10c7dabea" }
+mlibs.memory = { git = "https://github.com/meng-engine/mlibs", rev = "47aec0375c380a79a8c3aba69bd2e8a10c7dabea" }
+mlibs.json = { git = "https://github.com/meng-engine/mlibs", rev = "47aec0375c380a79a8c3aba69bd2e8a10c7dabea" }
 openlifa.openas        = "0.2.1"
 nlohmann.json          = "3.12.0"
 taskflow.taskflow      = "4.1.0"
@@ -51,4 +51,4 @@ programs = "directory"
 
 [dev-dependencies]
 mcpplibs.mtest = "0.11.6"
-mlibs.cts = { git = "https://github.com/meng-engine/mlibs", rev = "e579070cdd9f3c289b85b018b9888b0b07ce1c97" }
+mlibs.cts = { git = "https://github.com/meng-engine/mlibs", rev = "47aec0375c380a79a8c3aba69bd2e8a10c7dabea" }

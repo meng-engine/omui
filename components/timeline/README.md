@@ -1,6 +1,6 @@
 # omui.ui.timeline
 
-The timeline every editor shares, as a component (D-86): `timeline_editor` shows and edits an [`hanim.timeline`](https://github.com/Sunrisepeak/hanim/blob/main/modules/timeline) document.
+The timeline every editor shares, as a component (D-86): `timeline_editor` shows and edits an [`hanim.timeline`](https://github.com/Sunrisepeak/hanim/blob/main/src/timeline) document.
 
 ```cpp
 import omui.ui.timeline;

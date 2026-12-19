@@ -33,16 +33,16 @@ sources = ["src/*.cppm", "src/*.cpp", "src/catalog/*.cppm", "src/generated/*.cpp
 omui.core = { path = "../../modules/core" }
 omui.agent = { path = "../../modules/agent" }
 # The tool kernel (T0): the subject `omui`, its command line and MCP entries, the project's operations.
-meng.agent = { git = "https://github.com/meng-engine/magent", rev = "1b30c955815db013596e750caeda5c954cfb61ea" }
+meng.agent = { git = "https://github.com/meng-engine/magent", rev = "1b09f44ad8fd2eef8afdce82ed58c25f33e35519" }
 omui.mcp = { path = "../mcp" }
 omui.viewdoc = { path = "../../modules/viewdoc" }
 omui.lang.ts = { path = "../../modules/lang/ts" }
-mlibs.ts = { git = "https://github.com/meng-engine/mlibs", rev = "e579070cdd9f3c289b85b018b9888b0b07ce1c97" }  # strip_types: a data module's syntax checked (typecheck)
+mlibs.ts = { git = "https://github.com/meng-engine/mlibs", rev = "47aec0375c380a79a8c3aba69bd2e8a10c7dabea" }  # strip_types: a data module's syntax checked (typecheck)
 omui.ui.base = { path = "../../components/base" }
 omui.ui.markdown = { path = "../../components/markdown" }
 omui.host.headless = { path = "../../modules/host/headless" }
 mcpplibs.os      = "0.4.14"
-mlibs.project = { git = "https://github.com/meng-engine/mlibs", rev = "e579070cdd9f3c289b85b018b9888b0b07ce1c97" }  # omui doctor: the project's health (general rules, omui's profiles)
+mlibs.project = { git = "https://github.com/meng-engine/mlibs", rev = "47aec0375c380a79a8c3aba69bd2e8a10c7dabea" }  # omui doctor: the project's health (general rules, omui's profiles)
 omui.entry.launcher = { path = "../../modules/entry/launcher" }  # omui doctor: a declared runtime read as omui-launch reads it, and the one it takes
 marzer.tomlplusplus = "3.4.0"
 
@@ -52,4 +52,4 @@ programs = "directory"  # tests/cli/: one program, each file run and filtered as
 [dev-dependencies]
 # Tests are mtest's (D-147).
 mcpplibs.mtest = "0.11.6"
-mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "e579070cdd9f3c289b85b018b9888b0b07ce1c97" }
+mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "47aec0375c380a79a8c3aba69bd2e8a10c7dabea" }
