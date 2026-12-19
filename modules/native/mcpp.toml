@@ -30,8 +30,8 @@ cxxflags = ["-ffp-contract=off"]  # fuzzy's ranking: the same order everywhere
 
 [dependencies]
 nlohmann.json = "3.12.0"
-mlibs.unicode = { git = "https://github.com/meng-engine/mlibs", rev = "ac3f5c5c56bf0e3595360c262e6a805c5454caed" }  # fuzzy's
+mlibs.unicode = { git = "https://github.com/meng-engine/mlibs", rev = "54c330639b509c410c7c89708954d8bab3998031" }  # fuzzy's
 
 [dev-dependencies]
 mcpplibs.mtest = "0.11.6"
-mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "ac3f5c5c56bf0e3595360c262e6a805c5454caed" }
+mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "54c330639b509c410c7c89708954d8bab3998031" }

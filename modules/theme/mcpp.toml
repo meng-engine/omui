@@ -30,11 +30,11 @@ sources = ["src/*.cppm", "src/*.cpp", "packs/*/src/*.cppm", "packs/*/src/*.cpp",
 [dependencies]
 omui.core = { path = "../core" }
 omui.view = { path = "../view" }
-sunrisepeak.hanim.core = { git = "https://github.com/Sunrisepeak/hanim", rev = "ccada436227359b713ed2399bf5f00c7dcbaae97" }
-mrender.vector = { git = "https://github.com/meng-engine/mrender", rev = "9c6de8e6d8b9fcede41553edbe1dee574290e087" }
-mlibs.json = { git = "https://github.com/meng-engine/mlibs", rev = "ac3f5c5c56bf0e3595360c262e6a805c5454caed" }
-mlibs.xdef = { git = "https://github.com/meng-engine/mlibs", rev = "ac3f5c5c56bf0e3595360c262e6a805c5454caed" }  # a snapshot's format checked first (D-209)
-mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "ac3f5c5c56bf0e3595360c262e6a805c5454caed" }  # mlibs.error: why a theme cannot be composed
+sunrisepeak.hanim.core = { git = "https://github.com/Sunrisepeak/hanim", rev = "20072b62b5e49cf850073fa5acc7b69f24380efc" }
+mrender.vector = { git = "https://github.com/meng-engine/mrender", rev = "4d5de349c916ea6f025c2a2f6a866b721f49b642" }
+mlibs.json = { git = "https://github.com/meng-engine/mlibs", rev = "54c330639b509c410c7c89708954d8bab3998031" }
+mlibs.xdef = { git = "https://github.com/meng-engine/mlibs", rev = "54c330639b509c410c7c89708954d8bab3998031" }  # a snapshot's format checked first (D-209)
+mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "54c330639b509c410c7c89708954d8bab3998031" }  # mlibs.error: why a theme cannot be composed
 
 [build-dependencies]
 omui.build = { path = "../../tools/build", host-module = true }  # the style packs
@@ -45,4 +45,4 @@ programs = "directory"  # tests/theme/: one program, each file run and filtered 
 [dev-dependencies]
 mcpplibs.mtest = "0.11.6"
 omui.lang.ts = { path = "../lang/ts" }  # the theme packages' modules, evaluated as the build does
-mlibs.cts = { git = "https://github.com/meng-engine/mlibs", rev = "ac3f5c5c56bf0e3595360c262e6a805c5454caed" }
+mlibs.cts = { git = "https://github.com/meng-engine/mlibs", rev = "54c330639b509c410c7c89708954d8bab3998031" }

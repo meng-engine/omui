@@ -44,7 +44,7 @@ omui.build = { path = "../../tools/build", host-module = true }
 
 [dev-dependencies]
 mcpplibs.mtest = "0.11.6"
-mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "ac3f5c5c56bf0e3595360c262e6a805c5454caed" }
+mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "54c330639b509c410c7c89708954d8bab3998031" }
 omui.player = { path = "../../modules/player" }
 omui.lang.js = { path = "../../modules/lang/js" }
 # generation_e2e_test reads the application as an agent does.
