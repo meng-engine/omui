@@ -27,11 +27,11 @@ cxxflags = ["-ffp-contract=off", "-fno-fast-math"]
 
 [dependencies]
 openlifa.openmui = { git = "https://github.com/openlifa/openmui", rev = "82f9cd43d036af508b327128764f2138f9b84418" }
-mlibs.unicode = { git = "https://github.com/meng-engine/mlibs", rev = "8d91a5b96cd73ed794bfdadbfaa8b84ae28ec02e" }
-sunrisepeak.hanim.core = { git = "https://github.com/Sunrisepeak/hanim", rev = "c5f3c05337f9fda499301c817d56e3585f41c2dd" }
-mlibs.i18n = { git = "https://github.com/meng-engine/mlibs", rev = "8d91a5b96cd73ed794bfdadbfaa8b84ae28ec02e" }
+mlibs.unicode = { git = "https://github.com/meng-engine/mlibs", rev = "ac3f5c5c56bf0e3595360c262e6a805c5454caed" }
+sunrisepeak.hanim.core = { git = "https://github.com/Sunrisepeak/hanim", rev = "ccada436227359b713ed2399bf5f00c7dcbaae97" }
+mlibs.i18n = { git = "https://github.com/meng-engine/mlibs", rev = "ac3f5c5c56bf0e3595360c262e6a805c5454caed" }
 
 [dev-dependencies]
 mcpplibs.mtest = "0.11.6"
-mlibs.math = { git = "https://github.com/meng-engine/mlibs", rev = "8d91a5b96cd73ed794bfdadbfaa8b84ae28ec02e" }
-mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "8d91a5b96cd73ed794bfdadbfaa8b84ae28ec02e" }
+mlibs.math = { git = "https://github.com/meng-engine/mlibs", rev = "ac3f5c5c56bf0e3595360c262e6a805c5454caed" }
+mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "ac3f5c5c56bf0e3595360c262e6a805c5454caed" }
