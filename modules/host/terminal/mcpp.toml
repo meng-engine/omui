@@ -36,17 +36,17 @@ omui.core = { path = "../../core" }
 omui.view = { path = "../../view" }
 omui.semantic = { path = "../../semantic" }
 omui.agent = { path = "../../agent" }  # the endpoint, through the agent surface's slot (installed by the program's root)
-mrender.cells = { git = "https://github.com/meng-engine/mrender", rev = "267e2ff1e84530a9ba7a81d193f6d7c4bee8a612" }
+mrender.cells = { git = "https://github.com/meng-engine/mrender", rev = "e13e172273b9f155f8517966de8b88de87a216d6" }
 mlibs.text = { git = "https://github.com/meng-engine/mlibs", rev = "47aec0375c380a79a8c3aba69bd2e8a10c7dabea" }  # the cell measure, its own
 mlibs.compose = { git = "https://github.com/meng-engine/mlibs", rev = "47aec0375c380a79a8c3aba69bd2e8a10c7dabea" }
-meng.agent = { git = "https://github.com/meng-engine/magent", rev = "1b09f44ad8fd2eef8afdce82ed58c25f33e35519" }
-"meng.agent.control" = { git = "https://github.com/meng-engine/magent", rev = "1b09f44ad8fd2eef8afdce82ed58c25f33e35519" }
+meng.agent = { git = "https://github.com/meng-engine/magent", rev = "4f356f0b5e57009aee98d4cd7ab316cc6996d8fc" }
+"meng.agent.control" = { git = "https://github.com/meng-engine/magent", rev = "4f356f0b5e57009aee98d4cd7ab316cc6996d8fc" }
 mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "47aec0375c380a79a8c3aba69bd2e8a10c7dabea" }
 openlifa.openas = "0.2.1"
 mcpplibs.os   = "0.4.14"  # raw keys, the terminal's size, the standard streams
 
 [dev-dependencies]
 mcpplibs.mtest = "0.11.6"
-meng.agent.cts = { git = "https://github.com/meng-engine/magent", rev = "1b09f44ad8fd2eef8afdce82ed58c25f33e35519" }  # the agent contract's suite on the terminal's subject
+meng.agent.cts = { git = "https://github.com/meng-engine/magent", rev = "4f356f0b5e57009aee98d4cd7ab316cc6996d8fc" }  # the agent contract's suite on the terminal's subject
 omui.ui.base = { path = "../../../components/base" }         # the components a window shows, in cells
 mlibs.image = { git = "https://github.com/meng-engine/mlibs", rev = "47aec0375c380a79a8c3aba69bd2e8a10c7dabea" }         # its decoder's slot, absent here as in a terminal's program

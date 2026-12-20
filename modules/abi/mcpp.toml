@@ -30,15 +30,15 @@ sources = ["src/*.cppm", "src/*.cpp", "src/generated/*.cppm", "src/native/*.cpp"
 discover = ["tests/**/*.cpp", "tests/**/*.c"]
 
 [dependencies]
-mrender.text = { git = "https://github.com/meng-engine/mrender", rev = "267e2ff1e84530a9ba7a81d193f6d7c4bee8a612" }
+mrender.text = { git = "https://github.com/meng-engine/mrender", rev = "e13e172273b9f155f8517966de8b88de87a216d6" }
 openlifa.openmui = { git = "https://github.com/openlifa/openmui", rev = "82f9cd43d036af508b327128764f2138f9b84418" }
 omui.core = { path = "../core" }
 omui.view = { path = "../view" }
 omui.viewdoc = { path = "../viewdoc" }
 omui.semantic = { path = "../semantic" }
 omui.agent = { path = "../agent" }
-mrender.vector = { git = "https://github.com/meng-engine/mrender", rev = "267e2ff1e84530a9ba7a81d193f6d7c4bee8a612" }
-mrender.raster = { git = "https://github.com/meng-engine/mrender", rev = "267e2ff1e84530a9ba7a81d193f6d7c4bee8a612" }
+mrender.vector = { git = "https://github.com/meng-engine/mrender", rev = "e13e172273b9f155f8517966de8b88de87a216d6" }
+mrender.raster = { git = "https://github.com/meng-engine/mrender", rev = "e13e172273b9f155f8517966de8b88de87a216d6" }
 mlibs.text = { git = "https://github.com/meng-engine/mlibs", rev = "47aec0375c380a79a8c3aba69bd2e8a10c7dabea" }
 omui.native = { path = "../native" }
 omui.theme = { path = "../theme" }
