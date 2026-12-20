@@ -30,11 +30,11 @@ sources = ["src/*.cppm", "src/*.cpp", "packs/*/src/*.cppm", "packs/*/src/*.cpp",
 [dependencies]
 omui.core = { path = "../core" }
 omui.view = { path = "../view" }
-sunrisepeak.hanim = { git = "https://github.com/Sunrisepeak/hanim", rev = "67fe9e62c7c7bef62a5405168848ea4bb0bb773b", default-features = false }
-mrender.vector = { git = "https://github.com/meng-engine/mrender", rev = "e13e172273b9f155f8517966de8b88de87a216d6" }
-mlibs.json = { git = "https://github.com/meng-engine/mlibs", rev = "47aec0375c380a79a8c3aba69bd2e8a10c7dabea" }
-mlibs.xdef = { git = "https://github.com/meng-engine/mlibs", rev = "47aec0375c380a79a8c3aba69bd2e8a10c7dabea" }  # a snapshot's format checked first (D-209)
-mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "47aec0375c380a79a8c3aba69bd2e8a10c7dabea" }  # mlibs.error: why a theme cannot be composed
+sunrisepeak.hanim = { git = "https://github.com/Sunrisepeak/hanim", rev = "e456c27f61fd2cfa4beee35a8d931e9d62a1360c", default-features = false }
+mrender.vector = { git = "https://github.com/meng-engine/mrender", rev = "ba5c42ba403bccd51a00187d577ea4f9ac9fbd8a" }
+mlibs.json = { git = "https://github.com/meng-engine/mlibs", rev = "b04cc1eb376351ae71844d1c42dc1cdc530b721d" }
+mlibs.xdef = { git = "https://github.com/meng-engine/mlibs", rev = "b04cc1eb376351ae71844d1c42dc1cdc530b721d" }  # a snapshot's format checked first (D-209)
+mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "b04cc1eb376351ae71844d1c42dc1cdc530b721d" }  # mlibs.error: why a theme cannot be composed
 
 [build-dependencies]
 omui.build = { path = "../../tools/build", host-module = true }  # the style packs
@@ -45,4 +45,4 @@ programs = "directory"  # tests/theme/: one program, each file run and filtered 
 [dev-dependencies]
 mcpplibs.mtest = "0.11.6"
 omui.lang.ts = { path = "../lang/ts" }  # the theme packages' modules, evaluated as the build does
-mlibs.cts = { git = "https://github.com/meng-engine/mlibs", rev = "47aec0375c380a79a8c3aba69bd2e8a10c7dabea" }
+mlibs.cts = { git = "https://github.com/meng-engine/mlibs", rev = "b04cc1eb376351ae71844d1c42dc1cdc530b721d" }

@@ -80,7 +80,92 @@ std::string InterfaceSubject::recorded_at() const {
     return journal.empty() ? std::string() : std::format("{{\"id\":{}}}", journal.back().id);
 }
 
+namespace {
+
+// A contract's type as the design protocol's. A colour is text here: an interface's colours are theme tokens
+// ("accent") as often as "#rrggbb".
+meng::agent::ValueType value_type_of(spec::PropType type) noexcept {
+    switch (type) {
+        case spec::PropType::boolean: return meng::agent::ValueType::boolean;
+        case spec::PropType::i32:
+        case spec::PropType::i64: return meng::agent::ValueType::integer;
+        case spec::PropType::f64: return meng::agent::ValueType::number;
+        case spec::PropType::string:
+        case spec::PropType::color: return meng::agent::ValueType::text;
+        case spec::PropType::choice: return meng::agent::ValueType::choice;
+        case spec::PropType::string_list: return meng::agent::ValueType::list;
+        case spec::PropType::any: return meng::agent::ValueType::json;
+    }
+    return meng::agent::ValueType::json;
+}
+
+}  // namespace
+
+std::expected<std::vector<meng::agent::DesignNode>, std::string> InterfaceSubject::children(std::string_view address) {
+    const NodeId at = runtime_.find(address);
+    if (!runtime_.valid(at)) return std::unexpected(std::format("no node `{}` in the interface (ask `tree`)", address));
+    std::vector<meng::agent::DesignNode> out;
+    for (const NodeId child : runtime_.children(at)) {
+        const std::string kind(runtime_.type(child).name);
+        const std::string name = runtime_.semantic_node(child).name;
+        out.push_back({.address = runtime_.path(child), .kind = kind, .label = name.empty() ? kind : name, .children = runtime_.children(child).size()});
+    }
+    return out;
+}
+
+std::expected<std::vector<meng::agent::DesignProperty>, std::string> InterfaceSubject::properties(std::string_view address) {
+    const NodeId at = runtime_.find(address);
+    if (address.empty() || !runtime_.valid(at)) return std::unexpected(std::format("no node `{}` in the interface (ask `tree`)", address));
+    const spec::ContractInfo* contract = runtime_.type(at).contract;
+    if (!contract) return std::vector<meng::agent::DesignProperty>{};
+    // What `set_value` sets, where the node takes it now (a disabled one does not).
+    const bool settable = std::ranges::any_of(runtime_.actions(at), [](const spec::ActionDesc& action) { return action.name == "set_value"; });
+    const std::string_view set = contract->prop("value") ? "value" : contract->prop("text") ? "text" : "";
+    std::vector<meng::agent::DesignProperty> out;
+    for (const spec::PropInfo& prop : contract->props) {
+        const Value now = runtime_.get(at, prop.name);
+        std::string values;
+        for (const std::string_view word : prop.values) values += std::format("{}{}", values.empty() ? "" : " ", word);
+        if (prop.type == spec::PropType::string_list) values = "text";
+        meng::agent::DesignProperty property{.name = std::string(prop.name), .type = value_type_of(prop.type), .value = now.json(), .values = std::move(values),
+                                             .optional = now.is_null()};
+        // A value between bounds the node holds itself (a slider's `min` and `max`).
+        if (prop.name == set && contract->prop("min") && contract->prop("max")) {
+            property.minimum = runtime_.get(at, "min").as_double();
+            property.maximum = runtime_.get(at, "max").as_double();
+        }
+        if (settable && prop.name == set)
+            property.write = std::format(R"({{"op":"ui.act","node":{},"action":"set_value","args":{{"value":{{"$value":{{}}}}}}}})", meng::agent::json_text(runtime_.path(at)));
+        out.push_back(std::move(property));
+    }
+    return out;
+}
+
 void InterfaceSubject::operate(std::string_view operation, const meng::agent::Request& request, meng::agent::Answer& answer) {
+    // What an action or a verb runs is decided by the runtime's access (the protocol's), and first by the session's
+    // that holds this subject, where it has one (Request::may_run): a session that only reads refuses a write, one
+    // that asks first about it waits for its person.
+    if (request.may_run && !request["dry_run"].boolean().value_or(false)) {
+        const auto refused = [&](std::string_view what, Effect effect) {
+            // The same four effects in the same order (openas §3.1).
+            return !request.may_run(static_cast<openas::Effect>(std::to_underlying(effect)), what, answer);
+        };
+        if (operation == "ui.invoke")
+            if (const VerbDesc* verb = runtime_.verbs().find(request["verb"].text().value_or("")); verb && refused(std::format("the verb `{}`", verb->name), verb->effect)) return;
+        if (operation == "ui.act") {
+            std::vector<std::pair<std::string, std::string>> steps;
+            if (request["steps"].is_array())
+                for (const auto& step : request["steps"].items()) steps.emplace_back(step["node"].text().value_or(""), step["action"].text().value_or(""));
+            else
+                steps.emplace_back(request["node"].text().value_or(""), request["action"].text().value_or(""));
+            for (const auto& [path, action] : steps) {
+                const NodeId node = runtime_.find(path);
+                if (!runtime_.valid(node)) continue;  // the protocol says what is not there
+                for (const spec::ActionDesc& offered : runtime_.actions(node))
+                    if (offered.name == action && refused(std::format("`{}` on `{}`", action, path), offered.effect)) return;
+            }
+        }
+    }
     // The protocol's own request: the operation without its subject, who asks as the session says (never as
     // the line claimed), no `re` (the kernel's answer echoes it).
     auto asked = parse_json(request.document->root().dump());
@@ -126,8 +211,14 @@ void ProcessSession::request(std::string_view line, const meng::agent::Reply& re
     if (auto parsed = mlibs::json::Document::parse(line, "request"); parsed && parsed->root().is_object()) {
         const mlibs::json::Node asked = parsed->root();
         const std::string op = asked["op"].text().value_or("");
+        // A design's facets and the books of changes and claims, asked of a subject held beside the interface by
+        // its name: the kernel's (the protocol has `preview`, `changes`, `undo`, `claim`, `release` of its own, for
+        // the interface, which name no such subject).
+        const std::string named = asked["subject"].text().value_or("");
+        const bool beside = !named.empty() && std::ranges::any_of(runtime_.subjects(), [&](const meng::agent::Subject* held) { return held->name() == named; });
+        constexpr std::array<std::string_view, 15> facets{"tree", "props", "time", "preview", "at", "changes", "undo", "claim", "release", "begin", "commit", "discard", "approvals", "approve", "review"};
         kernels = op == "subjects" || op == "help" || op == "log" || op.contains('.') || (op == "describe" && (asked["subject"] || asked["operation"])) ||
-                  (op == "find" && asked["q"].is_string());
+                  (op == "find" && asked["q"].is_string()) || (beside && std::ranges::contains(facets, op));
     }
     if (!kernels) return protocol_.request(line, reply);
 
@@ -139,6 +230,12 @@ void ProcessSession::request(std::string_view line, const meng::agent::Reply& re
     if (session) options.session = session->control_session();
     if (const auto actor = Actor::parse(default_actor_)) options.actor = to_openas(*actor);
     options.facts = facts_;
+    options.changes = runtime_.kernel_books().changes;
+    options.claims = runtime_.kernel_books().claims;
+    options.approvals = runtime_.kernel_books().approvals;
+    options.levels = runtime_.kernel_books().levels;
+    options.wake = runtime_.kernel_books().wake;
+    options.clock = [&runtime = runtime_] { return runtime.now().count(); };
     options.last = last_;
     meng::agent::SubjectSession(std::move(subjects), std::move(options)).request(line, reply);
 }

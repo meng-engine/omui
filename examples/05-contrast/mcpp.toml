@@ -38,7 +38,7 @@ sources = ["src/*.cppm", "src/*.cpp"]
 [dependencies]
 omui.entry.player = { path = "../../modules/entry/player" }
 omui.native = { path = "../../modules/native" }
-sunrisepeak.hanim = { git = "https://github.com/Sunrisepeak/hanim", rev = "67fe9e62c7c7bef62a5405168848ea4bb0bb773b", default-features = false }
+sunrisepeak.hanim = { git = "https://github.com/Sunrisepeak/hanim", rev = "e456c27f61fd2cfa4beee35a8d931e9d62a1360c", default-features = false }
 nlohmann.json        = "3.12.0"
 
 [build-dependencies]
@@ -47,6 +47,6 @@ openlifa.openmui = { git = "https://github.com/openlifa/openmui", rev = "82f9cd4
 
 [dev-dependencies]
 mcpplibs.mtest = "0.11.6"
-mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "47aec0375c380a79a8c3aba69bd2e8a10c7dabea" }
+mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "b04cc1eb376351ae71844d1c42dc1cdc530b721d" }
 omui.player = { path = "../../modules/player" }
 omui.lang.js = { path = "../../modules/lang/js" }
