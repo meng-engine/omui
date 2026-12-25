@@ -29,6 +29,6 @@ omui.core = { path = "../../.", default-features = false, features = ["view"] }
 
 [dev-dependencies]
 mcpplibs.mtest = "0.11.7"
-mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "3c6c4ea5a2a91853e7a11f403dd7262cf0dbd96a" }
+mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "6bf546f2a20e7556631d6d781df2edf2f42ca700" }
 omui.ui.base = { path = "../components/base" }
 omui.host.headless = { path = "../host/headless" }
