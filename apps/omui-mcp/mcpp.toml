@@ -37,8 +37,8 @@ mcpplibs.os   = "0.4.23"
 
 [dev-dependencies]
 mcpplibs.mtest = "0.11.7"
-meng.agent = { git = "https://github.com/meng-engine/magent", rev = "8da498645abac11aa0970d14e039ec9b7caa1cfe" }  # a subject beside the window
+meng.agent = { git = "https://github.com/meng-engine/magent", rev = "06a77cf898e8587436794a0a0389746f0e470bfd" }  # a subject beside the window
 openlifa.openas = "0.2.8"
-mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "5f7492695a1bcd710564e242b8bd300941846912" }
+mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "3c6c4ea5a2a91853e7a11f403dd7262cf0dbd96a" }
 omui.host.headless = { path = "../../modules/host/headless" }
 omui.ui.base = { path = "../../modules/components/base" }

@@ -36,16 +36,16 @@ sources = ["src/evaluate/*.cpp"]
 sources = ["src/native/web/*.cpp"]
 
 [dependencies]
-mlibs.ts = { git = "https://github.com/meng-engine/mlibs", rev = "5f7492695a1bcd710564e242b8bd300941846912" }  # the tool kernel's TypeScript: blanking, evaluation
-mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "5f7492695a1bcd710564e242b8bd300941846912" }  # mlibs.error: why a call cannot be edited
+mlibs.ts = { git = "https://github.com/meng-engine/mlibs", rev = "3c6c4ea5a2a91853e7a11f403dd7262cf0dbd96a" }  # the tool kernel's TypeScript: blanking, evaluation
+mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "3c6c4ea5a2a91853e7a11f403dd7262cf0dbd96a" }  # mlibs.error: why a call cannot be edited
 mcpplibs.os = "0.4.23"  # a data file read as every platform reads one
-sunrisepeak.hanim = { git = "https://github.com/Sunrisepeak/hanim", rev = "219dfb95bc1d2e3f2f50da5fb0a79b08c7c8d603", default-features = false, features = ["timeline"] }  # "hanim/define": its kinds
+sunrisepeak.hanim = { git = "https://github.com/Sunrisepeak/hanim", rev = "0db7ee1ce62f42474e954269b5442431fcde5f56", default-features = false, features = ["timeline"] }  # "hanim/define": its kinds
 
 [dev-dependencies]
 # Tests are mtest's (D-147).
 mcpplibs.mtest = "0.11.7"
-mlibs.cts = { git = "https://github.com/meng-engine/mlibs", rev = "5f7492695a1bcd710564e242b8bd300941846912" }
-mlibs.xdef.tool = { git = "https://github.com/meng-engine/mlibs", rev = "5f7492695a1bcd710564e242b8bd300941846912" }  # registry_test: the manifest registers what the define modules define
+mlibs.cts = { git = "https://github.com/meng-engine/mlibs", rev = "3c6c4ea5a2a91853e7a11f403dd7262cf0dbd96a" }
+mlibs.xdef.tool = { git = "https://github.com/meng-engine/mlibs", rev = "3c6c4ea5a2a91853e7a11f403dd7262cf0dbd96a" }  # registry_test: the manifest registers what the define modules define
 
 
 # The declared data kinds this package owns (mlibs.xdef registry, D-209): each kind and its major

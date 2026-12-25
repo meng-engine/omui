@@ -44,14 +44,14 @@ sources = ["src/core/native/pool/*.cpp"]
 sources = ["src/core/native/web/*.cpp"]
 
 [dependencies]
-meng.agent.control = { git = "https://github.com/meng-engine/magent", rev = "8da498645abac11aa0970d14e039ec9b7caa1cfe" }
-mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "5f7492695a1bcd710564e242b8bd300941846912" }
+meng.agent.control = { git = "https://github.com/meng-engine/magent", rev = "06a77cf898e8587436794a0a0389746f0e470bfd" }
+mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "3c6c4ea5a2a91853e7a11f403dd7262cf0dbd96a" }
 openlifa.openmui = { git = "https://github.com/openlifa/openmui", rev = "46f045e38c248f6da09bd2e28c86e11a7c929d92" }
-sunrisepeak.hanim = { git = "https://github.com/Sunrisepeak/hanim", rev = "219dfb95bc1d2e3f2f50da5fb0a79b08c7c8d603", default-features = false }
-mlibs.geom = { git = "https://github.com/meng-engine/mlibs", rev = "5f7492695a1bcd710564e242b8bd300941846912" }
-mlibs.input = { git = "https://github.com/meng-engine/mlibs", rev = "5f7492695a1bcd710564e242b8bd300941846912" }
-mlibs.memory = { git = "https://github.com/meng-engine/mlibs", rev = "5f7492695a1bcd710564e242b8bd300941846912" }
-mlibs.json = { git = "https://github.com/meng-engine/mlibs", rev = "5f7492695a1bcd710564e242b8bd300941846912" }
+sunrisepeak.hanim = { git = "https://github.com/Sunrisepeak/hanim", rev = "0db7ee1ce62f42474e954269b5442431fcde5f56", default-features = false }
+mlibs.geom = { git = "https://github.com/meng-engine/mlibs", rev = "3c6c4ea5a2a91853e7a11f403dd7262cf0dbd96a" }
+mlibs.input = { git = "https://github.com/meng-engine/mlibs", rev = "3c6c4ea5a2a91853e7a11f403dd7262cf0dbd96a" }
+mlibs.memory = { git = "https://github.com/meng-engine/mlibs", rev = "3c6c4ea5a2a91853e7a11f403dd7262cf0dbd96a" }
+mlibs.json = { git = "https://github.com/meng-engine/mlibs", rev = "3c6c4ea5a2a91853e7a11f403dd7262cf0dbd96a" }
 openlifa.openas    = "0.2.8"
 nlohmann.json      = "3.12.0"
 taskflow.taskflow  = "4.1.0"
@@ -67,33 +67,33 @@ hanim = { implies = ["view"], sources = ["src/view/hanim/*.cppm", "src/view/hani
 film = { implies = ["view"], sources = ["src/view/film/*.cppm", "src/view/film/*.cpp"] }
 
 [feature-deps.view]
-mlibs.math = { git = "https://github.com/meng-engine/mlibs", rev = "5f7492695a1bcd710564e242b8bd300941846912" }
-mlibs.layout = { git = "https://github.com/meng-engine/mlibs", rev = "5f7492695a1bcd710564e242b8bd300941846912" }
-mlibs.image = { git = "https://github.com/meng-engine/mlibs", rev = "5f7492695a1bcd710564e242b8bd300941846912" }
-mlibs.text = { git = "https://github.com/meng-engine/mlibs", rev = "5f7492695a1bcd710564e242b8bd300941846912" }
-mlibs.pipeline = { git = "https://github.com/meng-engine/mlibs", rev = "5f7492695a1bcd710564e242b8bd300941846912" }
-mlibs.i18n = { git = "https://github.com/meng-engine/mlibs", rev = "5f7492695a1bcd710564e242b8bd300941846912" }
-mlibs.compose = { git = "https://github.com/meng-engine/mlibs", rev = "5f7492695a1bcd710564e242b8bd300941846912" }  # the morphs' slot (and mrender's effects and mlibs.image's decoder, read at theirs)
+mlibs.math = { git = "https://github.com/meng-engine/mlibs", rev = "3c6c4ea5a2a91853e7a11f403dd7262cf0dbd96a" }
+mlibs.layout = { git = "https://github.com/meng-engine/mlibs", rev = "3c6c4ea5a2a91853e7a11f403dd7262cf0dbd96a" }
+mlibs.image = { git = "https://github.com/meng-engine/mlibs", rev = "3c6c4ea5a2a91853e7a11f403dd7262cf0dbd96a" }
+mlibs.text = { git = "https://github.com/meng-engine/mlibs", rev = "3c6c4ea5a2a91853e7a11f403dd7262cf0dbd96a" }
+mlibs.pipeline = { git = "https://github.com/meng-engine/mlibs", rev = "3c6c4ea5a2a91853e7a11f403dd7262cf0dbd96a" }
+mlibs.i18n = { git = "https://github.com/meng-engine/mlibs", rev = "3c6c4ea5a2a91853e7a11f403dd7262cf0dbd96a" }
+mlibs.compose = { git = "https://github.com/meng-engine/mlibs", rev = "3c6c4ea5a2a91853e7a11f403dd7262cf0dbd96a" }  # the morphs' slot (and mrender's effects and mlibs.image's decoder, read at theirs)
 # A world drawn on the host's device and shown as it is (Services::device, add_device_picture).
-mlibs.rhi = { git = "https://github.com/meng-engine/mlibs", rev = "5f7492695a1bcd710564e242b8bd300941846912" }
-mrender = { git = "https://github.com/meng-engine/mrender", rev = "37ce6919b78bbf8c9d546d12ab84b6cbdd27f823" }
-"mrender.text" = { git = "https://github.com/meng-engine/mrender", rev = "37ce6919b78bbf8c9d546d12ab84b6cbdd27f823" }
-sunrisepeak.hanim = { git = "https://github.com/Sunrisepeak/hanim", rev = "219dfb95bc1d2e3f2f50da5fb0a79b08c7c8d603", default-features = false, features = ["engine"] }
-"sunrisepeak.hanim.visual" = { git = "https://github.com/Sunrisepeak/hanim", rev = "219dfb95bc1d2e3f2f50da5fb0a79b08c7c8d603" }
+mlibs.rhi = { git = "https://github.com/meng-engine/mlibs", rev = "3c6c4ea5a2a91853e7a11f403dd7262cf0dbd96a" }
+mrender = { git = "https://github.com/meng-engine/mrender", rev = "e4a890f2bbdb263f5b6f00be122e52b0bd3554d5" }
+"mrender.text" = { git = "https://github.com/meng-engine/mrender", rev = "e4a890f2bbdb263f5b6f00be122e52b0bd3554d5" }
+sunrisepeak.hanim = { git = "https://github.com/Sunrisepeak/hanim", rev = "0db7ee1ce62f42474e954269b5442431fcde5f56", default-features = false, features = ["engine"] }
+"sunrisepeak.hanim.visual" = { git = "https://github.com/Sunrisepeak/hanim", rev = "0db7ee1ce62f42474e954269b5442431fcde5f56" }
 # What else a process holds for agents beside the interface (Services::add_subject): the kernel's Subject (D-173).
-meng.agent = { git = "https://github.com/meng-engine/magent", rev = "8da498645abac11aa0970d14e039ec9b7caa1cfe" }
+meng.agent = { git = "https://github.com/meng-engine/magent", rev = "06a77cf898e8587436794a0a0389746f0e470bfd" }
 
 [feature-deps.semantic]
-meng.agent = { git = "https://github.com/meng-engine/magent", rev = "8da498645abac11aa0970d14e039ec9b7caa1cfe", features = ["session"] }  # meng.agent.session
-mlibs.unicode = { git = "https://github.com/meng-engine/mlibs", rev = "5f7492695a1bcd710564e242b8bd300941846912" }  # the characters a look's faces drew (their order)
+meng.agent = { git = "https://github.com/meng-engine/magent", rev = "06a77cf898e8587436794a0a0389746f0e470bfd", features = ["session"] }  # meng.agent.session
+mlibs.unicode = { git = "https://github.com/meng-engine/mlibs", rev = "3c6c4ea5a2a91853e7a11f403dd7262cf0dbd96a" }  # the characters a look's faces drew (their order)
 
 # `machine`: an animation state machine driven by signals (omui.hanim:machine).
 [feature-deps.hanim]
-sunrisepeak.hanim = { git = "https://github.com/Sunrisepeak/hanim", rev = "219dfb95bc1d2e3f2f50da5fb0a79b08c7c8d603", default-features = false, features = ["engine", "machine"] }
+sunrisepeak.hanim = { git = "https://github.com/Sunrisepeak/hanim", rev = "0db7ee1ce62f42474e954269b5442431fcde5f56", default-features = false, features = ["engine", "machine"] }
 
 # A film's moments and its camera are the cut's (moment_at, framed).
 [feature-deps.film]
-sunrisepeak.hanim = { git = "https://github.com/Sunrisepeak/hanim", rev = "219dfb95bc1d2e3f2f50da5fb0a79b08c7c8d603", default-features = false, features = ["engine", "timeline"] }
+sunrisepeak.hanim = { git = "https://github.com/Sunrisepeak/hanim", rev = "0db7ee1ce62f42474e954269b5442431fcde5f56", default-features = false, features = ["engine", "timeline"] }
 
 # The files of tests/<part>/ are one program, run a file at a time: one link of the closure for all of them.
 [test]
@@ -101,9 +101,9 @@ programs = "directory"
 features = ["hanim", "film"]
 
 [dev-dependencies]
-mlibs.text.harfbuzz = { git = "https://github.com/meng-engine/mlibs", rev = "5f7492695a1bcd710564e242b8bd300941846912" }  # the shaper its tests draw text with (mlibs.text's slot)
+mlibs.text.harfbuzz = { git = "https://github.com/meng-engine/mlibs", rev = "3c6c4ea5a2a91853e7a11f403dd7262cf0dbd96a" }  # the shaper its tests draw text with (mlibs.text's slot)
 mcpplibs.mtest = "0.11.7"
-mlibs.cts = { git = "https://github.com/meng-engine/mlibs", rev = "5f7492695a1bcd710564e242b8bd300941846912" }
+mlibs.cts = { git = "https://github.com/meng-engine/mlibs", rev = "3c6c4ea5a2a91853e7a11f403dd7262cf0dbd96a" }
 
 [workspace]
 members = [
