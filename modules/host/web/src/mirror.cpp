@@ -101,7 +101,8 @@ Value::List cut(const std::vector<semantic::Inline>& pieces, const TextLineBox& 
 
 }  // namespace
 
-DomMirror::DomMirror(Runtime& runtime) : tree_(runtime) {}
+// The page's views scroll by one value each, so a node is placed in what they scroll: a scroll says nothing of it.
+DomMirror::DomMirror(Runtime& runtime) : tree_(runtime, {.scrolled_places = true}) {}
 
 std::optional<Value> DomMirror::sync() {
     // Nothing read while nothing changed: most frames cost a comparison.
@@ -110,11 +111,12 @@ std::optional<Value> DomMirror::sync() {
     synced_ = revision;
     mlibs::trace::Span span("mirror.sync", "host");
     spec::SemanticDelta delta = tree_.changes();
-    if (delta.empty()) return std::nullopt;
-    const bool first = std::exchange(first_, false);
+    // Nothing changed and nothing can have scrolled: nothing to say.
+    if (delta.empty() && scrolls_.empty()) return std::nullopt;
+    const bool first = !delta.empty() && std::exchange(first_, false);
     // Faces that changed shape every text again: each element is read again.
     const std::uint64_t fonts = tree_.runtime().fonts().revision();
-    const bool reshaped = std::exchange(fonts_, fonts) != fonts;
+    const bool reshaped = !delta.empty() && std::exchange(fonts_, fonts) != fonts;
 
     Value batch;
     if (first && !delta.added.empty()) batch.set("root", delta.added.front().id);
@@ -186,12 +188,6 @@ std::optional<Value> DomMirror::sync() {
             if (const auto by = offset_of(up)) box.x += by->x, box.y += by->y;
         return box;
     };
-    // The same box, but for what adding an offset back leaves in the last bits.
-    const auto same_place = [](const std::optional<spec::Rect>& a, const std::optional<spec::Rect>& b) {
-        if (!a || !b) return !a && !b;
-        constexpr float within = 1.0f / 64;
-        return std::abs(a->x - b->x) < within && std::abs(a->y - b->y) < within && std::abs(a->width - b->width) < within && std::abs(a->height - b->height) < within;
-    };
     // A piece of an element's own text for the page: a run a string, an element {"tag","c"}, a child node standing
     // in the text {"tag","node","c"} (its attributes are its own entry's).
     const auto piece = [](this auto const& self, const semantic::Inline& from) -> Value {
@@ -218,7 +214,7 @@ std::optional<Value> DomMirror::sync() {
         // node under it in the window, and none of them in the page). A text not drawn yet when it was read is asked
         // for its lines again: the canvas draws it once it comes into sight.
         if (!added && !reshaped)
-            if (const auto known = elements_.find(n.id); known != elements_.end() && known->second.face && same_place(known->second.in_views, placed)) {
+            if (const auto known = elements_.find(n.id); known != elements_.end() && known->second.face && semantic::same_place(known->second.in_views, placed)) {
                 Element& was = known->second;
                 const std::optional<spec::Rect> then = std::exchange(was.face->bounds, n.bounds);
                 const bool same = *was.face == n;

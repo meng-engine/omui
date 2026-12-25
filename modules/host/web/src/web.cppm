@@ -29,6 +29,7 @@
 export module omui.host.web;
 
 import std;
+import omui.agent;
 export import omui.core;
 export import omui.view;
 export import omui.semantic;
@@ -73,6 +74,12 @@ struct WebOptions {
     bool                    agent_link = true;
     // Trusted host switch; the effective Runtime policy can narrow it.
     bool                    agent_input = true;
+    // Whether what the application began with is done (a project opened): its first screen is there once a frame has it and
+    // nothing more is due (platform.cppm: ready()). None: it is from the first frame on.
+    std::function<bool()>   ready;
+    // What serves the page's agents, made when one first asks. None: a request is answered that the program serves no
+    // agent, and the program carries neither the agent kernel nor the protocol.
+    agent::PortFactory      agents = &agent::make_page_port;
 };
 
 class Web {
@@ -183,6 +190,8 @@ void page_file(std::string_view address, std::function<void(std::expected<std::s
 // the Web), and the page loaded again with one set (empty: removed) —
 // false off the Web.
 [[nodiscard]] std::string page_query(std::string_view name);
+// The switches the page's address gave the program (#/dark: its arguments, without their dashes); none off the Web.
+[[nodiscard]] std::vector<std::string> browser_switches();
 // What the person asked of every page (CSS media queries): less motion,
 // less transparency — false off the Web.
 [[nodiscard]] bool page_prefers(std::string_view media);

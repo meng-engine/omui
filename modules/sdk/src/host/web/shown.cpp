@@ -23,11 +23,12 @@ bool bring_from_page(std::string_view kind) noexcept { return omui_apart_bring(k
 
 int shown(const AppSpec& app, const RunOptions& o, const Prepare& prepare) {
     mlibs::apart::bring_with(&bring_from_page);
-    WebOptions w;
+    WebOptions w{.agents = app.page_agents};
     w.title = app.title;
     w.app = app.id;
     w.agent_link = o.agent;
     w.agent_input = o.agent_input.value_or(app.agent_input);
+    w.ready = app.ready;
     w.size = o.size.value_or(app.size);
     w.theme = app.theme;  // --dark is already in it (omui::run)
     // What the options ask for; the person's settings are the host's to read from the page, now and as they change.
@@ -47,10 +48,12 @@ int shown(const AppSpec& app, const RunOptions& o, const Prepare& prepare) {
     page = new Web(std::move(w));
     page->runtime().set_debug(o.debug);
     kept = prepare(page->runtime());
+    if (!kept) return 1;
     return page->run();
 }
 
 std::vector<std::string> host_locales() { return browser_locales(); }
+std::vector<std::string> host_switches() { return browser_switches(); }
 std::string host_document() { return page_projection(); }
 std::string host_document(std::string_view id) { return page_projected(id); }
 std::string host_link(std::string_view relation) { return page_link(relation); }

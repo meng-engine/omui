@@ -6,6 +6,8 @@ import omui.core;
 import omui.view;
 import omui.expr;
 import :document;
+import mlibs.names;
+import mlibs.ascii;
 
 namespace omui::viewdoc {
 
@@ -14,58 +16,17 @@ namespace {
 using Level = Diagnostic::Level;
 
 constexpr std::array<std::string_view, 7> signal_types{"any", "bool", "double", "int", "list", "map", "string"};
-constexpr std::array<std::string_view, 9> prop_types{"any", "bool", "color", "enum", "f64", "i32", "i64", "list<string>", "string"};
+constexpr std::array<std::string_view, 10> prop_types{"any", "bool", "color", "enum", "f64", "i32", "i64", "list<string>", "path", "string"};
 // CEL's reserved words and the names the document gives itself.
 constexpr std::array<std::string_view, 8> reserved{"event", "false", "has", "in", "null", "true", "select", "omui"};
 
-std::size_t distance(std::string_view a, std::string_view b) {
-    std::vector<std::size_t> row(b.size() + 1);
-    std::iota(row.begin(), row.end(), std::size_t{0});
-    for (std::size_t i = 1; i <= a.size(); ++i) {
-        std::size_t diag = row[0];
-        row[0] = i;
-        for (std::size_t j = 1; j <= b.size(); ++j) {
-            const std::size_t up = row[j];
-            const bool same = std::tolower(static_cast<unsigned char>(a[i - 1])) == std::tolower(static_cast<unsigned char>(b[j - 1]));
-            row[j] = std::min({row[j] + 1, row[j - 1] + 1, diag + (same ? 0 : 1)});
-            diag = up;
-        }
-    }
-    return row[b.size()];
-}
-
+// What an unknown name may have meant among a document's names (none is near: nothing to say).
 template <class Names>
 std::string nearest(std::string_view name, const Names& names) {
-    std::string best;
-    std::size_t d = std::max<std::size_t>(2, name.size() / 3) + 1;
-    for (const auto& n : names) {
-        const std::string_view s = n;
-        if (const std::size_t x = distance(name, s); x < d) {
-            d = x;
-            best = std::string(s);
-        }
-    }
-    return best.empty() ? std::string() : std::format("did you mean `{}`?", best);
-}
-
-// "TextBox" and "text-box" are written text_box.
-std::string snake(std::string_view s) {
-    std::string out;
-    for (std::size_t i = 0; i < s.size(); ++i) {
-        const char c = s[i];
-        if (c >= 'A' && c <= 'Z') {
-            if (i > 0 && s[i - 1] != '_' && s[i - 1] != '-') out += '_';
-            out += static_cast<char>(c - 'A' + 'a');
-        } else {
-            out += c == '-' ? '_' : c;
-        }
-    }
-    return out;
-}
-
-bool identifier(std::string_view s) {
-    if (s.empty() || !(std::isalpha(static_cast<unsigned char>(s[0])) || s[0] == '_')) return false;
-    return std::ranges::all_of(s, [](char c) { return std::isalnum(static_cast<unsigned char>(c)) || c == '_'; });
+    std::vector<std::string_view> options;
+    for (const auto& option : names) options.emplace_back(option);
+    const std::string said = mlibs::names::nearest(name, options);
+    return said.starts_with("did you mean") ? said : std::string();
 }
 
 std::string escape_token(std::string_view key) {
@@ -82,8 +43,8 @@ std::string at(std::string_view pointer, std::string_view key) { return std::for
 std::string at(std::string_view pointer, std::size_t index) { return std::format("{}/{}", pointer, index); }
 
 // Every function a call names, for a check before it runs.
-void calls(const expr::Node& n, std::vector<std::pair<std::string, std::uint32_t>>& out) {
-    if (n.op == expr::Op::call) out.emplace_back(n.name, n.at);
+void calls(const mlibs::expr::Node& n, std::vector<std::pair<std::string, std::uint32_t>>& out) {
+    if (n.op == mlibs::expr::Op::call) out.emplace_back(n.name, n.at);
     for (const auto& a : n.args) calls(*a, out);
 }
 
@@ -97,6 +58,7 @@ bool fits(const spec::PropInfo& p, const Value& v) {
         case spec::PropType::f64: return v.is_number();
         case spec::PropType::string: return v.type() == T::text;
         case spec::PropType::color: return v.type() == T::text;
+        case spec::PropType::path: return v.type() == T::text;
         case spec::PropType::choice:
             return v.type() == T::text && (p.values.empty() || std::ranges::find(p.values, v.as_string()) != p.values.end());
         case spec::PropType::string_list:
@@ -249,7 +211,7 @@ private:
             if (doc_.name.empty()) error(p, "name", "a component document has a `name`: its type", R"("name": "search_box")");
             else if (!(doc_.name[0] >= 'a' && doc_.name[0] <= 'z') || !std::ranges::all_of(doc_.name, lower))
                 error(at(p, "name"), "name", std::format("`{}`: a component's name is lower case words joined by _", doc_.name),
-                      std::format("\"{}\"", snake(doc_.name)));
+                      std::format("\"{}\"", mlibs::ascii::snake_case(doc_.name)));
             if (const Value* iface = v.get("interface")) interface(*iface, at(p, "interface"));
         } else if (v.get("interface")) {
             error(at(p, "interface"), "interface", "only a component document has an interface", R"(write "component" rather than "view")");
@@ -269,7 +231,9 @@ private:
     }
 
     void name_check(std::string_view name, const std::string& p, std::string_view what) {
-        if (!identifier(name)) error(p, "name", std::format("`{}` is not a name {} can have", name, what), "letters, digits and _, not starting with a digit");
+        if (!mlibs::ascii::identifier(name))
+            error(p, "name", std::format("`{}` is not a name {} can have", name, what),
+                  "letters, digits and _, not starting with a digit");
         else if (std::ranges::find(reserved, name) != reserved.end())
             error(p, "name", std::format("`{}` is reserved", name));
         else if (taken_.contains(std::string(name)))
@@ -320,7 +284,8 @@ private:
             else
                 for (const auto& [name, decl] : *events->map()) {
                     const std::string q = at(at(p, "events"), name);
-                    if (!identifier(name)) error(q, "name", std::format("`{}` is not an event name", name));
+                    if (!mlibs::ascii::identifier(name))
+                        error(q, "name", std::format("`{}` is not an event name", name));
                     InterfaceEvent e;
                     e.name = name;
                     if (const Value* args = decl.get("args"); args && args->map())
@@ -421,12 +386,12 @@ private:
         return std::pair{static_cast<std::uint32_t>(start->line), column};
     }
 
-    std::optional<expr::Expr> expression(const Value& v, const std::string& p, const Scope& scope) {
+    std::optional<mlibs::expr::Expr> expression(const Value& v, const std::string& p, const Scope& scope) {
         if (v.type() != Value::Type::text) {
             error(p, "expression", "an expression is a string of CEL", R"("count + 1")");
             return std::nullopt;
         }
-        auto e = expr::parse(v.as_string());
+        auto e = mlibs::expr::parse(v.as_string());
         if (!e) {
             Diagnostic d;
             d.pointer = p;
@@ -497,14 +462,14 @@ private:
                 return b;
             }
             // Its arguments by name, each an expression (MessageFormat 2's).
-            std::vector<std::pair<std::string, expr::Expr>> args;
+            std::vector<std::pair<std::string, mlibs::expr::Expr>> args;
             if (const Value* a = v.get("args")) {
                 if (!a->map()) error(at(p, "args"), "tr", "`args` names the message's arguments", R"({"tr": "inbox.count", "args": {"count": "count"}})");
                 else
                     for (const auto& [name, e] : *a->map())
                         if (auto x = expression(e, at(at(p, "args"), name), scope)) args.emplace_back(name, std::move(*x));
             }
-            b.expr = expr::tr(expr::Expr(key.as_string()), std::move(args));
+            b.expr = mlibs::expr::tr(mlibs::expr::Expr(key.as_string()), std::move(args));
             return b;
         }
         if (only({"value"})) {
@@ -556,7 +521,7 @@ private:
                 } else if (e) {
                     if (auto x = expression(*e, at(q, "expr"), scope)) op.value = std::move(*x);
                 } else {
-                    op.value = expr::lit(*value);
+                    op.value = expr::literal(*value);
                     if (const SignalDecl* s = doc_.signal(op.target); s && !coerce(s->type, *value))
                         error(at(q, "value"), "type", std::format("`{}` is a {}; {} is not", op.target, s->type, value->json()));
                 }
@@ -612,7 +577,7 @@ private:
             if (x.type() == Value::Type::text) {
                 if (auto e = expression(x, at(at(q, "args"), name), scope)) op.args.emplace_back(name, std::move(*e));
             } else {
-                op.args.emplace_back(name, expr::lit(x));
+                op.args.emplace_back(name, expr::literal(x));
             }
         }
     }
@@ -676,7 +641,8 @@ private:
             n.kind = Node::Kind::slot;
             unknown_fields(v, p, std::array<std::string_view, 2>{"slot", "notes"});
             n.slot = slot->type() == Value::Type::text ? std::string(slot->as_string()) : "";
-            if (!identifier(n.slot)) error(at(p, "slot"), "slot", "a slot has a name");
+            if (!mlibs::ascii::identifier(n.slot))
+                error(at(p, "slot"), "slot", "a slot has a name");
             else if (!slots_.insert(n.slot).second) error(at(p, "slot"), "slot", std::format("two slots are named `{}`", n.slot));
             return n;
         }
@@ -693,7 +659,7 @@ private:
         n.type = type.type() == Value::Type::text ? std::string(type.as_string()) : "";
         n.component = type_named(n.type);
         if (!n.component) {
-            const std::string lower = snake(n.type);
+            const std::string lower = mlibs::ascii::snake_case(n.type);
             std::string hint = left_out(lower);  // one the application's closure did not carry: how to carry it (B7b)
             if (hint.empty() && lower != n.type && type_named(lower)) hint = std::format("component names are lower case: `{}`", lower);
             if (hint.empty()) {
@@ -822,7 +788,8 @@ private:
         unknown_fields(v, p, std::array<std::string_view, 5>{"for", "in", "where", "body", "notes"});
         const Value& var = *v.get("for");
         n.variable = var.type() == Value::Type::text ? std::string(var.as_string()) : "";
-        if (!identifier(n.variable) || std::ranges::find(reserved, n.variable) != reserved.end())
+        if (!mlibs::ascii::identifier(n.variable) ||
+            std::ranges::find(reserved, n.variable) != reserved.end())
             error(at(p, "for"), "for", "`for` names each row", R"("for": "note")");
         else if (scope.has(n.variable))
             warning(at(p, "for"), "shadow", std::format("`{}` hides another name in the loop", n.variable));
@@ -877,6 +844,35 @@ Value Diagnostic::to_value(std::string_view file) const {
     v.set("message", message);
     if (!hint.empty()) v.set("hint", hint);
     return v;
+}
+
+std::vector<std::string> place_words(std::span<const std::string> ids, bool first) {
+    static constexpr std::array<std::string_view, 3> sections{"signals", "models", "props"};
+    std::vector<std::string> out;
+    out.reserve(ids.size());
+    for (std::size_t index = 0; index < ids.size(); ++index) {
+        std::string word = std::to_string(index);
+        if (std::ranges::contains(ids, word)) word.insert(0, "~");
+        const std::string& id = ids[index];
+        out.push_back(id.empty() || (first && std::ranges::contains(sections, id)) ? std::move(word) : id);
+    }
+    return out;
+}
+
+void give_places(Document& document, std::string_view name) {
+    const auto give = [](this const auto& self, std::span<Node> nodes, const std::string& inside, bool first) -> void {
+        std::vector<std::string> ids;
+        for (const Node& one : nodes) ids.push_back(one.id);
+        const std::vector<std::string> words = place_words(ids, first);
+        for (std::size_t index = 0; index < nodes.size(); ++index) {
+            Node& one = nodes[index];
+            one.place = std::format("{}/{}", inside, words[index]);
+            const bool branches = one.kind == Node::Kind::when;
+            self(one.children, branches ? one.place + "/then" : one.place, false);
+            self(one.otherwise, one.place + "/else", false);
+        }
+    };
+    give(std::span(&document.root, 1), std::string(name), true);
 }
 
 const InterfaceProp* Interface::prop(std::string_view name) const noexcept {

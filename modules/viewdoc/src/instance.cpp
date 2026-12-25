@@ -3,6 +3,7 @@
 module omui.viewdoc;
 
 import std;
+import mcpplibs.os;
 import omui.core;
 import omui.view;
 import omui.expr;
@@ -46,12 +47,6 @@ struct Env {
     std::vector<std::pair<std::string, Value>>  locals;
 };
 
-std::optional<std::string> read_file(const std::filesystem::path& file) {
-    std::ifstream in(file, std::ios::binary);
-    if (!in) return std::nullopt;
-    return std::string(std::istreambuf_iterator<char>(in), {});
-}
-
 Diagnostic unreadable(const std::filesystem::path& file) {
     Diagnostic d;
     d.code = "file";
@@ -92,7 +87,7 @@ std::optional<Value> lookup(const Env& env, std::string_view name) {
     return std::nullopt;
 }
 
-std::optional<Value> eval(const Env& env, const expr::Expr& e, std::string_view pointer) {
+std::optional<Value> eval(const Env& env, const mlibs::expr::Expr& e, std::string_view pointer) {
     expr::Context ctx;
     // tr(): the person's language (omui.view's languages), redone when it changes.
     ctx.translate = [](std::string_view key, const Value& args) { return omui::translate(key, args); };
@@ -104,7 +99,7 @@ std::optional<Value> eval(const Env& env, const expr::Expr& e, std::string_view 
     return std::move(r.value);
 }
 
-bool truthy(const Env& env, const expr::Expr& e, std::string_view pointer) {
+bool truthy(const Env& env, const mlibs::expr::Expr& e, std::string_view pointer) {
     auto v = eval(env, e, pointer);
     if (!v) return false;
     if (v->type() != Value::Type::boolean) {
@@ -344,8 +339,20 @@ Element build(const Node& n, const Env& env) {
     e.type = n.component;
     e.id = n.id;
     e.built_at = n.built_at;
+    if (const auto& designed = env.st->options.designed)
+        e.shows = [subject = designed->subject, place = n.place](const Showing& asked) -> std::optional<Rect> {
+            return asked.target.subject == subject && asked.target.at == place ? std::optional(asked.services.bounds(asked.node)) : std::nullopt;
+        };
     const spec::ContractInfo* contract = e.type ? e.type->contract : nullptr;
-    for (const auto& [name, b] : n.props) e.prop(name, source(env, name, b, contract ? contract->prop(name) : nullptr));
+    for (const auto& [name, b] : n.props) {
+        // A component that takes its rows from a model by name is given the model the document's one of that name is.
+        if (name == "model" && b.kind == Binding::Kind::constant && b.value.type() == Value::Type::text &&
+            std::ranges::contains(env.doc->models, b.value.as_string(), &std::pair<std::string, std::string>::first)) {
+            e.prop(name, Source{Value(model_of(*env.st, b.value.as_string())), {}, {}});
+            continue;
+        }
+        e.prop(name, source(env, name, b, contract ? contract->prop(name) : nullptr));
+    }
     for (const Reaction& h : n.on) {
         const bool activation = h.event == "activate" || h.event == "activated" || h.event == "press";
         std::vector<const Op*> ops;
@@ -433,7 +440,7 @@ struct View::State : Shared {
 
 std::expected<View, std::vector<Diagnostic>> View::load(Services& services, std::string_view json, LoadOptions options) {
     mlibs::trace::Span span("viewdoc.load", "viewdoc");
-    ReadResult r = read(json, {.file = options.file, .verbs = &services.verbs()});
+    ReadResult r = read(json, {.file = options.file, .verbs = options.alone ? nullptr : &services.verbs()});
     if (!r.ok()) return std::unexpected(std::move(r.diagnostics));
     if (r.document->component) {
         Diagnostic d;
@@ -444,6 +451,7 @@ std::expected<View, std::vector<Diagnostic>> View::load(Services& services, std:
     log_warnings(r.diagnostics, options.file);
     auto st = std::make_shared<State>();
     st->services = &services;
+    if (options.designed) give_places(*r.document, options.designed->document);
     st->doc = std::make_shared<const Document>(std::move(*r.document));
     st->source = std::string(json);
     st->options = std::move(options);
@@ -455,7 +463,7 @@ std::expected<View, std::vector<Diagnostic>> View::load(Services& services, std:
 }
 
 std::expected<View, std::vector<Diagnostic>> View::load_file(Services& services, const std::filesystem::path& file, LoadOptions options) {
-    auto text = read_file(file);
+    auto text = mcpplibs::os::fs::read(file);
     if (!text) return std::unexpected(std::vector{unreadable(file)});
     if (options.file.empty()) options.file = utf8(file);
     return load(services, *text, std::move(options));
@@ -494,7 +502,7 @@ NodeId View::mount(Runtime& runtime, std::string_view slot) {
 std::expected<void, std::vector<Diagnostic>> View::reload(std::string_view json) {
     mlibs::trace::Span span("viewdoc.reload", "viewdoc");
     State& st = *state_;
-    ReadResult r = read(json, {.file = st.options.file, .verbs = &st.services->verbs()});
+    ReadResult r = read(json, {.file = st.options.file, .verbs = st.options.alone ? nullptr : &st.services->verbs()});
     if (!r.ok()) return std::unexpected(std::move(r.diagnostics));
     if (r.document->component) {
         Diagnostic d;
@@ -503,6 +511,7 @@ std::expected<void, std::vector<Diagnostic>> View::reload(std::string_view json)
         return std::unexpected(std::vector{std::move(d)});
     }
     log_warnings(r.diagnostics, st.options.file);
+    if (st.options.designed) give_places(*r.document, st.options.designed->document);
     auto doc = std::make_shared<const Document>(std::move(*r.document));
     // Signals of the same name and type keep their state (and identity).
     std::map<std::string, Signal<Value>, std::less<>> next;
@@ -536,7 +545,7 @@ std::expected<void, std::vector<Diagnostic>> View::reload(std::string_view json)
 }
 
 std::expected<void, std::vector<Diagnostic>> View::reload_file(const std::filesystem::path& file) {
-    auto text = read_file(file);
+    auto text = mcpplibs::os::fs::read(file);
     if (!text) return std::unexpected(std::vector{unreadable(file)});
     return reload(*text);
 }
@@ -550,6 +559,98 @@ std::optional<Signal<Value>> View::signal(std::string_view name) const {
 const Document& View::document() const noexcept { return *state_->doc; }
 
 std::span<const Diagnostic> View::warnings() const noexcept { return state_->warnings; }
+
+// ── a document among other elements ───────────────────────────────────────
+
+namespace {
+
+void slots_in(const Node& node, std::set<std::string, std::less<>>& into) {
+    if (node.kind == Node::Kind::slot) into.insert(node.slot);
+    for (const Node& child : node.children) slots_in(child, into);
+    for (const Node& child : node.otherwise) slots_in(child, into);
+}
+
+struct Placed {
+    static constexpr std::string_view name = "view_document";
+
+    PlacedOptions       options;
+    std::string         text;
+    Services*           services = nullptr;
+    std::optional<View> view;
+
+    void mount(Services& given, NodeId) { services = &given; }
+    // Its content's own size along the page, the room it is given across it.
+    void style(const Theme&, mlibs::layout::Style& s) const {
+        s.direction = mlibs::layout::Direction::column;
+        s.align_items = mlibs::layout::Align::stretch;
+    }
+    bool set_prop(std::string_view property, const Value& value) {
+        if (property != "document") return false;
+        text = std::string(value.as_string());
+        if (!view) return true;
+        if (std::vector<Diagnostic> wrong = not_placeable(text, options, &services->verbs()); !wrong.empty()) tell(wrong);
+        else if (const auto taken = view->reload(text); !taken) tell(taken.error());
+        return true;
+    }
+    [[nodiscard]] Value get_prop(std::string_view property) const { return property == "document" ? Value(text) : Value{}; }
+    [[nodiscard]] std::vector<Element> compose() {
+        if (!view && services) {
+            std::vector<Diagnostic> wrong = not_placeable(text, options, &services->verbs());
+            auto read = wrong.empty() ? View::load(*services, text, options.load) : std::unexpected(std::move(wrong));
+            if (!read) {
+                tell(read.error());
+                return {};
+            }
+            view.emplace(std::move(*read));
+            for (const auto& [slot, content] : options.slots) view->slot(slot, content);
+        }
+        return view ? std::vector<Element>{view->element()} : std::vector<Element>{};
+    }
+
+private:
+    void tell(const std::vector<Diagnostic>& wrong) const {
+        if (options.refused) return options.refused(wrong);
+        for (const Diagnostic& one : wrong) log.warn("{}", one.text(options.load.file));
+    }
+};
+
+}  // namespace
+
+std::vector<Diagnostic> not_placeable(std::string_view document, const PlacedOptions& options, const Verbs* verbs) {
+    ReadResult made = read(document, {.file = options.load.file, .verbs = verbs});
+    if (!made.ok()) {
+        std::erase_if(made.diagnostics, [](const Diagnostic& one) { return one.level != Diagnostic::Level::error; });
+        return std::move(made.diagnostics);
+    }
+    std::vector<Diagnostic> out;
+    const auto say = [&out](std::string code, std::string pointer, std::string message) {
+        Diagnostic one;
+        one.code = std::move(code), one.pointer = std::move(pointer), one.message = std::move(message);
+        out.push_back(std::move(one));
+    };
+    if (made.document->component) say("document", "", "a component's document is defined (define_component), not placed as a view");
+    for (const SignalDecl& asked : made.document->signals)
+        if (asked.provided && (!options.load.provide || !options.load.provide(asked.name))) say("provided", asked.pointer, std::format("the host provides no signal `{}`", asked.name));
+    for (const auto& [model, type] : made.document->models)
+        if (options.models && !std::ranges::contains(*options.models, model)) {
+            std::string there;
+            for (const std::string& one : *options.models) there += std::format("{}`{}`", there.empty() ? "" : ", ", one);
+            say("model", std::format("/view/models/{}", model), std::format("the host gives no model `{}` ({})", model, there.empty() ? "none here" : there));
+        }
+    std::set<std::string, std::less<>> has;
+    slots_in(made.document->root, has);
+    for (const std::string& slot : options.needs)
+        if (!has.contains(slot)) say("slot", "/view/root", std::format("the slot `{}` is needed here and the document has none", slot));
+    return out;
+}
+
+Element placed(Prop<std::string> document, PlacedOptions options) {
+    Element out;
+    out.type = &component_type<Placed>();
+    out.prop("document", document);
+    out.configure = [options = std::move(options)](void* instance) { static_cast<Placed*>(instance)->options = options; };
+    return out;
+}
 
 // ── components ─────────────────────────────────────────────────────────────
 
@@ -622,6 +723,7 @@ spec::PropType prop_type(std::string_view t) {
     if (t == "f64") return spec::PropType::f64;
     if (t == "string") return spec::PropType::string;
     if (t == "color") return spec::PropType::color;
+    if (t == "path") return spec::PropType::path;
     if (t == "enum") return spec::PropType::choice;
     if (t == "list<string>") return spec::PropType::string_list;
     return spec::PropType::any;
@@ -743,7 +845,7 @@ std::expected<const ComponentType*, std::vector<Diagnostic>> define_component(st
 }
 
 std::expected<const ComponentType*, std::vector<Diagnostic>> define_component_file(const std::filesystem::path& file, LoadOptions options) {
-    auto text = read_file(file);
+    auto text = mcpplibs::os::fs::read(file);
     if (!text) return std::unexpected(std::vector{unreadable(file)});
     if (options.file.empty()) options.file = utf8(file);
     return define_component(*text, std::move(options));

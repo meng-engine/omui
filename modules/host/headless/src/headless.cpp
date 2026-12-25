@@ -45,7 +45,8 @@ struct Headless::Impl {
     std::unique_ptr<mrender::text::GlyphCache>        glyphs;
     // The frame's entry (mrender.frame): the host hands its layers over and composes nothing itself.
     mrender::CpuFrame                            window;  // the window's: one layer, the interface's
-    mrender::CpuFrame                            camera;  // framed_png's: the scene under the camera, then what stays fixed
+    mrender::CpuFrame                            camera;  // framed()'s: the scene under the camera, then what stays fixed
+    mrender::raster::Surface                             close;   // … and its picture
     mrender::FrameSubject                        picture;  // the window's frame, for agents: beside `ui` at the endpoint
     mrender::raster::Surface                             surface;
     std::uint64_t                               rendered = 0;   // the list hash the surface shows
@@ -82,6 +83,27 @@ struct Headless::Impl {
         rendered = h;
         have_pixels = true;
     }
+
+    // What a capture takes: the frame, or — while a design's changes are being shown place by place — the application as
+    // it is now, whole, drawn apart (never half shown; Runtime::complete_list).
+    mrender::raster::Surface whole;
+    mrender::CpuFrame        apart;
+    const mrender::raster::Surface& captured() {
+        const mrender::DisplayList& list = runtime->complete_list();
+        if (&list == &runtime->display_list()) {
+            render_now();
+            return surface;
+        }
+        const int w = static_cast<int>(std::lround(options.size.width * options.scale));
+        const int hgt = static_cast<int>(std::lround(options.size.height * options.scale));
+        if (whole.width() != w || whole.height() != hgt) whole = mrender::raster::Surface(w, hgt);
+        const mrender::FrameLayer ui_layer{.name = "ui", .list = &list, .resources = {&runtime->images(), glyphs.get()}, .scale = options.scale};
+        mrender::FrameOptions how;
+        how.background = options.background;
+        how.external = [this](std::uint64_t number) { return runtime->picture(number); };
+        (void)apart.render({&ui_layer, 1}, whole, how);
+        return whole;
+    }
 };
 
 // Defined below, used where a session opens.
@@ -102,14 +124,7 @@ std::unique_ptr<mlibs::text::FontCollection> headless_fonts() {
 Headless::Headless(HeadlessOptions options) : impl_(std::make_unique<Impl>()) {
     Impl& d = *impl_;
     d.options = std::move(options);
-    // The host brings what its renderer draws, where the program installed none: mrender's pixel effects, hanim's
-    // morphs (a change moving), mlibs.image's PNG reader (the view's `image`).
-    if (!mrender::installed_effects())
-        if (auto installed = mrender::install_effects(); !installed) warn("the pixel effects: {}", installed.error().message);
-    if (!morphs_installed())
-        if (auto installed = install_morphs(); !installed) warn("the morphs: {}", installed.error().message);
-    if (!mlibs::image::decoder())
-        if (auto installed = mlibs::image::install(); !installed) warn("the picture reader: {}", installed.error().message);
+    install_drawing();  // what its renderer draws, where the program installed none
     register_primitives();  // the primitives by name, for the documents and agents a headless program serves
     mlibs::text::FontCollection* fonts = d.options.fonts;
     if (!fonts) {
@@ -164,8 +179,7 @@ Headless::Headless(HeadlessOptions options) : impl_(std::make_unique<Impl>()) {
             Impl& held = *impl_;
             if (held.options.level < HeadlessLevel::pixels) return std::unexpected(ViewFailure{ViewError::below_level});
             if (!captures) return std::unexpected(ViewFailure{ViewError::no_pixel_capture});
-            held.render_now();
-            auto view = view_of(held.surface, held.options.scale, region);
+            auto view = view_of(held.captured(), held.options.scale, region);
             if (!view) return std::unexpected(view.error());
             return encoded(captures->png(*view));
         };
@@ -222,7 +236,7 @@ FrameOutput Headless::step(std::vector<InputEvent> events, std::optional<seconds
     in.events = std::move(events);
     std::array<InputAttribution, 1> attribution;
     if (given && in.events.size() > agent_begin) {
-        attribution[0] = {agent_begin, in.events.size(), given->actor, given->session};
+        attribution[0] = {agent_begin, in.events.size(), given->actor, given->session, given->from};
         in.attribution = attribution;
     }
     FrameOutput out = d.runtime->frame(in);
@@ -306,24 +320,99 @@ void Headless::click(Point p, MouseButton button) {
     step({move, down, up});
 }
 
+NodeId Headless::find(std::string_view id) const {
+    const Runtime& runtime = *impl_->runtime;
+    if (const NodeId whole = runtime.find(id); runtime.valid(whole)) return whole;
+    const std::string end = std::format("/{}", id);
+    std::vector<NodeId> left{runtime.root()};
+    while (!left.empty()) {
+        const NodeId at = left.back();
+        left.pop_back();
+        if (runtime.path(at).ends_with(end)) return at;
+        const auto held = runtime.children(at);
+        std::ranges::copy(held | std::views::reverse, std::back_inserter(left));
+    }
+    return {};
+}
+
+namespace {
+
+// What a node draws itself, by its id: the node's, and after a `/` its own. None: no node draws it.
+struct Item {
+    NodeId holder;
+    spec::SemanticNode drawn;
+};
+std::optional<Item> item_of(const Headless& window, const Runtime& runtime, std::string_view id) {
+    for (auto cut = id.rfind('/'); cut != std::string_view::npos && cut > 0; cut = id.rfind('/', cut - 1)) {
+        const NodeId holder = window.find(id.substr(0, cut));
+        if (!runtime.valid(holder)) continue;
+        if (auto drawn = runtime.virtual_item(holder, id.substr(cut + 1))) return Item{holder, std::move(*drawn)};
+    }
+    return std::nullopt;
+}
+
+// The person at a window, as its books name them.
+Actor person_at(const Runtime& runtime) {
+    const std::string_view named = runtime.window_person();
+    const auto cut = named.find(':');
+    return {"person", cut == std::string_view::npos ? std::string("user") : std::string(named.substr(cut + 1)), {}};
+}
+
+}  // namespace
+
+Rect Headless::bounds(std::string_view id) const {
+    const Runtime& runtime = *impl_->runtime;
+    if (const NodeId node = find(id); runtime.valid(node)) return runtime.drawn_bounds(node);
+    const auto item = item_of(*this, runtime, id);
+    if (!item || !item->drawn.bounds || item->drawn.states.has(State::offscreen)) return {};
+    return {item->drawn.bounds->x, item->drawn.bounds->y, item->drawn.bounds->width, item->drawn.bounds->height};
+}
+
+std::string Headless::text(std::string_view id, std::string_view property) const {
+    const Runtime& runtime = *impl_->runtime;
+    const NodeId node = find(id);
+    if (!runtime.valid(node)) return {};
+    const Value value = runtime.get(node, property);
+    return value.type() == Value::Type::text ? std::string(value.as_string()) : value.json();
+}
+
 bool Headless::click(std::string_view id) {
-    Runtime& rt = *impl_->runtime;
+    Runtime& runtime = *impl_->runtime;
+    NodeId node = find(id);
     if (impl_->options.level == HeadlessLevel::semantics) {
         // No layout, no points: a click is the node's activation, as a person's would be.
-        NodeId n = rt.find(id);
-        if (!rt.valid(n)) return false;
+        if (!runtime.valid(node)) return false;
         Invocation call;
-        call.actor = {"person", "user", {}};
-        (void)rt.act(n, "activate", call);
+        call.actor = person_at(runtime);
+        (void)runtime.act(node, "activate", call);
         step();
         return true;
     }
-    NodeId n = rt.find(id);
-    if (!rt.valid(n)) return false;
-    const Rect b = rt.drawn_bounds(n);
-    if (b.empty()) return false;
-    click(b.center());
+    const Rect box = bounds(id);
+    if (box.empty() || !Rect{0, 0, runtime.size().width, runtime.size().height}.contains(box.center())) return false;
+    if (!runtime.valid(node)) node = item_of(*this, runtime, id)->holder;
+    // A hand presses what it sees there: the node, what it holds or what holds it — nothing laid over it.
+    const auto within = [&](NodeId inner, NodeId outer) {
+        while (runtime.valid(inner) && inner != outer) inner = runtime.parent(inner);
+        return runtime.valid(inner);
+    };
+    const NodeId seen = runtime.hit_test(box.center());
+    if (!within(seen, node) && !within(node, seen)) return false;
+    click(box.center());
     return true;
+}
+
+std::string Headless::act(std::string_view id, std::string_view action, Value args) {
+    const Runtime& runtime = *impl_->runtime;
+    const NodeId node = find(id);
+    const auto item = runtime.valid(node) ? std::nullopt : item_of(*this, runtime, id);
+    if (!runtime.valid(node) && !item) return std::format("nothing in the window is `{}`", id);
+    Invocation call;
+    call.actor = person_at(runtime);
+    call.args = std::move(args);
+    const Envelope answer = impl_->tree->act(item ? item->drawn.id : runtime.path(node), action, call);
+    settle();
+    return answer.exit_code() == std::optional<int>(0) ? std::string() : answer.ndjson();
 }
 
 void Headless::key(Key k, Modifiers mods) {
@@ -380,13 +469,12 @@ std::expected<std::vector<std::uint8_t>, ViewFailure> encoded(std::expected<std:
 std::expected<std::vector<std::uint8_t>, ViewFailure> Headless::png(std::optional<Rect> region) {
     Impl& d = *impl_;
     if (d.options.level < HeadlessLevel::pixels) return std::unexpected(ViewFailure{ViewError::below_level});
-    d.render_now();
-    auto v = view_of(d.surface, d.options.scale, region);
+    auto v = view_of(d.captured(), d.options.scale, region);
     if (!v) return std::unexpected(v.error());
     return encoded(mlibs::image::encode_png(*v));
 }
 
-std::expected<std::vector<std::uint8_t>, ViewFailure> Headless::framed_png(Rect frame, std::string_view fixed) {
+std::expected<const mrender::raster::Surface*, ViewFailure> Headless::framed(Rect frame, std::string_view fixed) {
     Impl& d = *impl_;
     if (d.options.level < HeadlessLevel::pixels) return std::unexpected(ViewFailure{ViewError::below_level});
     if (frame.width <= 0 || frame.height <= 0) return std::unexpected(ViewFailure{ViewError::empty_region, "a camera on an empty region"});
@@ -411,7 +499,7 @@ std::expected<std::vector<std::uint8_t>, ViewFailure> Headless::framed_png(Rect 
     const float fit = std::min(window.width / frame.width, window.height / frame.height);
     const float left = (window.width - frame.width * fit) / 2 - frame.x * fit, top = (window.height - frame.height * fit) / 2 - frame.y * fit;
     const int width = static_cast<int>(std::lround(window.width * d.options.scale)), height = static_cast<int>(std::lround(window.height * d.options.scale));
-    mrender::raster::Surface framed(width, height);
+    if (d.close.width() != width || d.close.height() != height) d.close = mrender::raster::Surface(width, height);
     const mrender::Resources resources{&d.runtime->images(), d.glyphs.get()};
     // Two layers: the scene through the camera, then the fixed slot as it is.
     const std::array layers{
@@ -425,8 +513,14 @@ std::expected<std::vector<std::uint8_t>, ViewFailure> Headless::framed_png(Rect 
     mrender::FrameOptions how;
     how.background = d.options.background;
     how.external = [&d](std::uint64_t number) { return d.runtime->picture(number); };
-    (void)d.camera.render(std::span(layers).first(over.commands().empty() ? 1 : 2), framed, how);
-    auto v = view_of(framed, d.options.scale, std::nullopt);
+    (void)d.camera.render(std::span(layers).first(over.commands().empty() ? 1 : 2), d.close, how);
+    return &d.close;
+}
+
+std::expected<std::vector<std::uint8_t>, ViewFailure> Headless::framed_png(Rect frame, std::string_view fixed) {
+    auto picture = framed(frame, fixed);
+    if (!picture) return std::unexpected(std::move(picture.error()));
+    auto v = view_of(**picture, impl_->options.scale, std::nullopt);
     if (!v) return std::unexpected(v.error());
     return encoded(mlibs::image::encode_png(*v));
 }

@@ -1,6 +1,7 @@
 module omui.host.web;
 
 import std;
+import meng.agent;
 import omui.core;
 import omui.view;
 import omui.semantic;
@@ -70,10 +71,17 @@ bool same(const std::optional<Rect>& a, const std::optional<Rect>& b) {
 int files_asked = 0;
 std::map<int, std::function<void(std::expected<std::string, std::string>)>> files_awaited;
 
+// A request a page without agents was sent (WebOptions::agents none): answered that nothing serves it.
+void unserved(std::string_view line, const std::function<void(std::string_view)>& reply) {
+    const auto request = meng::agent::parse_request(line);
+    meng::agent::Answer answer(reply, request ? request->re : std::string());
+    answer.fail("unsupported", "this program serves no agent");
+}
+
 }  // namespace
 
 struct Web::Impl {
-    WebOptions                               options;
+    WebOptions                               options{.agents = nullptr};  // the constructor's: no default names a factory
     std::unique_ptr<mlibs::text::FontCollection> own_fonts;
     std::unique_ptr<Runtime>                 own_runtime;
     Runtime*                                 runtime = nullptr;
@@ -90,8 +98,17 @@ struct Web::Impl {
     std::string_view                         drawn_by = "cpu";
     mrender::DamageTracker                    damage;
     mrender::raster::Surface                          frame;
+    mrender::raster::Surface                          captured;  // a device's frame as a capture took it
+    std::optional<std::chrono::steady_clock::time_point> remaking;  // the device was lost then: another is being made
+    std::chrono::steady_clock::time_point device_made{};
+    // How often each kind's device was lost as soon as it was made, one after another: a page may give one that cannot
+    // show anything (its canvas has no memory with it), and gives it anew for ever.
+    int webgpu_brief = 0, webgl_brief = 0;
+    [[nodiscard]] bool usable(Renderer kind) const noexcept { return (kind == Renderer::webgpu ? webgpu_brief : webgl_brief) < 2; }
     std::uint64_t                            shown = 0;   // the list hash on the canvas
     std::size_t                              frames_shown = 0;
+    bool                                     told_ready = false;  // the page knows its first screen is there
+    std::optional<std::chrono::steady_clock::time_point> ready_since;  // the first frame that had it
     std::vector<InputEvent>                  pending;     // synthesized, for the next step
     std::vector<InputEvent>                  events;      // this step's (kept: no allocation a frame)
     std::function<void(bool)>                visibility;
@@ -111,9 +128,8 @@ struct Web::Impl {
     std::unique_ptr<DomMirror>               mirror;     // with a page
     // What answers the page's agents (window.omui, a linked agent, the page's WebMCP tools): the interface's
     // protocol and, by their operations' whole names, the runtime's other subjects — the process's session, as a
-    // desktop endpoint's. Made at the first request.
-    std::unique_ptr<agent::ProcessSession>   process;
-    agent::Protocol*                         protocol = nullptr;  // the session's own
+    // desktop endpoint's. Made at the first request, by WebOptions::agents.
+    std::unique_ptr<agent::AgentPort>        port;
     std::unique_ptr<PageStore>               page_store; // with a page that has localStorage
     struct Asked {
         page::Request::Kind                    kind = page::Request::Kind::agent;
@@ -159,6 +175,7 @@ struct Web::Impl {
             if (!*given) return std::unexpected(given->error());
             return Picture{(*given)->width, (*given)->height, std::move((*given)->rgba), false};
         });
+        runtime->queue().on_post([this] { woken = true; });
         runtime->set_clipboard([] { return page::clipboard(); }, [](std::string_view t) { page::set_clipboard(t); });
         // A page has an address: a link without a scheme is one of its own site, followed as the browser follows it.
         runtime->set_url_opener([](std::string_view url) { return page::open_url(url); }, true);
@@ -189,35 +206,69 @@ struct Web::Impl {
         if (!native::find("store")) (void)natives::store::define();
     }
 
-    agent::ProcessSession& agents() {
-        if (!process) {
-            agent::ProtocolOptions o;
-            o.app = options.app;
-            o.default_actor = "agent:page";
-            o.input = options.agent_input;
-            o.remote = true;  // window.omui is the bus: openas decides, never the person (S-10, S-11)
-            o.capture = [this](Rect region) -> std::expected<std::vector<std::uint8_t>, ViewFailure> {
-                // The frame on the canvas, cut to the region (logical pixels).
-                const mrender::raster::Surface& f = frame;
-                const int x0 = std::clamp(static_cast<int>(std::floor(region.x * scale)), 0, f.width());
-                const int y0 = std::clamp(static_cast<int>(std::floor(region.y * scale)), 0, f.height());
-                const int x1 = std::clamp(static_cast<int>(std::ceil(region.right() * scale)), x0, f.width());
-                const int y1 = std::clamp(static_cast<int>(std::ceil(region.bottom() * scale)), y0, f.height());
-                if (x1 <= x0 || y1 <= y0) return std::unexpected(ViewFailure{ViewError::empty_region, "the region is outside the canvas (or nothing is shown yet)"});
-                mlibs::image::View v{reinterpret_cast<const std::uint8_t*>(f.row(y0) + x0), x1 - x0, y1 - y0, f.width() * 4,
-                                mlibs::image::Alpha::premultiplied};
-                auto png = mlibs::image::encode_png(v);
-                if (!png) return std::unexpected(ViewFailure{ViewError::capture_failed, std::move(png.error())});
-                return std::move(*png);
-            };
-            o.capture_svg = [this](Rect region) {
-                const mrender::Resources resources{&runtime->images(), glyphs.get()};
-                return agent::vector_capture(*runtime, resources, region, scale, std::nullopt);
-            };
-            process = std::make_unique<agent::ProcessSession>(*runtime, std::move(o));
-            protocol = &process->protocol();
+    // The port to the page's agents, made now if this is the first request; none where the program has none.
+    agent::AgentPort* agents() {
+        if (port || !options.agents) return port.get();
+        agent::PageOptions o;
+        o.app = options.app;
+        o.input = options.agent_input;
+        // The frame on the canvas, cut to the region (logical pixels).
+        o.pixels = [this](Rect region) -> std::expected<mlibs::image::View, ViewFailure> {
+            const auto taken = frame_shown();
+            if (!taken) return std::unexpected(taken.error());
+            const mrender::raster::Surface& f = **taken;
+            const int x0 = std::clamp(static_cast<int>(std::floor(region.x * scale)), 0, f.width());
+            const int y0 = std::clamp(static_cast<int>(std::floor(region.y * scale)), 0, f.height());
+            const int x1 = std::clamp(static_cast<int>(std::ceil(region.right() * scale)), x0, f.width());
+            const int y1 = std::clamp(static_cast<int>(std::ceil(region.bottom() * scale)), y0, f.height());
+            if (x1 <= x0 || y1 <= y0) return std::unexpected(ViewFailure{ViewError::empty_region, "the region is outside the canvas (or nothing is shown yet)"});
+            return mlibs::image::View{reinterpret_cast<const std::uint8_t*>(f.row(y0) + x0), x1 - x0, y1 - y0, f.width() * 4,
+                                      mlibs::image::Alpha::premultiplied};
+        };
+        o.svg = [this](Rect region) {
+            const mrender::Resources resources{&runtime->images(), glyphs.get()};
+            return agent::vector_capture(*runtime, resources, region, scale, std::nullopt);
+        };
+        port = options.agents(*runtime, std::move(o));
+        return port.get();
+    }
+
+    // The device's frame, read back.
+    std::expected<mrender::raster::Surface, ViewFailure> read_target() {
+        if (!target.valid()) return std::unexpected(ViewFailure{ViewError::nothing_shown});
+        const auto w = static_cast<std::uint32_t>(target_w), h = static_cast<std::uint32_t>(target_h);
+        auto bytes = device->read(target, mlibs::rhi::Region{0, 0, w, h});
+        if (!bytes) return std::unexpected(ViewFailure{ViewError::capture_failed, bytes.error().message});
+        mrender::raster::Surface read(target_w, target_h);
+        for (int y = 0; y < target_h; ++y)
+            std::memcpy(read.row(y), bytes->data() + static_cast<std::size_t>(y) * w * 4, static_cast<std::size_t>(w) * 4);
+        return read;
+    }
+
+    // The frame on the canvas, for a capture: the CPU's own, else the device's read back — or, where the device cannot be
+    // waited for (WebGPU in a program not linked to), the same list drawn by the reference. A frame with a picture the
+    // device alone holds is not drawn that way: the read's failure is told.
+    std::expected<const mrender::raster::Surface*, ViewFailure> frame_shown() {
+        // While a design's changes are being shown place by place, the application as it is now, whole, drawn apart.
+        const mrender::DisplayList& whole = runtime->complete_list();
+        const bool apart = &whole != &runtime->display_list();
+        if (!apart) {
+            if (!gpu) return &frame;
+            if (auto read = read_target(); read) {
+                captured = std::move(*read);
+                return &captured;
+            } else if (!target.valid() || runtime->has_device_pictures()) {
+                return std::unexpected(read.error());
+            }
         }
-        return *process;
+        captured = gpu ? mrender::raster::Surface(target_w, target_h) : mrender::raster::Surface(frame.width(), frame.height());
+        const mrender::Resources resources{&runtime->images(), glyphs.get()};
+        const mrender::FrameLayer ui_layer{.name = "ui", .list = &whole, .resources = resources, .scale = scale};
+        mrender::FrameOptions how;
+        how.background = options.background;
+        how.external = [this](std::uint64_t number) { return runtime->picture(number); };
+        (void)composed.render({&ui_layer, 1}, captured, how);
+        return &captured;
     }
 
     // A request of the page's, or one synthesized: served before the frame.
@@ -253,7 +304,10 @@ struct Web::Impl {
             return;
         }
         if (kind == page::Request::Kind::agent) {
-            agents().request(text, reply);
+            if (agent::AgentPort* asked_of = agents())
+                asked_of->request(text, reply);
+            else
+                unserved(text, reply);
             return;
         }
         NodeId n = runtime->find(text);
@@ -302,10 +356,11 @@ struct Web::Impl {
     // The device the options ask for, as the page has one (in a page only:
     // before anything is shown, as a canvas keeps the first kind of context
     // it gives).
-    void choose_renderer() {
+    void choose_renderer(bool quietly = false) {
         const Renderer want = options.renderer;
         if (!opened || want == Renderer::cpu) return;
         auto take = [&](Renderer kind) {
+            if (!usable(kind)) return false;
             // A software adapter counts as none for `automatic`: asked first
             // without the canvas, so that the canvas keeps no context of a
             // device that will not draw (and the CPU can still show its frames).
@@ -317,7 +372,7 @@ struct Web::Impl {
             auto made = kind == Renderer::webgpu ? mrender::rhi::webgpu::create({.canvas = canvas}) : mrender::rhi::webgl::create({.canvas = canvas});
             const std::string_view name = kind == Renderer::webgpu ? "WebGPU" : "WebGL2";
             if (!made) {
-                if (want == kind) warn("host.web: {} was asked for and the page has none ({}): the CPU draws", name, made.error().message);
+                if (want == kind && !quietly) warn("host.web: {} was asked for and the page has none ({}): the CPU draws", name, made.error().message);
                 return false;
             }
             auto renderer = mrender::GpuFrame::create(**made);
@@ -328,10 +383,47 @@ struct Web::Impl {
             device = std::move(*made);
             gpu.emplace(std::move(*renderer));
             drawn_by = kind == Renderer::webgpu ? "webgpu" : "webgl";
+            device_made = std::chrono::steady_clock::now();
             return true;
         };
         if (want != Renderer::webgl && take(Renderer::webgpu)) return;
-        if (want != Renderer::webgpu && !take(Renderer::webgl) && want == Renderer::gpu) warn("host.web: a GPU was asked for and the page has none: the CPU draws");
+        if (want != Renderer::webgpu && !take(Renderer::webgl) && want == Renderer::gpu && !quietly) warn("host.web: a GPU was asked for and the page has none: the CPU draws");
+    }
+
+    // The device gone with the page's context (a tab's GPU process lost, a driver reset): what was made on it goes with
+    // it, and another is made on a canvas of its own.
+    [[nodiscard]] bool device_lost() const {
+        return gpu && (drawn_by == "webgpu" ? mrender::rhi::webgpu::lost() : mrender::rhi::webgl::lost());
+    }
+    void let_go_of_the_device() {
+        warn("host.web: the {} device was lost: another is made", drawn_by);
+        int& brief = drawn_by == "webgpu" ? webgpu_brief : webgl_brief;
+        brief = std::chrono::steady_clock::now() - device_made < std::chrono::seconds(5) ? brief + 1 : 0;
+        shown_pictures.release(*device);
+        runtime->set_device(nullptr);
+        if (target.valid()) device->destroy(target);
+        target = {}, target_w = target_h = 0;
+        gpu.reset();
+        device.reset();
+        gpu_said = false;
+        drawn_by = "cpu";
+        static_cast<void>(page::renew_canvas(options.canvas));
+        remaking = std::chrono::steady_clock::now();
+    }
+    // The next one: WebGL2's context on the new canvas is there at once; WebGPU's device is asked of the page and comes
+    // later. Nothing is drawn meanwhile (a canvas keeps its first context), and where none comes the CPU draws there.
+    void make_the_device_again() {
+        choose_renderer(true);
+        woken = true;
+        const bool may_come = (options.renderer != Renderer::webgl && usable(Renderer::webgpu)) || (options.renderer != Renderer::webgpu && usable(Renderer::webgl));
+        if (!gpu && may_come && std::chrono::steady_clock::now() - *remaking < std::chrono::seconds(2)) return;
+        if (!gpu) warn("host.web: the page gives no device again: the CPU draws");
+        remaking.reset();
+        runtime->set_renderer(std::string(drawn_by));
+        if (device) runtime->set_device(device.get());
+        shown = 0;
+        frame = {};
+        damage.invalidate();
     }
 
     // The frame on the GPU: drawn whole into a texture the canvas's size,
@@ -382,7 +474,7 @@ struct Web::Impl {
         const std::uint64_t h = mrender::frame_key(list, runtime->images());  // an image changed in place draws anew
         const int w = static_cast<int>(std::lround(runtime->size().width * scale));
         const int hgt = static_cast<int>(std::lround(runtime->size().height * scale));
-        if (w <= 0 || hgt <= 0) return;
+        if (w <= 0 || hgt <= 0 || remaking) return;
         if (gpu) {
             if (h == shown && target_w == w && target_h == hgt) return;
             if (show_gpu(list, w, hgt)) {
@@ -496,6 +588,8 @@ struct Web::Impl {
         events.clear();
         requests.clear();
         follow_canvas();
+        if (opened && device_lost()) let_go_of_the_device();
+        if (remaking) make_the_device_again();
         take_later_fonts();
         want_deferred_fonts();
         if (opened && frames_shown == 0) page::reading();
@@ -508,8 +602,8 @@ struct Web::Impl {
         for (const Asked& a : std::exchange(asked, {})) serve(a.kind, a.text, a.reply, a.x, a.y);
         const auto agent_begin = events.size();
         std::optional<agent::AgentInput> given;
-        if (protocol) {
-            given = protocol->take_input();
+        if (port) {
+            given = port->take_input();
             if (given) events.insert(events.end(), std::make_move_iterator(given->events.begin()), std::make_move_iterator(given->events.end()));
         }
         const auto agent_end = events.size();
@@ -550,9 +644,10 @@ struct Web::Impl {
         last_frame = now;
         std::array<InputAttribution, 1> attribution;
         if (given && agent_end > agent_begin) {
-            attribution[0] = {agent_begin, agent_end, given->actor, given->session};
+            attribution[0] = {agent_begin, agent_end, given->actor, given->session, given->from};
             in.attribution = attribution;
         }
+        const bool ready = !options.ready || options.ready();  // before it: then the frame has what was got ready
         FrameOutput out = runtime->frame(in);
         events = std::move(in.events);
         demand = out.demand;
@@ -571,11 +666,18 @@ struct Web::Impl {
             page::set_route(runtime->route());
         }
         // An agent waiting for a condition: checked after each frame, frames until it holds or times out.
-        if (protocol) {
-            protocol->poll();
-            if (protocol->pending() > 0) woken = true;
+        if (port) {
+            const std::size_t owed = port->poll();
+            if (owed > 0) woken = true;
+            if (opened && is_hidden) page::owes(given ? 1 : owed > 0 ? 2 : 0);
         }
         idle = !out.animating && out.demand.idle();
+        // Its first screen: what was got ready, and what of it comes a frame later (a document's picture) — until nothing
+        // more is due, or half a second for what never rests.
+        if (ready && !told_ready && opened && frames_shown > 0) {
+            if (!ready_since) ready_since = now;
+            if (idle || now - *ready_since > std::chrono::milliseconds(500)) told_ready = true, page::ready();
+        }
         return true;
     }
 };
@@ -633,19 +735,18 @@ Web::Web(WebOptions options) : impl_(std::make_unique<Impl>()) {
 
 Web::~Web() {
     if (impl_->page_store && &omui::store() == impl_->page_store.get()) use_store(nullptr);
-    // The components drawn on the device (a world's targets) before the device: what reads the runtime, then an
-    // own runtime; a borrowed one is told there is no device any more.
+    // What the components made on the device before the device; then what reads the runtime, and an own runtime.
     Impl& d = *impl_;
-    d.protocol = nullptr;
-    d.process.reset();
+    d.port.reset();
     d.mirror.reset();
     if (d.device) d.shown_pictures.release(*d.device);
+    if (d.runtime) d.runtime->set_device(nullptr);
     if (d.own_runtime) {
         d.tree.reset();
         d.runtime = nullptr;
         d.own_runtime.reset();
     } else if (d.runtime) {
-        d.runtime->set_device(nullptr);
+        d.runtime->queue().on_post({});
     }
 }
 
@@ -658,14 +759,7 @@ std::string_view Web::renderer() const noexcept { return impl_->drawn_by; }
 std::expected<mrender::raster::Surface, ViewFailure> Web::read_frame() {
     Impl& d = *impl_;
     if (!d.gpu) return d.frame;
-    if (!d.target.valid()) return std::unexpected(ViewFailure{ViewError::nothing_shown});
-    const auto w = static_cast<std::uint32_t>(d.target_w), h = static_cast<std::uint32_t>(d.target_h);
-    auto bytes = d.device->read(d.target, mlibs::rhi::Region{0, 0, w, h});
-    if (!bytes) return std::unexpected(ViewFailure{ViewError::capture_failed, bytes.error().message});
-    mrender::raster::Surface s(d.target_w, d.target_h);
-    for (int y = 0; y < d.target_h; ++y)
-        std::memcpy(s.row(y), bytes->data() + static_cast<std::size_t>(y) * w * 4, static_cast<std::size_t>(w) * 4);
-    return s;
+    return d.read_target();
 }
 std::size_t Web::frames_shown() const noexcept { return impl_->frames_shown; }
 bool Web::hidden() const noexcept { return impl_->is_hidden; }
@@ -709,8 +803,10 @@ void Web::quit(int code) {
 
 int Web::run() {
     Impl& d = *impl_;
-    // The page's loop: on the Web this does not return (the stack, and this
-    // host on it, stay as they are while the page runs).
+    // The page's loop: on the Web this does not return. Emscripten leaves main
+    // by unwinding it with a JavaScript exception, which runs no destructor
+    // with JavaScript exceptions and every one with native wasm exceptions: what
+    // a page keeps is held off main's stack (omui::run, the player).
     if (d.opened && page::loop(&tick, &d)) return d.exit_code;
     while (!d.quitting) {
         if (!d.step(true)) std::this_thread::sleep_for(std::chrono::milliseconds(4));
@@ -721,6 +817,14 @@ int Web::run() {
 bool in_browser() noexcept { return page::exists(); }
 
 std::string page_query(std::string_view name) { return page::exists() ? page::query(name) : std::string(); }
+
+std::vector<std::string> browser_switches() {
+    std::vector<std::string> out;
+    const std::string said = page::switches();
+    for (const auto word : std::views::split(said, ' '))
+        if (!word.empty()) out.emplace_back(word.begin(), word.end());
+    return out;
+}
 
 bool page_prefers(std::string_view media) { return page::exists() && page::matches(media); }
 

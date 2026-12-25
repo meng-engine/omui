@@ -28,16 +28,19 @@ int shown(const AppSpec& app, const RunOptions& o, const Prepare& prepare) {
     d.agent = o.agent;
     d.agent_input = o.agent_input.value_or(app.agent_input);
     d.agent_directory = o.agent_dir;
+    d.agent_name = o.agent_name;
     d.accessibility = o.accessibility && app.accessibility;
+    d.devices = o.devices;
     d.theme = app.theme;  // --dark is already in it (omui::run)
     d.effects = app.effects;
     d.effect_data = app.effect_data;
+    d.launch_picture = app.launch_picture;
+    d.transparent_frame = app.transparent_frame;
     d.reduce_transparency = o.reduce_transparency;
     if (o.gpu) d.renderer = *o.gpu ? DesktopOptions::Renderer::gpu : DesktopOptions::Renderer::cpu;
     else if (app.renderer == "cpu") d.renderer = DesktopOptions::Renderer::cpu;
     else if (app.renderer == "gpu") d.renderer = DesktopOptions::Renderer::gpu;
-    const std::string_view mode = o.window.empty() ? std::string_view(app.window) : std::string_view(o.window);
-    d.frame = mode == "framework" ? DesktopOptions::Frame::framework : DesktopOptions::Frame::native;
+    d.frame = o.window == "framework" ? DesktopOptions::Frame::framework : DesktopOptions::Frame::native;  // resolved (omui::run)
     const auto asked = std::chrono::steady_clock::now();
     Desktop desktop(d);
     if (auto r = desktop.open(); !r) {
@@ -48,6 +51,29 @@ int shown(const AppSpec& app, const RunOptions& o, const Prepare& prepare) {
     std::optional<mlibs::trace::Span> preparing{std::in_place, "start.application", "app"};  // its setup: its views, its scripts
     const auto kept = prepare(desktop.runtime());
     preparing.reset();
+    if (!kept) return 1;
+    // More windows beside the first, where the application asks for them: the desktop's, with this one's options.
+    struct Opener final : Windows {
+        Desktop& desktop;
+        DesktopOptions options;
+        bool           bar;  // the application's bar is the first window's: the others keep the system's frame
+        explicit Opener(Desktop& host, DesktopOptions given, bool with_bar) : desktop(host), options(std::move(given)), bar(with_bar) {}
+        std::expected<Runtime*, std::string> open(std::string_view id, std::string_view title) override {
+            WindowOptions window;
+            window.name = std::string(id);
+            window.title = std::string(title);
+            window.size = options.size;
+            if (bar) window.frame = DesktopOptions::Frame::native;
+            auto made = desktop.open_window(std::move(window));
+            if (!made) return std::unexpected(made.error().message);
+            return &(*made)->runtime();
+        }
+        void close(std::string_view id) override {
+            if (DesktopWindow* window = desktop.window(id)) window->close();
+        }
+    };
+    Opener opener(desktop, d, static_cast<bool>(app.bar));
+    if (app.windows) app.windows(opener);
     if (o.frames) {
         // --frames N: N frames stepped, as a headless run steps them, and as many more as it takes for the first to
         // be shown (within ten seconds); it says when the first was shown (RC3.6: the first frame's time).
@@ -108,12 +134,6 @@ int terminal(const AppSpec& app, const RunOptions& o, const Prepare& prepare) {
 }
 
 std::vector<std::string> host_locales() { return preferred_locales(); }
-std::string host_document() { return {}; }
-std::string host_document(std::string_view) { return {}; }
-std::string host_link(std::string_view) { return {}; }
-void host_file(std::string_view, std::function<void(std::expected<std::string, std::string>)> done) {
-    if (done) done(std::unexpected(std::string("this host showed no document: there is no site to fetch a file of")));
-}
 
 }  // namespace omui::hosting
 

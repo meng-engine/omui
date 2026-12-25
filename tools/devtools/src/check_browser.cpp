@@ -232,11 +232,22 @@ int browser_checks(const fs::path& root) {
     const auto scripts = built({"omui.lang.js"}, "the script binding's tests");
     if (!scripts) return 1;
     std::vector<std::pair<fs::path, std::string>> read;
-    for (const char* directory : {"spec/conformance/S", "modules/projects/omui/lang/js/tests", "modules/content/text/fonts"}) {
+    for (const char* directory : {"spec/conformance/S", "modules/projects/omui/modules/lang/js/tests", "modules/content/text/fonts"}) {
         const fs::path where = fs::absolute(root / directory).lexically_normal();
         read.emplace_back(where, mcpplibs::os::fs::utf8(where));
     }
-    if (const auto program = program_of(*scripts, "js"); !program || !in_page(*program, {}, std::chrono::seconds(300), {}, std::move(read)))
+    // V8's baseline tier alone (`--js-flags=--liftoff-only`): on Chrome for Testing 159 (159.0.8154.6, the pin; also
+    // 159.0.8154.112, the stable channel's) this suite ends the page's renderer with a silent SIGTRAP (CDP
+    // Target.targetCrashed, errorCode 133) some seconds in, once enough of the wasm has run hot for V8's optimising
+    // tier (TurboFan) to take it: the step then waited its 300 s out. With the baseline tier alone the suite passes
+    // whole (34 cases, about 5 s). Tried without it, and not the way out: --no-wasm-inlining, --no-turboshaft-wasm,
+    // --no-wasm-dynamic-tiering, a raised wasm code-space limit, JSPI; a hundred and more reloads, pauses, imports,
+    // the Asyncify stack and the page's memory were each varied without effect (omui.lang.js's README, Known
+    // limitation). 161.0.8219.4 (beta) and 162.0.8229.0 (dev) did not crash it, in six runs; neither is in xlings'
+    // index, which carries 159.0.8154.6 only. Restart condition: the pinned Chrome is one without the crash (161 or
+    // newer in the index, three whole runs of this step green without the flag): the flag comes out.
+    if (const auto program = program_of(*scripts, "js");
+        !program || !in_page(*program, {}, std::chrono::seconds(300), {"--js-flags=--liftoff-only"}, std::move(read)))
         return failed("omui.lang.js failed on the page's own engine");
 
     // 2. host.web drawing on the page's WebGPU, then its WebGL2 (a canvas keeps the first kind of context it gives: one
@@ -267,7 +278,7 @@ int browser_checks(const fs::path& root) {
     const auto script = shader_check_script(partitions);
     if (!script) return failed(script.error());
     const fs::path check = fs::temp_directory_path() / std::format("omui-shaders-check-{}.js", std::random_device{}());
-    std::ofstream(check, std::ios::binary) << *script;
+    (void)mcpplibs::os::fs::write(check, *script);
     std::cout << std::format("browser: the shaders of {} partitions\n", partitions.size()) << std::flush;
     const bool shaders = in_page(check, {});
     std::error_code error;
@@ -328,10 +339,10 @@ int web(const fs::path& root, std::string_view profile) {
         if (installed.empty()) return failed("no node for the page's tests");
         node = mcpplibs::os::fs::utf8(*std::ranges::max_element(installed));
     }
-    const auto page = run::program(root, node, {"--test", "modules/projects/omui/host/web/tests/js/page.test.mjs", "modules/projects/omui/host/web/tests/js/wasm.test.mjs"},
+    const auto page = run::program(root, node, {"--test", "modules/projects/omui/modules/host/web/tests/js/page.test.mjs", "modules/projects/omui/modules/host/web/tests/js/wasm.test.mjs"},
                                    {.shown = true, .variables = {{"OMUI_PAGE_TEST", mcpplibs::os::fs::utf8(*page_test)}}});
     if (!page || page->status != 0) return failed("the page's half of host.web failed its tests");
-    const auto backends = run::program(root, node, {"--test", "modules/projects/mrender/rhi/webgpu/tests/js/webgpu.test.mjs", "modules/projects/mrender/rhi/webgl/tests/js/webgl.test.mjs"},
+    const auto backends = run::program(root, node, {"--test", "modules/projects/mrender/modules/rhi/webgpu/tests/js/webgpu.test.mjs", "modules/projects/mrender/modules/rhi/webgl/tests/js/webgl.test.mjs"},
                                        {.shown = true});
     if (!backends || backends->status != 0) return failed("the page's halves of rhi.webgpu and rhi.webgl failed their tests");
 

@@ -7,14 +7,14 @@
 namespace   = "omui"
 name        = "expr"
 version     = "0.1.0"
-description = "openmui expressions: a CEL-compatible AST, parser, printer and evaluator for bindings"
+description = "openmui expressions evaluated: bindings over openmui values with the registry's functions"
 license     = "Apache-2.0"
 repo        = "https://github.com/meng-engine/omui"
 
 [package.metadata.openmui]
 maturity = "stable"  # release plan §2.1: stable, preview or experimental (lint maturity)
 separate = "library: expressions for views, themes and bindings"
-reexports = ["openlifa.openmui"]  # what its interface re-exports (lint module-closure)
+reexports = ["openlifa.openmui", "mlibs.expr"]  # what its interface re-exports (lint module-closure)
 kind = "runtime"
 agent = { library = "expressions evaluated: a function of the expression and its scope" }
 
@@ -26,12 +26,14 @@ sources  = ["src/*.cppm", "src/*.cpp"]
 cxxflags = ["-ffp-contract=off", "-fno-fast-math"]
 
 [dependencies]
-openlifa.openmui = { git = "https://github.com/openlifa/openmui", rev = "82f9cd43d036af508b327128764f2138f9b84418" }
-mlibs.unicode = { git = "https://github.com/meng-engine/mlibs", rev = "b04cc1eb376351ae71844d1c42dc1cdc530b721d" }
-sunrisepeak.hanim = { git = "https://github.com/Sunrisepeak/hanim", rev = "e456c27f61fd2cfa4beee35a8d931e9d62a1360c", default-features = false }
-mlibs.i18n = { git = "https://github.com/meng-engine/mlibs", rev = "b04cc1eb376351ae71844d1c42dc1cdc530b721d" }
+openlifa.openmui = { git = "https://github.com/openlifa/openmui", rev = "46f045e38c248f6da09bd2e28c86e11a7c929d92" }
+mlibs.expr = { git = "https://github.com/meng-engine/mlibs", rev = "520892493aeafb232c926fd48020f79c12c6b4a3" }  # the tree, its text and diagnostics (the world plan §5.4)
+mlibs.unicode = { git = "https://github.com/meng-engine/mlibs", rev = "520892493aeafb232c926fd48020f79c12c6b4a3" }
+sunrisepeak.hanim = { git = "https://github.com/Sunrisepeak/hanim", rev = "03e974376ea0ecce2d51db7ed083dfdb05ebf524", default-features = false }
+mlibs.i18n = { git = "https://github.com/meng-engine/mlibs", rev = "520892493aeafb232c926fd48020f79c12c6b4a3" }
+mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "520892493aeafb232c926fd48020f79c12c6b4a3" }
 
 [dev-dependencies]
-mcpplibs.mtest = "0.11.6"
-mlibs.math = { git = "https://github.com/meng-engine/mlibs", rev = "b04cc1eb376351ae71844d1c42dc1cdc530b721d" }
-mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "b04cc1eb376351ae71844d1c42dc1cdc530b721d" }
+mcpplibs.mtest = "0.11.7"
+mlibs.math = { git = "https://github.com/meng-engine/mlibs", rev = "520892493aeafb232c926fd48020f79c12c6b4a3" }
+mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "520892493aeafb232c926fd48020f79c12c6b4a3" }

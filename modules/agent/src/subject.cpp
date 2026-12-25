@@ -4,9 +4,34 @@ import std;
 import openas;
 import meng.agent;
 import mlibs.hash;
+import mlibs.image;
 import mlibs.json;
 
 namespace omui::agent {
+
+namespace {
+
+// What a committed step says it changed — a verb's answer with a `commit` beside its `changes`, as the designer's
+// steps answer — noted as the kernel's changes: the step's act takes its places and its kind from them as any
+// domain's does (D-283, D-434). Without an inverse: a step is taken back through its own history, and one made here
+// would take others' steps with it. A step of one place is that place's first, with its values before and after.
+void note_step(meng::agent::Answer& answer, const mlibs::json::Node& data, Runtime& runtime) {
+    const mlibs::json::Node changes = data["changes"];
+    if (!data["commit"] || !changes.is_object()) return;
+    const std::optional<Runtime::OnePlace> one_place = runtime.take_changed_one();
+    if (one_place) answer.changed(one_place->node, one_place->property, "set", one_place->after, one_place->before);
+    const auto told = [&](const mlibs::json::Node& one) { return one_place && one["id"].text().value_or("") == one_place->node; };
+    for (const auto& one : changes["added"].items()) answer.changed(one["id"].text().value_or(""), {}, "insert", one["now"].dump());
+    for (const auto& one : changes["changed"].items())
+        if (!told(one))
+            for (const auto& [field, value] : one["fields"].members()) answer.changed(one["id"].text().value_or(""), field, "set", value["after"].dump());
+    for (const auto& one : changes["removed"].items()) answer.changed(one["id"].text().value_or(""), {}, "remove");
+    // One that changed looks alone is seen where its line draws (`node`): there, it set something.
+    if (const auto seen = data["node"].text(); seen && !one_place && changes["added"].size() + changes["changed"].size() + changes["removed"].size() == 0)
+        answer.changed(*seen, {}, "set");
+}
+
+}  // namespace
 
 InterfaceSubject::~InterfaceSubject() = default;
 ProcessSession::~ProcessSession() = default;
@@ -92,6 +117,7 @@ meng::agent::ValueType value_type_of(spec::PropType type) noexcept {
         case spec::PropType::f64: return meng::agent::ValueType::number;
         case spec::PropType::string:
         case spec::PropType::color: return meng::agent::ValueType::text;
+        case spec::PropType::path: return meng::agent::ValueType::path;
         case spec::PropType::choice: return meng::agent::ValueType::choice;
         case spec::PropType::string_list: return meng::agent::ValueType::list;
         case spec::PropType::any: return meng::agent::ValueType::json;
@@ -121,6 +147,9 @@ std::expected<std::vector<meng::agent::DesignProperty>, std::string> InterfaceSu
     // What `set_value` sets, where the node takes it now (a disabled one does not).
     const bool settable = std::ranges::any_of(runtime_.actions(at), [](const spec::ActionDesc& action) { return action.name == "set_value"; });
     const std::string_view set = contract->prop("value") ? "value" : contract->prop("text") ? "text" : "";
+    // The designer linked (development mode): its verb, and where a script built this node.
+    const bool live = runtime_.verbs().find("design.set") != nullptr;
+    const std::string_view built = runtime_.built_at(at);
     std::vector<meng::agent::DesignProperty> out;
     for (const spec::PropInfo& prop : contract->props) {
         const Value now = runtime_.get(at, prop.name);
@@ -136,6 +165,11 @@ std::expected<std::vector<meng::agent::DesignProperty>, std::string> InterfaceSu
         }
         if (settable && prop.name == set)
             property.write = std::format(R"({{"op":"ui.act","node":{},"action":"set_value","args":{{"value":{{"$value":{{}}}}}}}})", meng::agent::json_text(runtime_.path(at)));
+        // Live Design (D-149): a node a script built takes any property through the designer's `design.set`, which
+        // edits the builder call in the source and runs it again — the TypeScript stays the one source.
+        else if (live && !built.empty())
+            property.write = std::format(R"({{"op":"ui.invoke","verb":"design.set","args":{{"node":{},"props":{{{}:{{"$value":{{}}}}}}}}}})", meng::agent::json_text(runtime_.path(at)),
+                                         meng::agent::json_text(prop.name));
         out.push_back(std::move(property));
     }
     return out;
@@ -179,10 +213,11 @@ void InterfaceSubject::operate(std::string_view operation, const meng::agent::Re
     // Its records, as they come — now, or later for what waits (a condition, frames shown): this copy of the
     // answer ends then, and the session does not end the original.
     auto later = std::make_shared<meng::agent::Answer>(answer.later());
-    protocol_.request(line.json(), [later](std::string_view record) {
+    protocol_.request(line.json(), [this, later, invokes = operation == "ui.invoke"](std::string_view record) {
         auto parsed = mlibs::json::Document::parse(record, "record");
         if (!parsed || !parsed->root().is_object()) return;
         std::string kind, members;
+        if (invokes) note_step(*later, parsed->root()["data"], runtime_);
         for (const auto& [key, value] : parsed->root().members()) {
             if (key == "kind") {
                 kind = value.text().value_or("");
@@ -201,6 +236,18 @@ ProcessSession::ProcessSession(Runtime& runtime, ProtocolOptions options)
       protocol_(runtime, options),
       interface_(runtime, protocol_, {.traces_pixels = static_cast<bool>(options.pixel_owner)}) {}
 
+// Whether what `actor` did last here is a change to a subject held beside the interface (code, a scene) and no step in
+// the window: an `undo` that names neither a subject nor a scope is of the later of the two.
+bool ProcessSession::last_beside(bool redo, std::string_view actor) const {
+    const std::shared_ptr<meng::agent::Changes> book = runtime_.kernel_books().changes;
+    if (!book) return false;
+    if (redo) return !book->last_taken_back(actor).by.empty();
+    const std::vector<meng::agent::Delta> last = book->last_of(actor);
+    if (last.empty()) return false;
+    const std::vector<HistoryItem> steps = runtime_.history(runtime_.root()).undo;
+    return steps.empty() || steps.back().by != actor || steps.back().at < last.front().at;
+}
+
 void ProcessSession::request(std::string_view line, const meng::agent::Reply& reply) {
     // The kernel's requests: `subjects` (and `help`, which is asked first), an operation by its whole name (a
     // dot), `describe` a subject or an operation, `log`, and `find` by what is wanted (a `q` in words; the
@@ -208,19 +255,44 @@ void ProcessSession::request(std::string_view line, const meng::agent::Reply& re
     // protocol's, answered as it always was. A cold start at an application found `log` and `find` answered by
     // the protocol, which has neither: what `subjects` says is there must be.
     bool kernels = false;
+    std::string by_name;  // a plain `invoke` of a designer's verb, as the operation it is
     if (auto parsed = mlibs::json::Document::parse(line, "request"); parsed && parsed->root().is_object()) {
         const mlibs::json::Node asked = parsed->root();
         const std::string op = asked["op"].text().value_or("");
-        // A design's facets and the books of changes and claims, asked of a subject held beside the interface by
-        // its name: the kernel's (the protocol has `preview`, `changes`, `undo`, `claim`, `release` of its own, for
-        // the interface, which name no such subject).
+        // A session's own requests are the kernel's. Those the protocol has too (`of_both`), for the interface, are the
+        // kernel's where they name a subject held beside it.
         const std::string named = asked["subject"].text().value_or("");
         const bool beside = !named.empty() && std::ranges::any_of(runtime_.subjects(), [&](const meng::agent::Subject* held) { return held->name() == named; });
-        constexpr std::array<std::string_view, 15> facets{"tree", "props", "time", "preview", "at", "changes", "undo", "claim", "release", "begin", "commit", "discard", "approvals", "approve", "review"};
-        kernels = op == "subjects" || op == "help" || op == "log" || op.contains('.') || (op == "describe" && (asked["subject"] || asked["operation"])) ||
-                  (op == "find" && asked["q"].is_string()) || (beside && std::ranges::contains(facets, op));
+        constexpr std::array<std::string_view, 8> of_both{"describe", "find", "preview", "changes", "undo", "redo", "claim", "release"};
+        kernels = op.contains('.') || (op == "describe" && (asked["subject"] || asked["operation"])) || (op == "find" && asked["q"].is_string()) ||
+                  (meng::agent::session_request(op) && (beside || !std::ranges::contains(of_both, op))) ||
+                  (op == "claim" && (asked["list"] || asked["at"])) ||
+                  ((op == "undo" || op == "redo") && named.empty() && !asked["scope"] && last_beside(op == "redo", asked["actor"].text().value_or(default_actor_)));
+        // A designer's verb by the protocol's plain `invoke` (what its MCP server sends) is `ui.invoke`: one way of
+        // making a participant's act (D-434).
+        if (op == "invoke" && asked["verb"].text().value_or("").starts_with("design."))
+            if (auto again = parse_json(line); again && again->map()) {
+                again->set("op", "ui.invoke");
+                by_name = again->json();
+                line = by_name, kernels = true;
+            }
     }
     if (!kernels) return protocol_.request(line, reply);
+
+    // The kernel's answers say what the person did too (D-472): what the protocol's did not already say for them.
+    std::string asker = default_actor_;
+    if (auto asked = mlibs::json::Document::parse(line, "request"); asked && asked->root().is_object())
+        if (const std::string named = asked->root()["actor"].text().value_or(""); !named.empty()) asker = named;
+    const meng::agent::Reply told = [session = std::weak_ptr(self_), reply, asker](std::string_view record) {
+        const auto held = session.lock();
+        if (held && Actor::parse(asker) && record.contains("\"result\""))
+            if (auto whole = parse_json(record); whole && whole->map() && whole->get("kind") && whole->get("kind")->as_string() == "result")
+                if (const Value beside = (*held)->protocol_.told(asker); beside.map()) {
+                    for (const auto& [key, value] : *beside.map()) whole->set(key, value);
+                    return reply(whole->json());
+                }
+        reply(record);
+    };
 
     std::vector<meng::agent::Subject*> subjects{&interface_};
     for (meng::agent::Subject* held : runtime_.subjects()) subjects.push_back(held);
@@ -229,15 +301,58 @@ void ProcessSession::request(std::string_view line, const meng::agent::Reply& re
     options.access = runtime_.agent_access().control_binding();
     if (session) options.session = session->control_session();
     if (const auto actor = Actor::parse(default_actor_)) options.actor = to_openas(*actor);
-    options.facts = facts_;
+    // The runtime's books, as they are now: every connection's requests go on one record (`log`), and an application
+    // that keeps them elsewhere (a project opened) is followed from then on.
+    options.facts = runtime_.kernel_books().facts;
     options.changes = runtime_.kernel_books().changes;
     options.claims = runtime_.kernel_books().claims;
     options.approvals = runtime_.kernel_books().approvals;
     options.levels = runtime_.kernel_books().levels;
+    options.annotations = runtime_.kernel_books().annotations;
+    options.presence = runtime_.kernel_books().presence;
+    options.acts = runtime_.kernel_books().acts;
     options.wake = runtime_.kernel_books().wake;
+    options.role_of = runtime_.kernel_books().role_of;
+    if (options.role_of) options.role = options.role_of(options.actor);
     options.clock = [&runtime = runtime_] { return runtime.now().count(); };
     options.last = last_;
-    meng::agent::SubjectSession(std::move(subjects), std::move(options)).request(line, reply);
+    meng::agent::SubjectSession(std::move(subjects), std::move(options)).request(line, told);
+}
+
+namespace {
+
+class PagePort final : public AgentPort {
+public:
+    PagePort(Runtime& runtime, ProtocolOptions options) : session_(runtime, std::move(options)) {}
+    void request(std::string_view line, const meng::agent::Reply& reply) override { session_.request(line, reply); }
+    std::optional<AgentInput> take_input() override { return session_.protocol().take_input(); }
+    std::size_t poll() override {
+        session_.poll();
+        return session_.protocol().pending();
+    }
+
+private:
+    ProcessSession session_;
+};
+
+}  // namespace
+
+std::unique_ptr<AgentPort> make_page_port(Runtime& runtime, PageOptions page) {
+    install_captures();  // what a capture, a recording's hash and a reload's pictures are read with
+    ProtocolOptions options;
+    options.app = std::move(page.app);
+    options.default_actor = "agent:page";
+    options.input = page.input;
+    options.remote = true;
+    options.capture = [pixels = std::move(page.pixels)](Rect region) -> std::expected<std::vector<std::uint8_t>, ViewFailure> {
+        const auto shown = pixels(region);
+        if (!shown) return std::unexpected(shown.error());
+        auto png = mlibs::image::encode_png(*shown);
+        if (!png) return std::unexpected(ViewFailure{ViewError::capture_failed, std::move(png.error())});
+        return std::move(*png);
+    };
+    options.capture_svg = std::move(page.svg);
+    return std::make_unique<PagePort>(runtime, std::move(options));
 }
 
 }  // namespace omui::agent

@@ -54,10 +54,23 @@ struct TextPatch {
     std::optional<float>                    weight;
     std::optional<float>                    line_height;
     std::optional<float>                    letter_spacing;
+    std::optional<bool>                     tabular;
     std::optional<std::vector<std::string>> families;
 };
 
 // What a file declares about one theme or overlay: the tokens it sets.
+// What a layer changes of a mark's part (D-419): each field on its own, the figure's beside the frame's.
+struct MarkPatch {
+    std::optional<std::string>        color;
+    std::optional<float>              width, radius, stay;
+    std::optional<std::vector<float>> dash;
+    std::optional<bool>               hidden;
+    std::optional<std::string>        path, picture, edge_color;  // the figure's
+    std::optional<Size>               box;
+    std::optional<Point>              hot;
+    std::optional<float>              edge;
+};
+
 struct Layer {
     std::string         name;
     std::string         doc;
@@ -78,6 +91,14 @@ struct Layer {
     std::map<std::string, float, std::less<>>       radius;
     std::map<std::string, ShadowToken, std::less<>> shadows;
     std::map<std::string, Transition, std::less<>>  motion;
+    // The marks' parts and overrides: a part (`pointer`), one participant's (`pointer:agent:ada`) or a role's
+    // (`pointer@reviewer`), which starts from its part.
+    std::map<std::string, MarkPatch, std::less<>>   marks;
+    // Icons by their names, a new one or in place of the framework's (`{ play: "M8 5l11 7l-11 7Z" }`).
+    std::map<std::string, IconStyle, std::less<>>   icons;
+    // How the acts of participants are shown (D-435): a table of acts as omui.view reads one (put_acts), null where the
+    // layer says nothing of them.
+    Value                                           acts;
 };
 
 // The themes and overlays a file declares (its JSON; `file` names it in the
@@ -207,6 +228,9 @@ private:
 // composition that starts with a scheme follows the person's preference
 // (Runtime::dark_preferred): composed for it now, and again when it changes.
 std::expected<void, ThemeFailure> apply(Runtime& rt, std::span<const std::string> layers);
+// The same for a theme scope only (Runtime::set_scope): what is in it is drawn in this composition, the rest of the
+// window in its own — a bar in colours of its own over a tool.
+std::expected<void, ThemeFailure> apply(Runtime& rt, std::span<const std::string> layers, std::string_view scope);
 // A style: its theme and its effects to the runtime, seen as a cross-fade
 // from what was on screen (unless `crossfade` is false: a first frame).
 std::expected<void, ThemeFailure> apply_style(Runtime& rt, std::string_view name, bool crossfade = true);

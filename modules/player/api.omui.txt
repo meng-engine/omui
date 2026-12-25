@@ -1,5 +1,7 @@
 == omui.player
 namespace omui::player {
+  [[nodiscard]] std::optional<std::string> read_file(const std::filesystem::path& file);
+  void collect(void* user, const char* data, std::size_t size);
   struct Script {
     std::string lang;
     std::filesystem::path entry;
@@ -54,15 +56,25 @@ namespace omui::player {
     virtual void wait_scripts() = 0;
     [[nodiscard]] virtual std::expected<std::vector<std::uint8_t>, ViewFailure> png() = 0;
     [[nodiscard]] virtual const mrender::raster::Surface& pixels() = 0;
-    [[nodiscard]] virtual std::expected<std::vector<std::uint8_t>, ViewFailure> framed_png(Rect frame, std::string_view fixed) = 0;
+    [[nodiscard]] virtual std::expected<const mrender::raster::Surface*, ViewFailure> framed(Rect frame, std::string_view fixed) = 0;
   };
   using TwinFn = std::function<std::expected<std::unique_ptr<Twin>, Failure>(bool design)>;
   class Designer {
     virtual ~Designer() = default;
+    virtual void reloaded(std::string_view path);
+    [[nodiscard]] virtual std::function<View()> tools();
   };
   using DesignerFactory = std::unique_ptr<Designer> (*)(Player& player);
   void provide_designer(DesignerFactory factory) noexcept;
   [[nodiscard]] bool designer_linked() noexcept;
+  using FrameSink = std::function<std::expected<void, std::string>(std::size_t frame, const mrender::raster::Surface& picture)>;
+  using ReplayFilmer = std::expected<std::size_t, std::string> (*)(Twin& page, std::string_view replay, int fps, const FrameSink& frame);
+  void provide_replay_filmer(ReplayFilmer filmer) noexcept;
+  [[nodiscard]] ReplayFilmer replay_filmer() noexcept;
+  struct HostWindows {
+    std::function<std::expected<Runtime*, std::string>(std::string_view id, std::string_view title)> open;
+    std::function<void(std::string_view id)> close;
+  };
   struct PlayerOptions {
     bool design = false;
     TwinFn twin;
@@ -93,6 +105,9 @@ namespace omui::player {
     [[nodiscard]] std::filesystem::path source_file(std::string_view path) const;
     [[nodiscard]] Runtime& runtime() const noexcept;
     [[nodiscard]] const PlayerOptions& options() const noexcept;
+    void set_windows(HostWindows windows);
+    [[nodiscard]] const HostWindows& windows() const noexcept;
+    [[nodiscard]] std::function<View()> tools() const;
     [[nodiscard]] const std::vector<Language>& languages() const noexcept;
     void watch(seconds period = seconds(0.1));
     [[nodiscard]] bool idle() const;

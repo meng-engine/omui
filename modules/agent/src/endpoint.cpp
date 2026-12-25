@@ -10,6 +10,8 @@ namespace omui::agent {
 namespace kernel = meng::agent;
 
 std::filesystem::path default_directory() { return kernel::default_directory(); }
+std::expected<void, std::string> own_directory(const std::filesystem::path& directory) { return kernel::own_directory(directory); }
+bool anothers(const std::filesystem::path& directory) { return kernel::anothers(directory); }
 
 std::vector<EndpointInfo> list(const std::filesystem::path& directory) {
     std::vector<EndpointInfo> out;
@@ -26,7 +28,6 @@ struct Endpoint::Impl {
     public:
         TreeSession(Impl& owner, Runtime& runtime, const ProtocolOptions& options) : owner_(owner), session_(runtime, options) {
             owner_.live.push_back(&session_.protocol());
-            session_.keep_facts_in(owner_.facts);  // one book for the endpoint: `log` reads what any connection asked
         }
         ~TreeSession() override { std::erase(owner_.live, &session_.protocol()); }
         void request(std::string_view line, const kernel::Reply& reply) override { session_.request(line, reply); }
@@ -40,11 +41,11 @@ struct Endpoint::Impl {
     Runtime&               runtime;
     EndpointOptions        options;
     std::vector<Protocol*> live;  // the sessions' protocols, for the input they hold; outlives the endpoint below
-    std::shared_ptr<kernel::Facts> facts;  // what was asked of the application's subjects, by any connection: the runtime's book
+    std::string            turn;  // whose frame of input went last
     kernel::Endpoint       endpoint;
 
     Impl(Runtime& given, EndpointOptions asked)
-        : runtime(given), options(std::move(asked)), facts(given.kernel_books().facts),
+        : runtime(given), options(std::move(asked)),
           endpoint({.name = options.name,
                     .directory = options.directory,
                     .app = options.protocol.app,
@@ -55,7 +56,9 @@ struct Endpoint::Impl {
                     .loopback = options.loopback}) {}
 };
 
-Endpoint::Endpoint(Runtime& runtime, EndpointOptions options) : impl_(std::make_unique<Impl>(runtime, std::move(options))) {}
+Endpoint::Endpoint(Runtime& runtime, EndpointOptions options) : impl_(std::make_unique<Impl>(runtime, std::move(options))) {
+    offer_watch(runtime);  // the person's from the start: before any agent connects
+}
 Endpoint::~Endpoint() { stop(); }
 
 std::expected<void, AgentFailure> Endpoint::start() {
@@ -71,10 +74,25 @@ const std::string& Endpoint::secret() const noexcept { return impl_->endpoint.se
 std::size_t Endpoint::connections() const { return impl_->endpoint.connections(); }
 std::size_t Endpoint::pump() { return impl_->endpoint.pump(); }
 
+std::size_t Endpoint::queued() const {
+    std::size_t owed = 0;
+    for (const Protocol* protocol : impl_->live) owed += protocol->queued();
+    return owed;
+}
+
+std::optional<std::chrono::steady_clock::time_point> Endpoint::next_deadline() const {
+    std::optional<std::chrono::steady_clock::time_point> first;
+    for (const Protocol* protocol : impl_->live)
+        if (const auto due = protocol->next_deadline(); due && (!first || *due < *first)) first = due;
+    return first;
+}
+
+void Endpoint::answer() {
+    for (Protocol* protocol : impl_->live) protocol->poll();
+}
+
 std::optional<AgentInput> Endpoint::take_input() {
-    for (Protocol* protocol : impl_->live)
-        if (auto batch = protocol->take_input()) return batch;
-    return std::nullopt;
+    return Protocol::take_input(impl_->live, impl_->turn);
 }
 
 // ── client ─────────────────────────────────────────────────────────────

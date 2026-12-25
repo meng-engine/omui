@@ -4,6 +4,7 @@ import std;
 import mlibs.compose;
 import mlibs.image;
 import mrender.vector;
+import mcpplibs.os;
 
 namespace omui::agent {
 
@@ -15,6 +16,9 @@ std::expected<void, AgentFailure> start(Endpoint& endpoint) { return endpoint.st
 void stop(Endpoint& endpoint) { endpoint.stop(); }
 std::size_t pump(Endpoint& endpoint) { return endpoint.pump(); }
 std::optional<AgentInput> take_input(Endpoint& endpoint) { return endpoint.take_input(); }
+std::size_t queued(const Endpoint& endpoint) { return endpoint.queued(); }
+std::optional<std::chrono::steady_clock::time_point> next_deadline(const Endpoint& endpoint) { return endpoint.next_deadline(); }
+void answer(Endpoint& endpoint) { endpoint.answer(); }
 std::expected<VectorCapture, ViewFailure> capture(const Runtime& runtime, const mrender::Resources& resources, Rect region, float scale,
                                                   std::optional<Color> background) {
     return vector_capture(runtime, resources, region, scale, background);
@@ -38,6 +42,9 @@ void install_endpoint() {
                                          .stop = &stop,
                                          .pump = &pump,
                                          .take_input = &take_input,
+                                         .queued = &queued,
+                                         .next_deadline = &next_deadline,
+                                         .answer = &answer,
                                          .jobs = &make_jobs,
                                          .end_jobs = &end_jobs,
                                          .tree_hash = &hash_of_tree};
@@ -46,13 +53,30 @@ void install_endpoint() {
     (void)composition.install(endpoint_slot, service, service.name);
 }
 
-void install() {
-    install_endpoint();
+void install_captures() {
     static const CaptureService service{.name = "png", .vector_capture = &capture, .png = &png, .decode = &decode, .pixels_hash = &hash_of_pixels};
     mlibs::compose::Composition& composition = mlibs::compose::process();
     if (composition.get(captures_slot) == &service) return;
     (void)composition.install(captures_slot, service, service.name);
 }
+
+namespace {
+// One of the two is what `install` does, by where the program runs; the other's services are then not in it.
+template <bool page = mcpplibs::os::is_emscripten>
+void install_here() {
+    if constexpr (page) {
+        static const PageService service{.name = "page", .jobs = &make_jobs, .end_jobs = &end_jobs};
+        mlibs::compose::Composition& composition = mlibs::compose::process();
+        if (composition.get(page_slot) == &service) return;
+        (void)composition.install(page_slot, service, service.name);
+    } else {
+        install_endpoint();
+        install_captures();
+    }
+}
+}  // namespace
+
+void install() { install_here(); }
 
 namespace {
 std::atomic<const CaptureService*> found_captures{nullptr};

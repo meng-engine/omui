@@ -17,8 +17,10 @@ import :platform;
 extern "C" {
 void omui_web_present(const char* selector, const std::uint8_t* pixels, int width, int height);
 void omui_web_backing(const char* selector, int width, int height);
+int  omui_web_renew_canvas(const char* selector);
 void omui_web_canvas(const char* selector, float* out);
 int  omui_web_hidden();
+int  omui_web_waits();
 int  omui_web_page();
 void omui_web_title(const char* text);
 char* omui_web_languages();
@@ -41,6 +43,9 @@ int  omui_web_store_set(const char* key, const char* value);
 int  omui_web_store_remove(const char* key);
 char* omui_web_store_keys(const char* prefix);
 char* omui_web_query(const char* name);
+char* omui_web_switches();
+void omui_web_background(void (*step)(void*), void* user);
+void omui_web_owes(int kind);
 int  omui_web_matches(const char* media);
 int  omui_web_reload_with(const char* name, const char* value);
 char* omui_web_route();
@@ -48,6 +53,7 @@ int  omui_web_route_moves();
 void omui_web_set_route(const char* route);
 char* omui_web_agent_guide();
 void omui_web_first_frame();
+void omui_web_ready();
 void omui_web_reading();
 char* omui_web_projection();
 char* omui_web_projected(const char* id);
@@ -296,6 +302,20 @@ void sample_gamepads(std::vector<InputEvent>& out) {
     }
 }
 
+// What the program hears of the canvas itself.
+void bind_canvas(const char* c) {
+    emscripten_set_mousedown_callback_on_thread(c, nullptr, true, on_mouse, calling_thread);
+    emscripten_set_mouseup_callback_on_thread(c, nullptr, true, on_mouse, calling_thread);
+    emscripten_set_mousemove_callback_on_thread(c, nullptr, true, on_mouse, calling_thread);
+    emscripten_set_mouseenter_callback_on_thread(c, nullptr, true, on_mouse, calling_thread);
+    emscripten_set_mouseleave_callback_on_thread(c, nullptr, true, on_mouse, calling_thread);
+    emscripten_set_wheel_callback_on_thread(c, nullptr, true, on_wheel, calling_thread);
+    emscripten_set_touchstart_callback_on_thread(c, nullptr, true, on_touch, calling_thread);
+    emscripten_set_touchend_callback_on_thread(c, nullptr, true, on_touch, calling_thread);
+    emscripten_set_touchmove_callback_on_thread(c, nullptr, true, on_touch, calling_thread);
+    emscripten_set_touchcancel_callback_on_thread(c, nullptr, true, on_touch, calling_thread);
+}
+
 }  // namespace
 
 bool exists() { return omui_web_page() != 0; }
@@ -309,16 +329,7 @@ bool open(std::string_view canvas, std::string_view title) {
     omui_web_open(c, &on_page);
     emscripten_set_keydown_callback_on_thread(window_target, nullptr, true, on_key, calling_thread);
     emscripten_set_keyup_callback_on_thread(window_target, nullptr, true, on_key, calling_thread);
-    emscripten_set_mousedown_callback_on_thread(c, nullptr, true, on_mouse, calling_thread);
-    emscripten_set_mouseup_callback_on_thread(c, nullptr, true, on_mouse, calling_thread);
-    emscripten_set_mousemove_callback_on_thread(c, nullptr, true, on_mouse, calling_thread);
-    emscripten_set_mouseenter_callback_on_thread(c, nullptr, true, on_mouse, calling_thread);
-    emscripten_set_mouseleave_callback_on_thread(c, nullptr, true, on_mouse, calling_thread);
-    emscripten_set_wheel_callback_on_thread(c, nullptr, true, on_wheel, calling_thread);
-    emscripten_set_touchstart_callback_on_thread(c, nullptr, true, on_touch, calling_thread);
-    emscripten_set_touchend_callback_on_thread(c, nullptr, true, on_touch, calling_thread);
-    emscripten_set_touchmove_callback_on_thread(c, nullptr, true, on_touch, calling_thread);
-    emscripten_set_touchcancel_callback_on_thread(c, nullptr, true, on_touch, calling_thread);
+    bind_canvas(c);
     // The document layer lies over the canvas, box on box, and lets the pointer through — but for its links, which
     // take it (a link is a link to the browser: its address shown, a new tab, its menu). What the pointer does on
     // a link is the canvas's all the same: the same places, since the layer is where the canvas is.
@@ -396,6 +407,12 @@ std::vector<std::string> storage_keys(std::string_view prefix) {
     return out;
 }
 
+bool renew_canvas(std::string_view sel) {
+    if (omui_web_renew_canvas(std::string(sel).c_str()) == 0) return false;
+    bind_canvas(selector.c_str());
+    return true;
+}
+
 void backing(std::string_view sel, int width, int height) { omui_web_backing(std::string(sel).c_str(), width, height); }
 
 void present(std::string_view sel, const mrender::raster::Surface& frame) {
@@ -404,13 +421,25 @@ void present(std::string_view sel, const mrender::raster::Surface& frame) {
 
 bool hidden() { return omui_web_hidden() != 0; }
 
+void owes(int kind) { omui_web_owes(kind); }
+
 bool loop(void (*tick)(void*), void* user) {
+    static struct {
+        void (*tick)(void*);
+        void* user;
+    } held;
+    held = {tick, user};
+    void (*const step)(void*) = [](void*) {
+        if (omui_web_waits() == 0) held.tick(held.user);
+    };
+    omui_web_background(step, nullptr);  // the step where no frame comes: a hidden tab
     // 0: at the display's rate (requestAnimationFrame); true: main does not return.
-    emscripten_set_main_loop_arg(tick, user, 0, true);
+    emscripten_set_main_loop_arg(step, nullptr, 0, true);
     return true;
 }
 
 std::string query(std::string_view name) { return taken(omui_web_query(std::string(name).c_str())); }
+std::string switches() { return taken(omui_web_switches()); }
 
 bool matches(std::string_view media) { return omui_web_matches(std::string(media).c_str()) != 0; }
 
@@ -419,6 +448,7 @@ int route_moves() { return omui_web_route_moves(); }
 void set_route(std::string_view route) { omui_web_set_route(std::string(route).c_str()); }
 std::string agent_guide() { return taken(omui_web_agent_guide()); }
 void first_frame() { omui_web_first_frame(); }
+void ready() { omui_web_ready(); }
 void reading() { omui_web_reading(); }
 std::string projection() { return taken(omui_web_projection()); }
 std::string projected(std::string_view id) { return taken(omui_web_projected(std::string(id).c_str())); }

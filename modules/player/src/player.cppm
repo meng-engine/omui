@@ -22,6 +22,11 @@ import mrender.raster;
 
 export namespace omui::player {
 
+// A file's bytes; none where it cannot be read.
+[[nodiscard]] std::optional<std::string> read_file(const std::filesystem::path& file);
+// What the C ABI writes through, appended to the string `user` names.
+void collect(void* user, const char* data, std::size_t size);
+
 struct Script {
     std::string           lang;   // a registered Language's name: ts, js …
     std::filesystem::path entry;
@@ -145,8 +150,8 @@ public:
     // Its picture as drawn (device pixels, the runtime's scale): what a step changed is read from two of them.
     [[nodiscard]] virtual const mrender::raster::Surface& pixels() = 0;
     // Its picture with a camera on `frame` (logical pixels): that region filling the window (a film's
-    // close-up), the slot `fixed` (a caption) drawn over it as it is.
-    [[nodiscard]] virtual std::expected<std::vector<std::uint8_t>, ViewFailure> framed_png(Rect frame, std::string_view fixed) = 0;
+    // close-up), the slot `fixed` (a caption) drawn over it as it is. Good until the next call of it.
+    [[nodiscard]] virtual std::expected<const mrender::raster::Surface*, ViewFailure> framed(Rect frame, std::string_view fixed) = 0;
 };
 // A twin started (`design`: in development mode, its edits presented as the
 // person's are), or why not.
@@ -159,11 +164,33 @@ using TwinFn = std::function<std::expected<std::unique_ptr<Twin>, Failure>(bool 
 class Designer {
 public:
     virtual ~Designer() = default;
+    // A source (a script, or a module it imports) read again from its file, by the name design.sources has it: the
+    // file was saved, and an edit not committed to it is gone.
+    virtual void reloaded(std::string_view path) { (void)path; }
+    // What the designer puts at the end of the window's bar (window().set_tools): empty, it has nothing to put there.
+    [[nodiscard]] virtual std::function<View()> tools() { return {}; }
 };
 using DesignerFactory = std::unique_ptr<Designer> (*)(Player& player);
 void provide_designer(DesignerFactory factory) noexcept;
 // Whether this program links a designer (Meng Studio's development player; a release whose omui.config.ts says `designer.release`).
 [[nodiscard]] bool designer_linked() noexcept;
+
+// A replay filmed as the page plays it (`design.film` with a replay; the plan 2026-12-21's ED5): what plays one — omui's
+// Replayer, omui.generate's, the one `generate.replay` plays — is above the player, so the program's root provides it as
+// it starts (the player's main does: omui::film_replay); none, a designer refuses a replay, saying so. `replay` is
+// replay@1's text; `page` the application as it ships, a twin; each frame's picture goes to `frame`, in order. Answers how
+// many frames.
+using FrameSink = std::function<std::expected<void, std::string>(std::size_t frame, const mrender::raster::Surface& picture)>;
+using ReplayFilmer = std::expected<std::size_t, std::string> (*)(Twin& page, std::string_view replay, int fps, const FrameSink& frame);
+void provide_replay_filmer(ReplayFilmer filmer) noexcept;
+[[nodiscard]] ReplayFilmer replay_filmer() noexcept;
+
+// More windows beside the application's, on a host that has them: omui::Windows as the player hands it to its
+// designer (both empty: the host shows one window).
+struct HostWindows {
+    std::function<std::expected<Runtime*, std::string>(std::string_view id, std::string_view title)> open;
+    std::function<void(std::string_view id)> close;  // none of that id: nothing happens
+};
 
 struct PlayerOptions {
     // Development mode (D-149): the application is its own designer. The
@@ -223,6 +250,10 @@ public:
     [[nodiscard]] std::filesystem::path source_file(std::string_view path) const;
     [[nodiscard]] Runtime& runtime() const noexcept;
     [[nodiscard]] const PlayerOptions& options() const noexcept;
+    void set_windows(HostWindows windows);
+    [[nodiscard]] const HostWindows& windows() const noexcept;
+    // Designer::tools of the player's designer; empty without one.
+    [[nodiscard]] std::function<View()> tools() const;
     // The languages it runs scripts in (a twin of the application runs the same).
     [[nodiscard]] const std::vector<Language>& languages() const noexcept;
     // Polls on the runtime's timers, every `period`.

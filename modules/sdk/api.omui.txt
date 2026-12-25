@@ -149,11 +149,17 @@ namespace omui {
     std::string read;
     std::string expect;
   };
+  class Windows {
+    virtual ~Windows() = default;
+    virtual std::expected<Runtime*, std::string> open(std::string_view id, std::string_view title) = 0;
+    virtual void close(std::string_view id) = 0;
+  };
   struct AppSpec {
     std::string id = "openmui-app";
     std::string title = "openmui";
     Size size{…};
     std::function<View()> view;
+    std::function<View()> bar;
     std::vector<VerbSpec> verbs;
     std::vector<TaskDesc> tasks;
     void (*components)() = &register_base_components;
@@ -162,20 +168,25 @@ namespace omui {
     std::filesystem::path effects;
     std::function<std::expected<std::string, std::string>(const std::filesystem::path&)> effect_data;
     std::function<void(Runtime&)> setup;
+    std::function<std::expected<void, std::string>()> opens;
+    std::filesystem::path launch_picture;
+    bool transparent_frame = false;
     std::function<void(Runtime&)> teardown;
+    std::function<void(Windows&)> windows;
     std::function<bool()> ready;
     std::string source_language = "en";
     std::filesystem::path messages;
     std::vector<std::pair<std::string, std::string_view>> catalogs;
     std::string agent = "external";
     bool agent_input = true;
+    agent::PortFactory page_agents = agent::page_port;
     bool agent_players = false;
     bool agent_presence = true;
     std::vector<std::string> grants;
     AgentMode agent_mode = AgentMode::automatic;
     AgentRestrictions agent_developer, agent_user;
     bool accessibility = true;
-    std::string window = "native";
+    std::string window;
     WindowFrameOptions frame;
     std::string renderer = "automatic";
     std::string description;
@@ -197,6 +208,7 @@ namespace omui {
     std::optional<bool> agent_input;
     bool no_agent_player = false;
     bool accessibility = true;
+    bool devices = true;
     bool dark = false;
     std::optional<bool> gpu;
     bool reduce_transparency = false;
@@ -225,6 +237,8 @@ namespace omui {
   };
   [[nodiscard]] std::expected<CommandLine, int> command_line(mcpplibs::cmdline::App line, int argc, char** argv);
   [[nodiscard]] std::expected<CommandLine, int> tool_command_line(mcpplibs::cmdline::App line, int argc, char** argv);
+  [[nodiscard]] std::vector<std::string> shown_switches();
+  [[nodiscard]] std::expected<RunOptions, int> page_switches(std::span<const std::string> switches, std::span<const std::string_view> more, std::vector<std::string_view>& given);
   int run(AppSpec app, const RunOptions& options);
   int run(AppSpec app, int argc, char** argv);
   [[nodiscard]] std::string shown_document();

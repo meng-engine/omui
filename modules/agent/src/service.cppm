@@ -30,6 +30,10 @@ struct EndpointService {
     // Serves what arrived, once a frame; the next frame's input from the connections.
     std::size_t (*pump)(Endpoint& endpoint) = nullptr;
     std::optional<AgentInput> (*take_input)(Endpoint& endpoint) = nullptr;
+    // What a host still owes the connections (Endpoint::queued, next_deadline), and what a frame settled of it (answer).
+    std::size_t (*queued)(const Endpoint& endpoint) = nullptr;
+    std::optional<std::chrono::steady_clock::time_point> (*next_deadline)(const Endpoint& endpoint) = nullptr;
+    void (*answer)(Endpoint& endpoint) = nullptr;
     // An application's background jobs (job.*), and their end.
     JobBroker* (*jobs)(Runtime& runtime) = nullptr;
     void (*end_jobs)(JobBroker* jobs) noexcept = nullptr;
@@ -61,11 +65,27 @@ inline constexpr mlibs::compose::Slot<CaptureService> captures_slot{
      .absent = "build with omui.sdk's feature `agent` (worlds `app` and `full` have it), or call omui::agent::install() (the endpoint and the "
                "captures) before a host is made; a program that draws no pixels (a terminal) has none"}};
 
-// Installs this package's endpoint and captures in the process's composition. A program's root calls it (omui.sdk
-// does, by its feature `agent`); nothing of this package does.
+// A page's program serves its agents through the page (`page_port`), not through an endpoint: what it has from its
+// start all the same, the application's background jobs (job.*). The rest comes with the port, when an agent asks.
+struct PageService {
+    std::string_view name;  // "page"
+    JobBroker* (*jobs)(Runtime& runtime) = nullptr;
+    void (*end_jobs)(JobBroker* jobs) noexcept = nullptr;
+};
+
+inline constexpr mlibs::compose::Slot<PageService> page_slot{
+    {.id = "omui.agent.page",
+     .summary = "a page's agent surface: window.omui, a linked agent, the page's WebMCP tools",
+     .absent = "build with omui.sdk's feature `agent` (worlds `app` and `full` have it), or call omui::agent::install() before a host is made"}};
+
+// Installs this package's endpoint and captures in the process's composition, or in a page's program, which has no
+// local endpoints, its page's service (the captures are installed with its port). A program's root calls it (omui.sdk does, by its feature `agent`); nothing
+// of this package does.
 void install();
 // The endpoint alone, for a program that draws no pixels (a terminal's): nothing of the captures is in it.
 void install_endpoint();
+// The captures alone (a page's port installs them: its pictures are asked for by agents only).
+void install_captures();
 // The captures installed at `captures_slot`, or null: absent. Kept once found.
 [[nodiscard]] const CaptureService* captures() noexcept;
 
@@ -99,6 +119,9 @@ public:
     void stop() { service_->stop(*endpoint_); }
     std::size_t pump() { return service_->pump(*endpoint_); }
     [[nodiscard]] std::optional<AgentInput> take_input() { return service_->take_input(*endpoint_); }
+    [[nodiscard]] std::size_t queued() const { return service_->queued(*endpoint_); }
+    [[nodiscard]] std::optional<std::chrono::steady_clock::time_point> next_deadline() const { return service_->next_deadline(*endpoint_); }
+    void answer() { service_->answer(*endpoint_); }
 
 private:
     const EndpointService* service_ = nullptr;

@@ -104,12 +104,25 @@ public:
     // Whether the interface holds the pointer (Services::lock_pointer): this host always lets it.
     [[nodiscard]] bool pointer_held() const noexcept;
     void click(Point p, MouseButton button = MouseButton::left);
-    // Clicks the centre of a node; false when there is no such node or it is not visible.
-    bool click(std::string_view id);
     void key(Key key, Modifiers mods = {});
     void type(std::string_view text);
     void scroll(Point at, Point delta, bool precise = true);
     void focus_next(bool backward = false);
+
+    // ── what is in the window, by its id ──
+    // An id is a path of the interface's tree, or the end of one from a segment on (`save`, `dialog/save`); of what a
+    // node draws itself — a row of a tree, a key of a curve — the node's and then its own (`tree/row`).
+    // The node: of the whole path, else the first in the tree's order that ends so. Invalid: none.
+    [[nodiscard]] NodeId find(std::string_view id) const;
+    // Where it is in the window, a node or what one draws; empty: it is not there, or not in sight.
+    [[nodiscard]] Rect bounds(std::string_view id) const;
+    // A property of a node as text: a text as it is, any other value as JSON, "" where there is no such node.
+    [[nodiscard]] std::string text(std::string_view id, std::string_view property = "text") const;
+    // Pressed at its middle, as by a hand; false: it is not in sight, or something else is over it there. Without a
+    // layout (`semantics`) it is activated.
+    bool click(std::string_view id);
+    // One of a node's actions, as the person at the window asks it, and the window settled: "" done, else why not.
+    std::string act(std::string_view id, std::string_view action, Value args = {});
 
     // ── pixels (H2 and up) ──
     // The current frame's pixels (rendered when the display list changed).
@@ -117,7 +130,10 @@ public:
     [[nodiscard]] std::expected<std::vector<std::uint8_t>, ViewFailure> png(std::optional<Rect> region = {});
     // The window's picture with a camera on `frame` (logical pixels): that region filling the
     // window, its shape kept and centred, drawn at the window's resolution (a film's close-up).
-    // What the slot `fixed` holds (a caption) is drawn over it as it is, outside the camera.
+    // What the slot `fixed` holds (a caption) is drawn over it as it is, outside the camera. Good until the next
+    // call of it.
+    [[nodiscard]] std::expected<const mrender::raster::Surface*, ViewFailure> framed(Rect frame, std::string_view fixed = {});
+    // `framed`, as PNG.
     [[nodiscard]] std::expected<std::vector<std::uint8_t>, ViewFailure> framed_png(Rect frame, std::string_view fixed = {});
     std::expected<void, ViewFailure> save_png(const std::filesystem::path& file, std::optional<Rect> region = {});
     // The same frame as vectors (mrender.vector.svg): SVG at any size, each

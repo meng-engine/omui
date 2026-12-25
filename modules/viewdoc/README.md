@@ -1,6 +1,6 @@
 # omui.viewdoc
 
-View documents, `*.view.xdef.json` (view-data-files §3). A document is a view written as data. It suits designers, agents and generative interfaces, components that every language shares, and C++ applications whose interface changes without a rebuild.
+View documents, `*.view.xdef.json`: a view written as data, for designers, agents, components every language shares, and applications whose interface changes without a rebuild.
 
 ```cpp
 auto view = omui::viewdoc::View::load_file(rt, "ui/counter.view.xdef.json");
@@ -10,34 +10,23 @@ view->mount(rt, "main");
 view->reload(new_text);                // in place: signals keep their values
 ```
 
-- **Reading and checking** (`read`). Every name resolves against what is registered when the document runs:
-  - component types and their contracts;
-  - the runtime's own properties and events;
-  - the document's signals, models and interface.
-- **What the checks catch.** Unknown components, properties, events, signals, models, names and functions get a suggestion (`did you mean "button"?`, `component names are lower case: "text_box"`). The checker also reports:
-  - a constant of the wrong type, or a choice outside its values;
-  - `bind` on a property that is not bindable;
-  - invalid, repeated and missing ids (S-8);
-  - two verbs on one activation;
-  - expressions that do not parse, with the diagnostic placed inside the JSON string.
+- **Checked** (`read`): every name against what is registered, every value against its contract, every expression. A diagnostic has a pointer, a line and a column, and a correction where one is known.
+- **Run** (`View`): a document becomes the elements a builder makes, so its tree and pixels are the builder's. `if` and `for` are regions; a loop in a list is virtualised.
+- **Reloaded**: checked first, so a text with errors changes nothing; signals, state, focus and animations stay.
+- **Components** (`define_component`): a document with an interface is a component for every language.
+- **Schema and format**: `view_schema()` and `format_document`, one canonical text.
 
-  Each diagnostic has a JSON pointer, a line and a column, a fix where one is known, and a structured form (`omui check --json`). An unknown field is a warning (R7).
-- **Running** (`View`). A document becomes the Elements a builder makes, so its semantic tree is the builder's (tested against example 03 and a counter, pixels included):
-  - a constant is a property's value;
-  - `{"expr": …}` is a reactive source over signals, models (their rows), interface properties and, in handlers, `event`;
-  - `{"bind": …}` is two-way;
-  - `{"tr": …}` reads the catalogue.
+## Agent surface
 
-  An expression that fails shows the property's contract default and logs once, with its place.
-- **Events** run their operations in one batch: `set` a signal, invoke a `verb`, `emit` an event (a view's go to `View::on`; a component's to its node). A verb on an activation becomes the node's `verb` and `verb_args`. The runtime then classifies the action by the verb's effect and asks for its answer (S-1, S-2), as for any button. A row's delete button passes its own row's key, and a caller cannot redirect it.
-- **`if` and `for`** are regions: they add no node, and are reconciled by key. A loop's rows are named by their keys (S-8). Inside a list, a loop is the list's item view and is virtualised (S-7). With `where`, the list gets a filtered model that follows the rows and whatever the filter reads.
-- **Slots** are filled by code, before or after mounting.
-- **What the host gives** (`LoadOptions`): `provide` supplies the host's signals for a document's `"provided": true` ones, shared by every view that loads it. `model` names the services' model that each of the document's models is. A document shown twice (an editor in two areas) then has rows of its own in each place.
-- **Reload** (`reload`, `reload_file`) checks first, so a text with errors changes nothing. Signals of the same name and type keep their values and identity. Nodes that stay keep their state, focus and animations. `element()` embeds a document among other elements without a node of its own, and follows reloads too.
-- **Component documents** (`define_component`). A document with an interface (properties, some bindable; events with arguments; a role) defines a component. Its contract is generated from the interface, so builders in every language, `make("search_box", …)` and other documents use it like any component. Bindable properties write back to their outer binding. A redefinition rebuilds every instance in place, and each instance keeps its properties and state.
-- **Schema and format.** `view_schema()` is the documents' JSON Schema (draft 2020-12), generated from the registered components and committed as `spec/schema/view.schema.json` (`omui schema`). `format_document` is the one canonical text (`omui fmt`). It is idempotent and keeps every value.
-- **Fuzzed.** Random documents never crash the reader or the runtime. Their diagnostics are one pinned hash on every platform.
+The feature `design` makes a directory's documents the subject `view` (`meng.agent.design@1`), for a generic editor and an agent alike:
 
-Observability: the log category `viewdoc`, and the trace spans `viewdoc.load`, `viewdoc.reload` and `viewdoc.define`.
+```cpp
+omui::viewdoc::design::Views views(directory);   // a meng::agent::Subject: serve it, or ask it
+```
 
-Depends on `omui.core`, `omui.view`, `omui.expr` and `openmui.trace`.
+- **Addresses**: `<document>`, its elements by `id` as they nest, `then`/`else`, the body of a `for`, `…/signals/<name>`, `…/models/<name>`, `…/props/<name>`.
+- **Observation**: the tree; each property typed by its contract; `preview` of a document or an element in any state its fixtures give (`@<state>`, `@*`), as a picture or a display list. An element only some states show is found in the one that shows it.
+- **Operations**: `view.set`, `.insert`, `.remove`, `.move`, `.edit`, spliced into the author's text with comments kept; `view.check`. All reversible: `undo` gives back the bytes.
+- **Causes and authority**: the kernel's; each change is the act of who asked.
+
+An edit that would leave a document unreadable is refused at its place. A document that stops reading outside keeps its last picture and says why. Catalog: `view.ops.xdef.ts`. In depth: [docs/documents.md](../../docs/documents.md).

@@ -17,7 +17,7 @@ primary-module = "omui"  # the SDK's umbrella: `import omui;` (D-207)
 maturity = "stable"  # release plan §2.1: stable, preview or experimental (lint maturity)
 separate = "library: the SDK umbrella an application imports"
 lower = ["omui.host.android", "omui.host.terminal", "mlibs.compose"]  # lower-labelled parts it uses, each marked in its README
-reexports = ["sunrisepeak.hanim.visual", "mlibs.i18n", "omui.agent", "omui.core", "omui.expr", "omui.host.android", "omui.host.headless", "omui.host.sdl3", "omui.host.terminal", "omui.host.web", "omui.semantic", "omui.ui.base", "omui.view", "omui.viewdoc"]  # what its interface re-exports (lint module-closure)
+reexports = ["sunrisepeak.hanim.visual", "mlibs.i18n", "omui.agent", "omui.core", "omui.expr", "omui.host.android", "omui.host.headless", "omui.host.sdl3", "omui.host.terminal", "omui.host.web", "omui.ui.base", "omui.viewdoc"]  # what its interface re-exports (lint module-closure)
 agent = { library = "the umbrella: it re-exports the packages of omui; its own part, runtime generation (src/generate/, module omui.generate), is reached through omui.agent's generate.* catalog" }
 
 [package.metadata.openmui.compose]
@@ -29,8 +29,8 @@ reductions = ["no-gamepad-hidapi", "software-present", "no-aat-text"]   # take a
 # What the unit installs, as build.mcpp's rows say it (lint compose holds the two alike): a build's report reads this.
 [package.metadata.openmui.compose.installs]
 "mlibs.text.harfbuzz" = { feature = "shaping", targets = "all" }  # text shaped with fonts (mlibs.text's slot; a terminal's world measures in cells)
-"mrender.vector" = { feature = "effects", targets = "all" }  # its own slot: the pixel effects a drawing names (a terminal's world names none)
-"omui.view" = { feature = "morphs", targets = "all" }  # its own slot: universal motion's morphs (a terminal's world shows a change at once)
+"mrender" = { feature = "effects", targets = "all" }  # its own slot: the pixel effects a drawing names (a terminal's world names none)
+"omui.core" = { feature = "morphs", targets = "all" }  # its own slot: universal motion's morphs (a terminal's world shows a change at once)
 "mlibs.image" = { feature = "images", targets = "all" }  # its own slot: a picture's file read (a terminal's world shows no pictures)
 "omui.agent" = { feature = "agent", targets = "all" }
 "omui.sdk" = { feature = "generate", targets = "all" }  # its own: runtime generation (module omui.generate)
@@ -68,7 +68,7 @@ shaping = {}
 # `mrender.vector.effects`, in every world that draws pixels. Without them a node's effect is left out, and said.
 effects = {}
 # Universal motion's morphs (hanim.visual, and mrender.text's glyph cache for their text) at omui.view's slot
-# `omui.view.morphs`, in every world that draws pixels. Without them a change shows at once, as with motion off.
+# `omui.core.morphs`, in every world that draws pixels. Without them a change shows at once, as with motion off.
 morphs = {}
 # Pictures read from their files (the view's `image`): mlibs.image's PNG reader at its slot `mlibs.image.decoder`, in
 # every world that draws pixels. Without it an image says it failed, and why.
@@ -100,30 +100,27 @@ no-aat-text = { forward = ["mlibs.text.harfbuzz/no-aat-vertical"] }
 minimal = { implies = ["lean", "no-gamepad-hidapi", "software-present", "no-aat-text"] }
 
 [dependencies]
-omui.core = { path = "../core" }
-omui.view = { path = "../view" }
-omui.semantic = { path = "../semantic" }
-"sunrisepeak.hanim.visual" = { git = "https://github.com/Sunrisepeak/hanim", rev = "e456c27f61fd2cfa4beee35a8d931e9d62a1360c" }
+omui.core = { path = "../../." }
+"sunrisepeak.hanim.visual" = { git = "https://github.com/Sunrisepeak/hanim", rev = "03e974376ea0ecce2d51db7ed083dfdb05ebf524" }
 omui.agent = { path = "../agent" }
-"meng.agent.control" = { git = "https://github.com/meng-engine/magent", rev = "1bc1cc15d06c5bed0b92de66c6a75c3084681190" }  # generate: its catalog
-meng.agent = { git = "https://github.com/meng-engine/magent", rev = "1bc1cc15d06c5bed0b92de66c6a75c3084681190" }    # generate: the design shown in place (replay@1)
-sunrisepeak.hanim = { git = "https://github.com/Sunrisepeak/hanim", rev = "e456c27f61fd2cfa4beee35a8d931e9d62a1360c", default-features = false, features = ["timeline"] }   # generate: a replay's show, each step for its beat (design.show)
+"meng.agent.control" = { git = "https://github.com/meng-engine/magent", rev = "128bfacf1e7f2d4217e7d1846bfd10641ccb9c7e" }  # generate: its catalog
+meng.agent = { git = "https://github.com/meng-engine/magent", rev = "128bfacf1e7f2d4217e7d1846bfd10641ccb9c7e" }    # generate: the design shown in place (replay@1)
+sunrisepeak.hanim = { git = "https://github.com/Sunrisepeak/hanim", rev = "03e974376ea0ecce2d51db7ed083dfdb05ebf524", default-features = false, features = ["timeline"] }   # generate: a replay's show, each step for its beat (design.show)
 omui.expr = { path = "../expr" }
 omui.viewdoc = { path = "../viewdoc" }
-mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "b04cc1eb376351ae71844d1c42dc1cdc530b721d" }
-mlibs.compose = { git = "https://github.com/meng-engine/mlibs", rev = "b04cc1eb376351ae71844d1c42dc1cdc530b721d" }  # the agent surface's slot: tasks, replay
-mlibs.text.harfbuzz = { git = "https://github.com/meng-engine/mlibs", rev = "b04cc1eb376351ae71844d1c42dc1cdc530b721d" }  # installed by the generated unit (feature shaping)
-mlibs.image = { git = "https://github.com/meng-engine/mlibs", rev = "b04cc1eb376351ae71844d1c42dc1cdc530b721d" }    # a replay's frame, handed to the surface's encoder
-omui.ui.base = { path = "../../components/base" }
+mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "520892493aeafb232c926fd48020f79c12c6b4a3" }
+mlibs.compose = { git = "https://github.com/meng-engine/mlibs", rev = "520892493aeafb232c926fd48020f79c12c6b4a3" }  # the agent surface's slot: tasks, replay
+mlibs.text.harfbuzz = { git = "https://github.com/meng-engine/mlibs", rev = "520892493aeafb232c926fd48020f79c12c6b4a3" }  # installed by the generated unit (feature shaping)
+mlibs.image = { git = "https://github.com/meng-engine/mlibs", rev = "520892493aeafb232c926fd48020f79c12c6b4a3" }    # a replay's frame, handed to the surface's encoder
+omui.ui.base = { path = "../components/base" }
 omui.host.headless = { path = "../host/headless" }
-mlibs.i18n = { git = "https://github.com/meng-engine/mlibs", rev = "b04cc1eb376351ae71844d1c42dc1cdc530b721d" }
-"mlibs.i18n.cldr" = { git = "https://github.com/meng-engine/mlibs", rev = "b04cc1eb376351ae71844d1c42dc1cdc530b721d" }
-mcpplibs.os           = "0.4.14"
+mlibs.i18n = { git = "https://github.com/meng-engine/mlibs", rev = "520892493aeafb232c926fd48020f79c12c6b4a3" }
+"mlibs.i18n.cldr" = { git = "https://github.com/meng-engine/mlibs", rev = "520892493aeafb232c926fd48020f79c12c6b4a3" }
+mcpplibs.os           = "0.4.23"
 # The development host (:devhost) draws the application's frames itself, glyphs too.
-mrender.vector = { git = "https://github.com/meng-engine/mrender", rev = "ba5c42ba403bccd51a00187d577ea4f9ac9fbd8a" }
-mrender.frame = { git = "https://github.com/meng-engine/mrender", rev = "ba5c42ba403bccd51a00187d577ea4f9ac9fbd8a" }
-mrender.raster = { git = "https://github.com/meng-engine/mrender", rev = "ba5c42ba403bccd51a00187d577ea4f9ac9fbd8a" }
-mrender.text = { git = "https://github.com/meng-engine/mrender", rev = "ba5c42ba403bccd51a00187d577ea4f9ac9fbd8a" }
+mrender = { git = "https://github.com/meng-engine/mrender", rev = "4d7c0be07042c55135a7a2af9b6f0a59587b205a" }
+"mrender.frame" = { git = "https://github.com/meng-engine/mrender", rev = "4d7c0be07042c55135a7a2af9b6f0a59587b205a" }
+"mrender.text" = { git = "https://github.com/meng-engine/mrender", rev = "4d7c0be07042c55135a7a2af9b6f0a59587b205a" }
 mcpplibs.cmdline      = { version = "0.7.0", features = ["agent-skills"] }
 
 # Where `omui::run` shows an application (D-84): a desktop window, on the
@@ -142,21 +139,21 @@ omui.host.android = { path = "../host/android" }
 omui.host.web = { path = "../host/web" }
 
 [target.'cfg(all(not(os = "emscripten"), not(env = "android")))'.build]
-sources = ["src/host/desktop/*.cppm", "src/host/desktop/*.cpp"]
+sources = ["src/host/desktop/*.cppm", "src/host/desktop/*.cpp", "src/host/documentless/*.cpp"]
 
 [target.'cfg(env = "android")'.build]
-sources = ["src/host/android/*.cppm", "src/host/android/*.cpp"]
+sources = ["src/host/android/*.cppm", "src/host/android/*.cpp", "src/host/documentless/*.cpp"]
 
 [target.'cfg(os = "emscripten")'.build]
 sources = ["src/host/web/*.cppm", "src/host/web/*.cpp"]
 
 [build-dependencies]
-mlibs.build = { git = "https://github.com/meng-engine/mlibs", rev = "b04cc1eb376351ae71844d1c42dc1cdc530b721d", host-module = true }  # compose: the unit that installs (build.mcpp)
+mlibs.build = { git = "https://github.com/meng-engine/mlibs", rev = "520892493aeafb232c926fd48020f79c12c6b4a3", host-module = true }  # compose: the unit that installs (build.mcpp)
 
 # SDK startup CTS exercise the actual generated profile and AppSpec run path.
 [dev-dependencies]
 # Tests are mtest's (D-147).
-mcpplibs.mtest = "0.11.6"
+mcpplibs.mtest = "0.11.7"
 omui.theme = { path = "../theme" }  # quality_lab_test: the controls in the theme's style packs
 
 [test]

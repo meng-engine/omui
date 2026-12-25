@@ -1,6 +1,7 @@
 module omui.agent;
 
 import std;
+import mlibs.stats;
 import mlibs.error;
 import omui.core;
 import omui.view;
@@ -363,10 +364,11 @@ std::expected<std::deque<std::vector<InputEvent>>, std::string> frames_of(const 
 
 }  // namespace
 
-std::vector<std::string> lines(const Envelope& envelope, const Value& re) {
+std::vector<std::string> lines(const Envelope& envelope, const Value& re, const Value& beside) {
     std::vector<std::string> out;
     for (const spec::Record& r : envelope.records()) {
-        if (re.is_null()) {
+        const Value::Map* more = r.kind == spec::RecordKind::result ? beside.map() : nullptr;
+        if (re.is_null() && !more) {
             out.push_back(r.json());
             continue;
         }
@@ -374,9 +376,89 @@ std::vector<std::string> lines(const Envelope& envelope, const Value& re) {
         v.set("kind", spec::name(r.kind));
         if (const Value::Map* m = r.body.map())
             for (const auto& [k, x] : *m) v.set(k, x);
-        v.set("re", re);
+        if (more)
+            for (const auto& [k, x] : *more) v.set(k, x);
+        if (!re.is_null()) v.set("re", re);
         out.push_back(v.json());
     }
+    return out;
+}
+
+namespace {
+
+// The operation a policy names the telling by: what `agents.watch` takes out and puts back.
+constexpr std::string_view watch_operation = "agents.watch";
+
+// One thing the person did, as the answer says it: what there is to say of it.
+Value deed_value(const PersonDeed& deed) {
+    Value said;
+    said.set("what", deed.what);
+    if (!deed.node.empty()) said.set("node", deed.node);
+    if (!deed.action.empty()) said.set("action", deed.action);
+    if (deed.what == "resize") said.set("size", deed.value);
+    else if (!deed.value.is_null()) said.set("value", deed.value);
+    if (deed.chars > 0) said.set("chars", static_cast<std::int64_t>(deed.chars));
+    if (deed.what == "rest") said.set("seconds", std::round(deed.seconds * 10) / 10);
+    if (deed.times > 1) said.set("times", static_cast<std::int64_t>(deed.times));
+    if (!deed.taken) said.set("taken", false);
+    if (deed.failed) said.set("failed", true);
+    if (!deed.built.empty()) said.set("built", deed.built);
+    return said;
+}
+
+}  // namespace
+
+void offer_watch(Runtime& runtime) {
+    if (runtime.verbs().find(watch_operation)) return;
+    (void)runtime.verbs().add(
+        {.name = std::string(watch_operation), .summary = "Whether your agents are told what you do in this window (`on`)", .effect = Effect::read, .answer = {},
+         .args = {{"on", "bool"}}, .person = true},
+        [&runtime](const Value& args) -> VerbResult {
+            const Value* on = args.get("on");
+            if (!on || on->type() != Value::Type::boolean) return std::unexpected(Failure("`agents.watch` takes `on`: true or false"));
+            AgentPolicy policy = runtime.agent_access().policy();
+            std::vector<std::string> names = policy.user.operations.value_or(std::vector<std::string>{});
+            const std::string off = std::format("!{}", watch_operation);
+            std::erase(names, off);
+            if (!on->as_bool()) names.push_back(off);
+            policy.user.operations.reset();
+            if (!names.empty()) policy.user.operations = std::move(names);
+            runtime.agent_access().set_policy(std::move(policy));
+            runtime.forget_person();  // what was done meanwhile is told to no one
+            return Value(on->as_bool());
+        });
+}
+
+bool Protocol::person_watched() const { return runtime_.agent_access().effective(session_.get()).allows(watch_operation); }
+
+bool Protocol::may_read_person() const {
+    return person_watched() && (person_records_ || runtime_.agent_access().effective(session_.get()).development_grant);
+}
+
+Value Protocol::told(std::string_view actor) {
+    ensure_session();
+    if (!options_.remote) return {};
+    Value out;
+    // A review is said to agents, whatever they read of the person: its marks are addressed to them (D-482).
+    if (const auto books = runtime_.kernel_books(); books.annotations && books.changes && !actor.starts_with("person:"))
+        if (const auto news = books.annotations->news(actor, *books.changes))
+            if (auto value = parse_json(*news)) out.set("review", std::move(*value));
+    // What the checks of a design found in what this participant changed (D-486).
+    if (const std::vector<std::string> found = runtime_.take_checks(meng::agent::participant_of(actor)); !found.empty()) {
+        Value::List lines;
+        for (const std::string& line : found) lines.push_back(Value(line));
+        out.set("checks", Value(std::move(lines)));
+    }
+    if (!may_read_person()) return out;
+    const PersonDid did = runtime_.person_did(meng::agent::participant_of(actor));
+    const auto list = [&](std::string_view name, const std::vector<PersonDeed>& deeds) {
+        if (deeds.empty()) return;
+        Value::List items;
+        for (const PersonDeed& deed : deeds) items.push_back(deed_value(deed));
+        out.set(name, Value(std::move(items)));
+    };
+    list("person", did.done);
+    list("unanswered", did.unanswered);
     return out;
 }
 
@@ -411,7 +493,9 @@ Envelope with_changes(Runtime& runtime, semantic::Tree& tree, const Value& req, 
 }  // namespace
 
 Protocol::Protocol(Runtime& runtime, ProtocolOptions options)
-    : runtime_(runtime), tree_(runtime), options_(std::move(options)) {}
+    : runtime_(runtime), tree_(runtime), options_(std::move(options)) {
+    offer_watch(runtime_);
+}
 
 Protocol::~Protocol() = default;
 
@@ -438,8 +522,20 @@ std::optional<Envelope> Protocol::denied(const Invocation& given, Effect effect)
     return std::nullopt;
 }
 
-void Protocol::send(const Reply& reply, const Envelope& envelope, const Value& re) const {
-    for (const std::string& l : lines(envelope, re)) reply(l);
+Value Protocol::waited(bool asked_by, bool holds, bool marked, std::string_view who) {
+    Value data = Value{}.set("satisfied", true).set("revision", static_cast<std::int64_t>(tree_.revision()));
+    if (asked_by) data.set("by", holds ? "q" : marked ? "review" : "person");
+    if (const auto books = runtime_.kernel_books(); marked && books.changes) {
+        // Said whole here: not again beside the answer.
+        (void)books.annotations->news(who, *books.changes);
+        if (auto reviews = parse_json(books.annotations->work(who, *books.changes))) data.set("reviews", std::move(*reviews));
+    }
+    return data;
+}
+
+void Protocol::send(const Reply& reply, const Envelope& envelope, const Value& re, std::string_view who) {
+    const Value beside = who.empty() || !envelope.exit_code() ? Value{} : told(who);
+    for (const std::string& l : lines(envelope, re, beside)) reply(l);
 }
 
 void Protocol::request(std::string_view line, const Reply& reply) {
@@ -454,6 +550,8 @@ void Protocol::request(std::string_view line, const Reply& reply) {
         return;
     }
     const Value re = req->get("re") ? *req->get("re") : Value{};
+    const std::string_view named = text_of(*req, "actor");
+    const auto asker = Actor::parse(named.empty() ? std::string_view(options_.default_actor) : named);
     bool deferred = false;
     Envelope e = handle(*req, re, reply, deferred);
     const auto op = text_of(*req, "op");
@@ -462,7 +560,7 @@ void Protocol::request(std::string_view line, const Reply& reply) {
         if (by && session_ && runtime_.agent_access().effective(session_.get()).development_grant) *by = session_->attribute(*by);
         protocol_log.info("Agent control {} by {}: exit={}", op, by ? by->text() : "invalid-actor", e.exit_code().value_or(-1));
     }
-    if (!deferred) send(reply, e, re);
+    if (!deferred) send(reply, e, re, asker ? asker->text() : std::string());
 }
 
 Envelope Protocol::handle(const Value& req, const Value& re, const Reply& reply, bool& deferred) {
@@ -496,6 +594,14 @@ Envelope Protocol::handle(const Value& req, const Value& re, const Reply& reply,
         for (const auto& entry : catalog) ops.emplace_back(wire_name(entry));
         Value d;
         d.set("interface", interface_name).set("spec", spec::version).set("app", options_.app).set("operations", Value(std::move(ops)));
+        // Where the process shows several windows: which this endpoint is of, and where each one's is.
+        if (options_.windows) {
+            d.set("window", options_.window);
+            Value::List shown;
+            for (const WindowInfo& w : options_.windows())
+                shown.push_back(Value{}.set("name", w.name).set("endpoint", w.endpoint).set("title", w.title).set("parent", w.parent).set("focused", w.focused));
+            d.set("windows", Value(std::move(shown)));
+        }
         // What the endpoint is and the tasks to begin with (D-186), as the tool kernel's `describe` gives a catalog's
         // guide: an agent that knows nothing of it reads where to start here, not only the operations' names.
         d.set("about", std::string(guide.about));
@@ -535,6 +641,13 @@ Envelope Protocol::handle(const Value& req, const Value& re, const Reply& reply,
         }
         policy.set("operations", Value(std::move(permissions)));
         d.set("agent_policy", std::move(policy));
+        // What the person does in the window (D-472): told with every answer, or why not.
+        const bool watched = person_watched(), told_now = may_read_person();
+        d.set("person", Value{}.set("watched", watched).set("told", told_now).set("how",
+            told_now ? "each answer's result says what the person did since your last request (`person`; presses on what looks like a control and took nothing "
+                       "in `unanswered`); `wait` with `person: true` waits for it"
+            : !watched ? "the person turned it off for this window (`agents.watch`)"
+                       : "their input is theirs outside development: ask them, then send `wait` {\"person\": true} with answer: \"yes\""));
         // The application's verbs: what ui_invoke / invoke can name, with what they take.
         Value::List verbs;
         for (const VerbDesc* v : runtime_.verbs().list()) {
@@ -644,6 +757,8 @@ Envelope Protocol::handle(const Value& req, const Value& re, const Reply& reply,
     }
     if (op == "history") {
         const std::string_view scope = text_of(req, "scope");
+        if (const std::string_view subject = text_of(req, "subject"); !subject.empty() && subject != "ui")
+            return invalid(std::format("`history` is the window's; what changed in `{}`, and whose it was, is its `changes`", subject), std::format(R"({{"op":"changes","subject":"{}"}})", subject));
         NodeId n = scope.empty() ? runtime_.root() : runtime_.find(scope);
         if (!runtime_.valid(n)) {
             e.error(spec::error_code::not_found, std::format("no node '{}'", scope)).result(spec::exit_code::failure);
@@ -714,7 +829,10 @@ Envelope Protocol::handle(const Value& req, const Value& re, const Reply& reply,
         if (runtime_.record_level() != RecordLevel::full)
             return e.error(spec::error_code::failed, "the recorder keeps every frame only at full (development mode)").result(spec::exit_code::failure);
         if (current->answer == "yes") person_records_ = true;
-        if (!person_records_ && !runtime_.agent_access().effective(session_.get()).development_grant)
+        if (!person_watched())
+            return e.error(spec::error_code::refused, "a recording holds what the person did and typed, and they turned off what agents see of it (`agents.watch`)")
+                .result(spec::exit_code::failure);
+        if (!may_read_person())
             return e.error(spec::error_code::needs_answer, "a recording holds what the person did and typed: ask them, then send answer: \"yes\"")
                 .result(spec::exit_code::needs_answer);
         Value scenario = runtime_.input_scenario();
@@ -746,7 +864,7 @@ Envelope Protocol::handle(const Value& req, const Value& re, const Reply& reply,
         const Value* reloaded = answer->get("reloaded");
         if (!pictures || before.empty() || !reloaded || !reloaded->list() || reloaded->list()->empty())
             return e.data(std::move(*answer)).result(spec::exit_code::success);
-        Reload sampling{.re = re, .reply = reply, .answer = std::move(*answer), .before = before, .previous = std::move(before)};
+        Reload sampling{.re = re, .reply = reply, .answer = std::move(*answer), .before = before, .previous = std::move(before), .who = current->actor.text()};
         if (const Value* every = req.get("every"); every && every->is_number()) sampling.every = std::clamp(every->as_double(), 1.0 / 240, 1.0);
         if (const Value* samples = req.get("samples"); samples && samples->is_number()) sampling.left = std::clamp(static_cast<int>(samples->as_int()), 1, 120);
         sampling.held = !runtime_.time_state().controlled;
@@ -757,21 +875,40 @@ Envelope Protocol::handle(const Value& req, const Value& re, const Reply& reply,
         return e;
     }
     if (op == "wait") {
-        // The condition's fields sit in the request itself: q, absent, settled.
+        // The condition's fields sit in the request itself: q, absent, settled; `person`: or until the person has
+        // done something this participant was not told of (D-472), `review`: or until a review's marks wait for them
+        // (D-483), whichever comes first.
+        const bool person = req.get("person") && req.get("person")->as_bool();
+        const bool review = req.get("review") && req.get("review")->as_bool();
         Value fields = Value(Value::Map{});
         for (std::string_view k : {"q", "absent", "settled"})
             if (const Value* v = req.get(k)) fields.set(k, *v);
-        auto condition = semantic::Condition::parse(fields);
-        if (!condition) return invalid(condition.error().message, R"({"op":"wait","q":{"id":"main/toast"},"settled":true,"timeout":5})");
-        const double timeout = req.get("timeout") ? req.get("timeout")->as_double(options_.default_timeout) : options_.default_timeout;
-        if (auto now = tree_.check(*condition); now.satisfied) {
-            return e.data(Value{}.set("satisfied", true).set("revision", static_cast<std::int64_t>(tree_.revision())))
-                       .result(spec::exit_code::success);
+        std::optional<semantic::Condition> condition;
+        if ((!person && !review) || !fields.map()->empty()) {
+            auto parsed = semantic::Condition::parse(fields);
+            if (!parsed) return invalid(parsed.error().message, R"({"op":"wait","q":{"id":"main/toast"},"settled":true,"timeout":5})");
+            condition = std::move(*parsed);
         }
+        if (person) {
+            if (current->answer == "yes") person_records_ = true;
+            if (!person_watched())
+                return e.error(spec::error_code::refused, "the person turned off what agents see of what they do in this window (`agents.watch`)")
+                    .result(spec::exit_code::failure);
+            if (!may_read_person())
+                return e.error(spec::error_code::needs_answer, "what the person does is theirs outside development: ask them, then send this again with answer: \"yes\"")
+                    .result(spec::exit_code::needs_answer);
+        }
+        const double timeout = req.get("timeout") ? req.get("timeout")->as_double(options_.default_timeout) : options_.default_timeout;
+        const bool holds = condition && tree_.check(*condition).satisfied;
+        const std::string who = current->actor.text();
+        const auto books = runtime_.kernel_books();
+        const bool marked = review && books.annotations && books.annotations->awaits(who);
+        if (holds || marked || (person && runtime_.person_has_done(meng::agent::participant_of(who))))
+            return e.data(waited(person || review, holds, marked, who)).result(spec::exit_code::success);
         deferred = true;
         const auto deadline = std::chrono::steady_clock::now() +
                               std::chrono::duration_cast<std::chrono::steady_clock::duration>(std::chrono::duration<double>(std::max(0.0, timeout)));
-        waits_.push_back({std::move(*condition), re, deadline, reply, *current});
+        waits_.push_back({std::move(condition), person, review, re, deadline, reply, *current});
         runtime_.request_frame();
         return e;
     }
@@ -844,6 +981,16 @@ Envelope Protocol::handle(const Value& req, const Value& re, const Reply& reply,
         }
         const Value* events = req.get("events");
         if (!events) return invalid("`input` needs `events`", input_example);
+        const std::string_view device = text_of(req, "device");
+        if (!device.empty() && device != "virtual" && device != "system")
+            return invalid(std::format("`{}` is not a device: \"virtual\" (yours, the default) or \"system\" (the person's)", device), input_example);
+        // The system's devices move the person's pointer and focus: what an interface test does, in development.
+        if (device == "system" && !runtime_.agent_access().effective(session_.get()).development_grant) {
+            e.error(spec::error_code::refused, "input as the system's devices would give it is a development tool",
+                    helps(R"({"op":"input","events":[{"type":"click","node":"main/save"}]})", "your own pointer and focus, without `device`"))
+                .result(spec::exit_code::failure);
+            return e;
+        }
         auto frames = frames_of(*events, runtime_);
         if (!frames) return invalid(frames.error(), input_example);
         auto call = invocation(req);
@@ -852,21 +999,56 @@ Envelope Protocol::handle(const Value& req, const Value& re, const Reply& reply,
         Actor by = call->actor;
         by.via.emplace_back("service:input");
         deferred = true;
-        deliveries_.push_back({re, reply, std::move(by), std::move(*frames), 0, runtime_.action_journal().size(), {}, *call});
+        static std::atomic<std::uint64_t> orders{0};
+        deliveries_.push_back({re, reply, std::move(by), std::move(*frames), 0, runtime_.action_journal().size(), {}, *call,
+                               device == "system" ? InputFrom::system_devices : InputFrom::virtual_devices, ++orders, {}});
         runtime_.request_frame();
         return e;
     }
     if (op == "intend") {
         // What the agent is about to do, or hands back with (openas §4.4, §5.3): said to the person —
-        // its presence shows it — before it acts or as it stops; nothing in the application changes.
+        // its presence shows it — before it acts or as it stops; nothing in the application changes. What it is about to
+        // do is under way from now on, and it is seen where that is (D-470).
         const Value* text = req.get("text");
         if (!text || text->type() != Value::Type::text)
             return invalid("`intend` needs `text`: what it is about to do (or, with hands_back, what it did and what is left); \"\" withdraws it",
                            R"({"op":"intend","text":"Sort the list by date, then remove the duplicates","node":"main/list"})");
-        const bool hands_back = req.get("hands_back") && req.get("hands_back")->as_bool();
-        runtime_.note({.actor = current->actor.text(), .text = std::string(text->as_string()), .node = std::string(text_of(req, "node")),
-                       .hands_back = hands_back});
-        return e.data(Value{}.set("said", !text->as_string().empty()).set("hands_back", hands_back)).result(spec::exit_code::success);
+        const bool hands_back = req.get("hands_back") && req.get("hands_back")->as_bool(), says = !text->as_string().empty();
+        std::string about(text_of(req, "node"));
+        // Or a place of a domain's, as `point` says one: `subject` and `at`, the address in it.
+        const std::string subject(text_of(req, "subject")), place(text_of(req, "at"));
+        if (!subject.empty() || !place.empty()) {
+            if (!about.empty() || subject.empty() || place.empty())
+                return invalid("`intend` says where by `node` (the interface's) or by `subject` and `at` (a domain's place), one of the two",
+                               R"({"op":"intend","text":"Warm the key light","subject":"world","at":"lights/key"})");
+            std::string served = "ui";
+            bool known = subject == "ui";
+            for (const meng::agent::Subject* held : runtime_.subjects()) {
+                served += std::format(", {}", held->name());
+                known = known || held->name() == subject;
+            }
+            if (!known) {
+                e.error(spec::error_code::not_found, std::format("no subject here is named `{}`: there are {}", subject, served),
+                        helps(R"({"op":"subjects"})", "what this process serves"))
+                    .result(spec::exit_code::failure);
+                return e;
+            }
+            if (subject == "ui") about = place;
+        }
+        const bool elsewhere = !subject.empty() && subject != "ui";
+        const NodeId node = about.empty() ? NodeId{} : runtime_.find(about);
+        const std::string at = runtime_.valid(node) ? runtime_.path(node) : std::string();
+        runtime_.note({.actor = current->actor.text(), .text = std::string(text->as_string()), .node = at, .hands_back = hands_back, .under_way = says && !hands_back});
+        // What it is about to do there is seen as its place for a while (D-488), and refuses no one.
+        if (says && !hands_back && !at.empty() && current->actor.kind != "person")
+            (void)runtime_.claim({.part = at, .intent = std::string(text->as_string()), .seconds = 30, .kind = meng::agent::ClaimKind::work}, current->actor);
+        if (const auto book = runtime_.kernel_books().presence; book && (elsewhere || !at.empty()) && says)
+            book->point(meng::agent::participant_of(current->actor.text()),
+                        meng::agent::Pointed{.target = {elsewhere ? subject : "ui", elsewhere ? place : at}, .place = {}, .time = {}, .doing = {}}, runtime_.now().count());
+        const std::string shown = elsewhere ? std::format("{}/{}", subject, place) : at;
+        e.data(Value{}.set("said", says).set("hands_back", hands_back).set("shown_at", shown.empty() ? Value{} : Value(shown)));
+        if (!about.empty() && at.empty()) e.notice(std::format("no node `{}`: what you say is shown without a place", about));
+        return e.result(spec::exit_code::success);
     }
     if (op == "claim" || op == "release" || op == "claims") {
         // Claims (D-160): a part held while an actor designs it.
@@ -877,11 +1059,15 @@ Envelope Protocol::handle(const Value& req, const Value& re, const Reply& reply,
                 .set("subtree", held.subtree)
                 .set("actor", held.actor)
                 .set("intent", held.intent)
+                .set("kind", held.kind == meng::agent::ClaimKind::work ? "working" : "claim")  // working: refuses no one
                 .set("seconds_left", std::max(0.0, held.until - runtime_.now().count()));
         };
         if (op == "claims") {
             Value::List held;
             for (const meng::agent::Claim& one : runtime_.claims()) held.push_back(claim_value(one));
+            // … and what is held of the subjects beside the window: its place as `<subject>/<address>`.
+            if (const auto book = runtime_.kernel_books().claims)
+                for (const meng::agent::Claim& one : book->held(runtime_.now().count())) held.push_back(claim_value(one));
             return e.data(Value{}.set("claims", Value(std::move(held)))).result(spec::exit_code::success);
         }
         const std::string_view node = text_of(req, "node");
@@ -925,7 +1111,7 @@ Envelope Protocol::handle(const Value& req, const Value& re, const Reply& reply,
         // A person's input is theirs (D-148, W12): outside development, an agent reads it once the person
         // has said yes (`answer: "yes"`, then for the rest of the session); its own input it always reads.
         if (current->answer == "yes") person_records_ = true;
-        const bool may_read_people = person_records_ || runtime_.agent_access().effective(session_.get()).development_grant;
+        const bool may_read_people = may_read_person();
         const auto a_persons = [](const InteractionRecord& r) { return r.actor.starts_with("person:"); };
         constexpr std::string_view ask = "the person's input is theirs to show: ask them, then send the request again with answer: \"yes\"";
         if (op == "timeline") {
@@ -969,6 +1155,10 @@ Envelope Protocol::handle(const Value& req, const Value& re, const Reply& reply,
             Value data = Value{}.set("level", level).set("records", Value(std::move(list))).set("last", last).set("actions", Value(std::move(actions)));
             if (!withheld) return e.data(std::move(data)).result(spec::exit_code::success);
             data.set("withheld", static_cast<double>(withheld));
+            if (!person_watched())
+                return e.data(std::move(data))
+                    .error(spec::error_code::refused, std::format("{} of the person's records withheld: they turned off what agents see (`agents.watch`)", withheld))
+                    .result(spec::exit_code::failure);
             return e.data(std::move(data))
                 .error(spec::error_code::needs_answer, std::format("{} of the person's records withheld: {}", withheld, ask))
                 .result(spec::exit_code::needs_answer);
@@ -988,6 +1178,10 @@ Envelope Protocol::handle(const Value& req, const Value& re, const Reply& reply,
                                                                                       ? "no press is recorded there: the recorder keeps " + level + " (development mode keeps everything)"
                                                                                       : std::string("no press is recorded there")))
                 .result(spec::exit_code::success);
+        if (!person_watched() && std::ranges::any_of(found->records, a_persons))
+            return e.data(Value{}.set("found", true).set("cause", static_cast<double>(found->cause)).set("withheld", true))
+                .error(spec::error_code::refused, "a press of the person's, and they turned off what agents see of it (`agents.watch`)")
+                .result(spec::exit_code::failure);
         if (!may_read_people && std::ranges::any_of(found->records, a_persons))
             return e.data(Value{}.set("found", true).set("cause", static_cast<double>(found->cause)).set("withheld", true))
                 .error(spec::error_code::needs_answer, std::format("a press of the person's: {}", ask))
@@ -1046,7 +1240,7 @@ Envelope Protocol::handle(const Value& req, const Value& re, const Reply& reply,
         }
         return e.data(runtime_.inspect(n)).result(spec::exit_code::success);
     }
-    if (op == "stats") {
+    if (op == "frames") {
         const auto frames = runtime_.frame_history();
         Value d;
         d.set("frames", static_cast<std::int64_t>(frames.size()));
@@ -1060,12 +1254,8 @@ Envelope Protocol::handle(const Value& req, const Value& re, const Reply& reply,
                                     {&mean.bounds, f.timings.bounds}, {&mean.paint, f.timings.paint}, {&mean.total, f.timings.total}})
                     *m += x / static_cast<double>(frames.size());
             }
-            std::ranges::sort(totals);
-            auto pct = [&](double p) {
-                const auto rank = static_cast<std::size_t>(std::ceil(p / 100.0 * static_cast<double>(totals.size())));
-                return totals[std::clamp<std::size_t>(rank, 1, totals.size()) - 1];
-            };
-            d.set("mean_ms", mean.total).set("p50_ms", pct(50)).set("p95_ms", pct(95)).set("p99_ms", pct(99)).set("max_ms", totals.back());
+            const mlibs::stats::Summary all = mlibs::stats::summary(std::move(totals));
+            d.set("mean_ms", mean.total).set("p50_ms", all.p50).set("p95_ms", all.p95).set("p99_ms", all.p99).set("max_ms", all.max);
             Value phases;
             phases.set("timers", mean.timers).set("input", mean.input).set("regions", mean.regions).set("animations", mean.animations);
             phases.set("layout", mean.layout).set("bounds", mean.bounds).set("paint", mean.paint);
@@ -1090,6 +1280,33 @@ Envelope Protocol::handle(const Value& req, const Value& re, const Reply& reply,
                 d.set("history", Value(std::move(recent)));
             }
         }
+        // As a display showed them, where frames were wanted at its rate without a pause.
+        if (const FramePacing pacing = runtime_.frame_pacing(); pacing.stretches > 0) {
+            const mlibs::stats::Pacing& steady = pacing.steady;
+            const auto count = [](std::size_t value) { return static_cast<std::int64_t>(value); };
+            Value shown;
+            shown.set("refresh_hz", steady.refresh).set("frames", count(steady.intervals)).set("average_fps", steady.average);
+            if (steady.low1) shown.set("low_1_fps", *steady.low1);
+            shown.set("p99_ms", steady.p99_ms).set("longest_ms", steady.worst_ms).set("missed", count(steady.missed)).set("missed_in_a_row", count(steady.missed_in_a_row));
+            shown.set("stretches", static_cast<std::int64_t>(pacing.stretches));
+            shown.set("at_start", Value{}.set("longest_ms", pacing.longest_at_start_ms).set("missed", count(pacing.missed_at_start)));
+            d.set("shown", std::move(shown));
+        }
+        Value::List slowest;
+        const auto most = static_cast<std::size_t>(req.get("slowest") ? std::clamp<std::int64_t>(req.get("slowest")->as_int(5), 0, 16) : 5);
+        for (const SlowFrame& frame : runtime_.slow_frames() | std::views::take(most)) {
+            Value one;
+            one.set("frame", static_cast<std::int64_t>(frame.number)).set("at", frame.at.count());
+            if (frame.interval_ms > 0) one.set("interval_ms", frame.interval_ms).set("missed", static_cast<std::int64_t>(frame.missed));
+            if (frame.cost_ms >= 0) one.set("cost_ms", frame.cost_ms);
+            if (frame.device_ms >= 0) one.set("device_ms", frame.device_ms);
+            one.set("work_ms", frame.stats.timings.total).set("layout_ms", frame.stats.timings.layout).set("paint_ms", frame.stats.timings.paint);
+            one.set("laid_out", static_cast<std::int64_t>(frame.stats.laid_out)).set("painted", static_cast<std::int64_t>(frame.stats.painted));
+            if (!frame.reason.empty()) one.set("reason", frame.reason);
+            if (frame.cause > 0) one.set("cause", static_cast<std::int64_t>(frame.cause));  // ui.explain {cause}
+            slowest.push_back(std::move(one));
+        }
+        if (!slowest.empty()) d.set("slowest", Value(std::move(slowest)));
         return e.data(std::move(d)).result(spec::exit_code::success);
     }
     if (op == "profile") {
@@ -1229,22 +1446,62 @@ Envelope Protocol::handle(const Value& req, const Value& re, const Reply& reply,
 }
 
 std::optional<AgentInput> Protocol::take_input() {
-    for (auto it = deliveries_.begin(); it != deliveries_.end();) {
+    Protocol* const self = this;
+    return take_input(std::span<Protocol* const>(&self, 1), turn_);
+}
+
+std::optional<AgentInput> Protocol::take_input(std::span<Protocol* const> protocols, std::string& turn) {
+    // Each participant's oldest request with frames left; the participants take turns, a frame each.
+    struct Next {
+        std::string   who;
+        std::uint64_t order;
+        Protocol*     of;
+    };
+    std::vector<Next> next;
+    for (Protocol* protocol : protocols)
+        for (const Delivery& d : protocol->deliveries_) {
+            if (d.frames.empty()) continue;
+            const std::string who = d.actor.kind + ":" + d.actor.name;
+            const auto it = std::ranges::find(next, who, &Next::who);
+            if (it == next.end()) next.push_back({who, d.order, protocol});
+            else if (d.order < it->order) *it = {who, d.order, protocol};
+        }
+    if (next.empty()) return std::nullopt;
+    std::ranges::sort(next, {}, &Next::who);
+    auto at = std::ranges::upper_bound(next, turn, {}, &Next::who);
+    if (at == next.end()) at = next.begin();
+    turn = at->who;
+    return at->of->take_frame(at->order);
+}
+
+std::optional<AgentInput> Protocol::take_frame(std::uint64_t order) {
+    for (auto it = deliveries_.begin(); it != deliveries_.end(); ++it) {
         Delivery& d = *it;
-        if (d.frames.empty()) { ++it; continue; }
+        if (d.order != order) continue;
         // Grants, policy or binding may have changed while frames queued.
         // Refuse before dispatch, including text/key events whose component
         // may commit state directly rather than invoke a semantic action.
-        if (auto stopped = denied(d.call, Effect::reversible)) {
-            send(d.reply, *stopped, d.re);
+        std::optional<Envelope> stopped = denied(d.call, Effect::reversible);
+        if (!stopped && runtime_.taken_over()) {
+            stopped.emplace();
+            stopped->error(spec::error_code::conflict, "the person has taken over: input waits until they hand back (S-14)").result(spec::exit_code::failure);
+        }
+        if (stopped) {
+            send(d.reply, *stopped, d.re, d.actor.text());
             const bool began = d.delivered > 0;
-            AgentInput cleanup{{PointerEvent{.kind = PointerKind::cancel}}, d.actor, d.call.session};
-            it = deliveries_.erase(it);
+            AgentInput cleanup{{PointerEvent{.kind = PointerKind::cancel}}, d.actor, d.call.session, d.from};
+            deliveries_.erase(it);
             // No activation is synthesized. Cancel only releases capture and
             // the transient pressed state from a prior authorized down frame.
             if (began) return cleanup;
-            continue;
+            return std::nullopt;
         }
+        // What was said of this actor before the request began is not about it (unless another of its own is under way,
+        // and has yet to hear it).
+        if (d.delivered == 0 && std::ranges::none_of(deliveries_, [&](const Delivery& other) {
+                return &other != &d && other.delivered > 0 && other.told.empty() && other.actor.kind == d.actor.kind && other.actor.name == d.actor.name;
+            }))
+            (void)runtime_.take_input_notices(d.actor);
         std::vector<InputEvent> batch = std::move(d.frames.front());
         d.frames.pop_front();
         ++d.delivered;
@@ -1272,18 +1529,39 @@ std::optional<AgentInput> Protocol::take_input() {
             d.pressed.push_back(std::move(hit));
         }
         runtime_.request_frame();
-        return AgentInput{std::move(batch), d.actor, d.call.session};
+        return AgentInput{std::move(batch), d.actor, d.call.session, d.from};
     }
     return std::nullopt;
 }
 
+std::optional<std::chrono::steady_clock::time_point> Protocol::next_deadline() const noexcept {
+    if (waits_.empty()) return std::nullopt;
+    return std::ranges::min_element(waits_, {}, &Wait::deadline)->deadline;
+}
+
 void Protocol::poll() {
+    // What was refused or taken over ends the request: its later events were meant for where the pointer and focus
+    // are not. What it still presses is let go.
+    for (Delivery& d : deliveries_) {
+        if (d.delivered == 0 || !d.told.empty()) continue;
+        d.told = runtime_.take_input_notices(d.actor);
+        if (d.told.empty() || d.frames.empty()) continue;
+        d.frames.clear();
+        d.frames.push_back({PointerEvent{.kind = PointerKind::cancel}});
+    }
     // Input whose last frame has run: what it did.
-    while (!deliveries_.empty() && deliveries_.front().frames.empty() && deliveries_.front().delivered > 0) {
-        Delivery& d = deliveries_.front();
+    for (auto it = deliveries_.begin(); it != deliveries_.end();) {
+        Delivery& d = *it;
+        if (!d.frames.empty() || d.delivered == 0) {
+            ++it;
+            continue;
+        }
         const auto journal = runtime_.action_journal();
+        const std::string who = d.actor.kind + ":" + d.actor.name;
         Value::List actions;
         for (std::size_t i = std::min(d.journal, journal.size()); i < journal.size(); ++i) {
+            const std::string& by = journal[i].actor;
+            if (!by.starts_with(who) || (by.size() > who.size() && by[who.size()] != ';')) continue;  // another's meanwhile
             Value a;
             a.set("node", journal[i].path).set("action", journal[i].action).set("actor", journal[i].actor);
             a.set("exitCode", static_cast<std::int64_t>(journal[i].exit_code));
@@ -1292,12 +1570,29 @@ void Protocol::poll() {
         Value data;
         data.set("frames", static_cast<std::int64_t>(d.delivered)).set("pressed", Value(std::move(d.pressed)));
         data.set("actions", Value(std::move(actions)));
-        const NodeId f = runtime_.focused();
-        data.set("focused", runtime_.valid(f) ? Value(runtime_.path(f)) : Value{});
+        // Whose devices, and where that pointer and focus are now.
+        const bool system = d.from == InputFrom::system_devices;
+        data.set("device", system ? "system" : "virtual");
+        data.set("focused", Value{});
+        data.set("pointer", Value{});
+        for (const PointerFocus& here : runtime_.pointers_and_focuses()) {
+            if (system ? !here.system : here.system || here.actor.kind != d.actor.kind || here.actor.name != d.actor.name) continue;
+            if (runtime_.valid(here.focus)) data.set("focused", Value(runtime_.path(here.focus)));
+            if (here.pointer) data.set("pointer", Value(Value::List{Value(static_cast<double>(here.pointer->x)), Value(static_cast<double>(here.pointer->y))}));
+        }
         Envelope e;
-        e.data(std::move(data)).result(spec::exit_code::success);
-        send(d.reply, e, d.re);
-        deliveries_.pop_front();
+        e.data(std::move(data));
+        if (d.told.empty()) e.result(spec::exit_code::success);
+        else {
+            const InputNotice& said = d.told.front();
+            const std::string why = said.taken_over ? std::format("{} took over '{}' while you were {} it: what your gesture changed is put back", said.holder, said.node, said.doing)
+                                                    : std::format("{} is {} '{}' now (one control, one participant)", said.holder, said.doing, said.node);
+            Value extra = Value{}.set("holder", said.holder).set("node", said.node).set("doing", said.doing).set("taken_over", said.taken_over);
+            if (!said.taken_over) extra.set("retry_after", said.retry_after);
+            e.error(spec::error_code::conflict, why, std::move(extra)).result(spec::exit_code::failure);
+        }
+        send(d.reply, e, d.re, d.actor.text());
+        it = deliveries_.erase(it);
     }
     if (!deliveries_.empty()) runtime_.request_frame();
     poll_reloads();
@@ -1305,23 +1600,33 @@ void Protocol::poll() {
     const auto now = std::chrono::steady_clock::now();
     std::vector<Wait> still;
     for (Wait& w : waits_) {
+        const std::string who = w.call.actor.text();
         if (auto stopped = denied(w.call, Effect::read)) {
-            send(w.reply, *stopped, w.re);
+            send(w.reply, *stopped, w.re, who);
             continue;
         }
-        const semantic::WaitState s = tree_.check(w.condition);
         Envelope e;
-        if (s.satisfied) {
-            e.data(Value{}.set("satisfied", true).set("revision", static_cast<std::int64_t>(tree_.revision())))
-                .result(spec::exit_code::success);
+        if (w.person && !may_read_person()) {
+            e.error(spec::error_code::refused, "the person turned off what agents see of what they do in this window (`agents.watch`)").result(spec::exit_code::failure);
+            send(w.reply, e, w.re, who);
+            continue;
+        }
+        const semantic::WaitState s = w.condition ? tree_.check(*w.condition) : semantic::WaitState{};
+        const bool holds = w.condition && s.satisfied;
+        const auto books = runtime_.kernel_books();
+        const bool marked = w.review && books.annotations && books.annotations->awaits(who);
+        if (holds || marked || (w.person && runtime_.person_has_done(meng::agent::participant_of(who)))) {
+            e.data(waited(w.person || w.review, holds, marked, who)).result(spec::exit_code::success);
         } else if (now >= w.deadline) {
-            e.error(spec::error_code::timeout, std::format("the condition did not hold in time: {}", s.why))
+            e.error(spec::error_code::timeout, w.condition ? std::format("the condition did not hold in time: {}", s.why)
+                                               : w.review  ? std::string("no review was handed over in time")
+                                                           : std::string("the person did nothing in time"))
                 .result(spec::exit_code::not_ready);
         } else {
             still.push_back(std::move(w));
             continue;
         }
-        send(w.reply, e, w.re);
+        send(w.reply, e, w.re, who);
     }
     waits_ = std::move(still);
     if (!waits_.empty()) runtime_.request_frame();
@@ -1412,7 +1717,7 @@ void Protocol::poll_reloads() {
                                    .set("samples", Value(std::move(r.samples))));
         Envelope e;
         e.data(std::move(data)).result(spec::exit_code::success);
-        send(r.reply, e, r.re);
+        send(r.reply, e, r.re, r.who);
     }
     reloads_ = std::move(still);
     if (!reloads_.empty()) runtime_.request_frame();
@@ -1431,7 +1736,7 @@ std::expected<VectorCapture, ViewFailure> vector_capture(const Runtime& runtime,
     options.encode_png = [](std::span<const std::uint8_t> rgba, int width, int height) {
         return mlibs::image::encode_png({rgba.data(), width, height, width * 4, mlibs::image::Alpha::premultiplied});
     };
-    auto picture = mrender::svg::write(runtime.display_list(), resources, options);
+    auto picture = mrender::svg::write(runtime.complete_list(), resources, options);  // never half shown
     if (!picture) return std::unexpected(ViewFailure{ViewError::capture_failed, std::format("{}", picture.error())});
     VectorCapture out{std::move(picture->text), {}};
     for (const auto& island : picture->report.islands) out.islands.push_back({std::string(mrender::svg::describe(island.why)), island.bounds});

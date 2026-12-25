@@ -4,6 +4,7 @@ module omui.lang.ts;
 import std;
 import mlibs.ts;
 import mcpplibs.os;
+import hanim.timeline;
 
 namespace omui::lang::ts {
 
@@ -17,18 +18,13 @@ std::string define_module_source(bool spec) {
 mlibs::ts::DataOptions data_options(mlibs::ts::DataOptions options) {
     options.modules.push_back({"openmui/define", define_module_source(true)});
     options.modules.push_back({"omui/define", define_module_source(false)});
+    std::vector<mlibs::ts::DefinedKind> hanim;
+    for (const auto kind : hanim::timeline::define_kinds) hanim.push_back({kind, 1});
+    options.modules.push_back({"hanim/define", mlibs::ts::define_module(hanim)});
     std::vector<mlibs::ts::DefinedKind> foundation;
     for (const auto kind : foundation_kinds) foundation.push_back({kind, 1});
     options.modules.push_back({"mlibs/define", mlibs::ts::define_module(foundation)});
     return options;
-}
-
-std::expected<mlibs::ts::Data, mlibs::ts::TsFailure> evaluate(const std::filesystem::path& file, mlibs::ts::DataOptions options) {
-    return mlibs::ts::evaluate(file, data_options(std::move(options)));
-}
-
-std::expected<mlibs::ts::Data, mlibs::ts::TsFailure> evaluate_source(std::string_view source, std::string_view name, mlibs::ts::DataOptions options) {
-    return mlibs::ts::evaluate_source(source, name, data_options(std::move(options)));
 }
 
 std::expected<std::string, std::string> data_text(const std::filesystem::path& file) {
@@ -105,6 +101,8 @@ export interface TextStyle {
     letter_spacing?: number;
     /** First preferred. */
     families?: string[];
+    /** Every digit as wide as another: a number that changes moves nothing beside it. */
+    tabular?: boolean;
 }
 export interface ShadowLayer {
     x?: number;
@@ -134,6 +132,22 @@ export interface Tokens {
     radius?: { [name: string]: number };
     shadows?: { [name: string]: Shadow };
     motion?: { [token: string]: MotionToken };
+    /** Other participants' marks: the parts `pointer`, `selection`, `claim`, `focus`, `label`, or one participant's
+     *  (`pointer:agent:ada`) or a role's (`pointer@reviewer`), which starts from its part. */
+    marks?: { [part: string]: Mark };
+}
+/** How a mark looks. A figure is a vector path or a picture in `box` logical pixels, `hot` the place that points. */
+export interface Mark {
+    /** A token or a colour; "": the participant's own. */
+    color?: string;
+    width?: number;
+    /** Dashes and gaps; []: solid. */
+    dash?: number[];
+    radius?: number;
+    /** Seconds a pointer rests before it becomes a dot; 0: it stays. */
+    stay?: number;
+    hidden?: boolean;
+    figure?: { path?: string; picture?: string; box?: [number, number]; hot?: [number, number]; edge?: number; edge_color?: string };
 }
 /** A theme (a whole set, or the changes to the one it `extends`), or an overlay over any theme. */
 export interface Theme extends Tokens {
@@ -182,206 +196,10 @@ export interface Style extends Tokens {
 /** `export default defineStyle({ neon: { theme: "dark", effects: { button: { effect: "neon", radius: 12 } } } })`. */
 export declare function defineStyle(styles: { [name: string]: Style }): Defined<"style">;
 
-// ── sound and music (meng.audio) ─────────────────────────────────────
+// ── subtitles ─────────────────────────────────────────────────────────
 
-/** A number, or [from, to] over the layer's length. */
-export type Glide = number | [number, number];
-/** One source of a sound: an oscillator, noise or a recording, shaped. */
-export interface SoundLayer {
-    wave?: "sine" | "triangle" | "square" | "saw" | "noise" | "recording";
-    /** Seconds after the sound starts. */
-    at?: number;
-    /** Seconds. */
-    length?: number;
-    /** Hz. */
-    pitch?: Glide;
-    envelope?: { attack?: number; hold?: number; decay?: number; sustain?: number; release?: number };
-    filter?: { kind?: "lowpass" | "highpass" | "bandpass"; cutoff?: Glide; q?: number };
-    gain?: number;
-    pan?: number;
-    drive?: number;
-    seed?: number;
-    /** A recording's layer: its name, and its speed (1: as recorded). */
-    recording?: string;
-    speed?: Glide;
-    doc?: string;
-    name?: string;
-}
-export interface Sound {
-    gain?: number;
-    bus?: string;
-    layers: SoundLayer[];
-    doc?: string;
-}
-/** `export default defineSound({ hit: { layers: [{ wave: "noise", length: 0.1 }] } })`. */
-export declare function defineSound(sounds: { [name: string]: Sound }): Defined<"sound">;
-
-export interface Adsr {
-    attack?: number;
-    decay?: number;
-    sustain?: number;
-    release?: number;
-}
-/** How an instrument sounds: a built-in patch shaded (`base`), or an engine's own. */
-export interface Patch {
-    base?: string;
-    engine?: "analog" | "fm" | "pluck" | "drum";
-    gain?: number;
-    glide?: number;
-    drive?: number;
-    amp?: Adsr;
-    osc?: { wave?: "sine" | "triangle" | "square" | "saw" | "noise"; unison?: number; detune?: number; spread?: number; width?: number; pwm?: number; pwm_rate?: number; sub?: number; noise?: number };
-    fm?: { ratio?: number; index?: number; sustain?: number; decay?: number; feedback?: number };
-    pluck?: { brightness?: number; decay?: number; pick?: number };
-    drum?: { tone?: number; pitch?: number; from?: number; sweep?: number; decay?: number; modes?: number; noise?: number; noise_decay?: number; metal?: number; click?: number; bursts?: number };
-    filter?: Adsr & { kind?: "none" | "lowpass" | "highpass" | "bandpass"; cutoff?: number; q?: number; envelope?: number; keytrack?: number };
-    vibrato?: { depth?: number; rate?: number; delay?: number };
-    doc?: string;
-}
-export interface Instrument {
-    patch: string;
-    bus?: string;
-    gain?: number;
-    pan?: number;
-    legato?: number;
-    humanize?: number;
-    transpose?: number;
-    voices?: number;
-    /** A level for each bus it sends to. */
-    sends?: { [bus: string]: number };
-    /** Open (`x`) and shut (`.`) sixteenths. */
-    gate?: string;
-    choke?: string;
-    doc?: string;
-}
-export type MusicEffect =
-    | { kind: "lowpass" | "highpass" | "bandpass"; cutoff?: number; q?: number; wet?: number; dry?: number }
-    | { kind: "echo"; time?: number; beats?: number; feedback?: number; pingpong?: boolean; wet?: number; dry?: number }
-    | { kind: "reverb"; size?: number; damping?: number; width?: number; predelay?: number; wet?: number; dry?: number }
-    | { kind: "chorus"; delay?: number; depth?: number; rate?: number; voices?: number; wet?: number; dry?: number };
-export interface Bus {
-    to?: string;
-    gain?: number;
-    effects?: MusicEffect[];
-    /** Ducked under another bus (a kick under the bass). */
-    duck?: { key: string; depth?: number; threshold?: number; attack?: number; release?: number };
-    doc?: string;
-}
-/** Notes as text ("D5 . F5 G5 | A5:2"), or a lane of steps an instrument ("x...x..."). */
-export interface Pattern {
-    instrument?: string;
-    notes?: string;
-    lanes?: { [instrument: string]: string };
-    /** A note: "1/16", "1/12" (triplets) … */
-    step?: string;
-    swing?: number;
-    doc?: string;
-}
-export interface MusicLayer {
-    pattern: string;
-    instrument?: string;
-    /** It plays while the intensity is in [from, to). */
-    intensity?: [number, number];
-    at?: number;
-    times?: number;
-    transpose?: number;
-    gain?: number;
-}
-export interface Section {
-    bars: number;
-    layers?: MusicLayer[];
-    doc?: string;
-}
-export interface Music {
-    doc?: string;
-    name?: string;
-    /** Beats a minute. */
-    tempo?: number;
-    /** [beats in a bar, the beat's note]. */
-    meter?: [number, number];
-    gain?: number;
-    patches?: { [name: string]: Patch };
-    instruments?: { [name: string]: Instrument };
-    buses?: { [name: string]: Bus };
-    patterns?: { [name: string]: Pattern };
-    sections?: { [name: string]: Section };
-    arrangement: { intro?: string[]; loop: string[]; outro?: string[] };
-}
-/** `export default defineMusic({ name: "study", tempo: 128, instruments: {…}, …, arrangement: { loop: ["a"] } })`. */
-export declare function defineMusic(piece: Music): Defined<"music">;
-
-// ── timelines and subtitles (hanim.timeline) ──────────────────────────
-
-/** A time: "90f" (frames), "1.5s", "250ms", "123fl" (flicks), or a number of seconds. */
-export type Time = string | number;
-/** A key of a property: [time, value], or [time, value, ease] ("out_cubic", "cubic-bezier(…)", "hold"). */
-export type Key = [Time, number] | [Time, number, string];
-export interface Clip {
-    name?: string;
-    /** What it shows or plays: a file, "shot:<name>", "line:<id>" … */
-    source?: string;
-    at?: Time;
-    length: Time;
-    /** Where in its source it begins. */
-    in?: Time;
-    speed?: number;
-    level?: number;
-    fade?: { in?: Time; out?: Time; ease?: string };
-    properties?: { name: string; keys: Key[] }[];
-    doc?: string;
-}
-export interface Track {
-    name?: string;
-    kind?: "video" | "audio" | "animation" | "events";
-    muted?: boolean;
-    clips?: Clip[];
-    doc?: string;
-}
-export interface Timeline {
-    doc?: string;
-    name?: string;
-    /** Frames a second, or "30000/1001". */
-    rate?: number | string;
-    sample_rate?: number;
-    /** [width, height]. */
-    size?: [number, number];
-    markers?: { at: Time; name: string }[];
-    tracks?: Track[];
-}
-/** `export default defineTimeline({ name: "promo", rate: 60, tracks: [{ name: "picture", kind: "video", clips: […] }] })`. */
-export declare function defineTimeline(timeline: Timeline): Defined<"timeline">;
 /** A film's lines, each in both languages. */
 export declare function defineSubtitles(subtitles: { doc?: string; lines: { [id: string]: { zh: string; en: string } } }): Defined<"subtitles">;
-
-// ── videos (meng.video) ───────────────────────────────────────────────
-
-/** A video: its size, rate and length, where its frames come from, its sound track. */
-export interface Video {
-    doc?: string;
-    width?: number;
-    height?: number;
-    /** Frames a second, or "30000/1001". */
-    fps?: number | string;
-    seconds?: number;
-    frames?: number;
-    from?: { card: "sync" } | { png: string } | { view: string };
-    audio?: {
-        rate?: number;
-        /** A piece (`theme.music.xdef.ts`), relative to the description. */
-        music?: string;
-        /** One number, or from a time on. */
-        intensity?: number | { at: number; value: number }[];
-        sounds?: string;
-        recordings?: { [name: string]: string };
-        /** A sound on a frame's first sample, or at a time (seconds): one of `frame` and `at`. */
-        cues?: { sound: string; frame?: number; at?: number; gain?: number; pan?: number; pitch?: number }[];
-        /** The sync card's. */
-        beeps?: boolean;
-        doc?: string;
-    };
-}
-/** `export default defineVideo({ width: 1280, height: 720, fps: 30, seconds: 3, from: { card: "sync" } })`. */
-export declare function defineVideo(video: Video): Defined<"video">;
 
 // ── a program's own effects (mrender.effect) and canvas behaviours ───────
 
@@ -405,8 +223,36 @@ export interface PixelEffect {
 }
 /** `export default defineEffect({ name: "scanlines", reach: 0, params: [{ name: "strength", default: 0.5 }] })`. */
 export declare function defineEffect(effect: PixelEffect): Defined<"effect">;
-/** A canvas behaviour: a state machine over a canvas's events, its states, actions and what each does. */
-export declare function defineBehavior(behaviors: { [name: string]: { on?: string; initial?: string; doc?: string; [field: string]: unknown } }): Defined<"behavior">;
+/** A canvas event a behaviour's state answers. */
+export type BehaviorEvent = "pointer_down" | "pointer_move" | "pointer_up" | "pointer_cancel" | "tap" | "key";
+/** A transition: taken when `when` holds (the event's fields and the declared `vars`), to a state (none: internal), doing operations. */
+export interface BehaviorTransition { when?: string; to?: string; do?: string | string[] }
+/** A state: what entering and leaving it do, what it answers, and its children (`initial` among them, or `parallel`: all at once). */
+export interface BehaviorState {
+    entry?: string | string[];
+    exit?: string | string[];
+    on?: { [event in BehaviorEvent]?: BehaviorTransition | BehaviorTransition[] };
+    states?: { [name: string]: BehaviorState };
+    initial?: string;
+    parallel?: boolean;
+    doc?: string;
+    /** Where a designer draws it: `[120, 40]`; read by no canvas. */
+    at?: [number, number];
+}
+/** An action a behaviour adds to a node: when it is offered, its arguments' types, what it does. */
+export interface BehaviorAction { when?: string; args?: { [name: string]: string }; do: string | string[]; effect?: "read" | "reversible" | "irreversible" | "external"; answer?: string; doc?: string }
+/** A canvas behaviour: a statechart over a canvas's events (compiled to mlibs.statechart's), its variables, states and actions. */
+export interface Behavior {
+    on?: "canvas";
+    initial?: string;
+    priority?: number;
+    doc?: string;
+    /** Variables a condition reads: `"number"`, `"boolean"`, `"choice(a, b)"`; written by `set`. */
+    vars?: { [name: string]: string };
+    states?: { [name: string]: BehaviorState };
+    actions?: { [name: string]: BehaviorAction };
+}
+export declare function defineBehavior(behaviors: { [name: string]: Behavior }): Defined<"behavior">;
 
 // ── an application's languages (mlibs.i18n) ──────────────────────────────
 
@@ -420,6 +266,59 @@ export declare function defineMessages(messages: Messages): Defined<"messages">;
 // ── motion recipes ───────────────────────────────────────────────────────
 
 export declare function defineMotion(motion: { [field: string]: unknown }): Defined<"motion">;
+
+// ── how participants' acts are shown (omui.view's put_acts; D-435) ───────
+
+/** What a piece draws at an act's place: a frame, the handles of what is chosen, corners, a wash, an underline, a ring,
+ *  words, a ghost of what was there; an icon of the style's by the pointer (`icon:eye`) — or SVG path data in the
+ *  place's box, 0 to 1. */
+export type ActDraw = "frame" | "handles" | "corners" | "wash" | "underline" | "ring" | "words" | "ghost" | `icon:${string}` | (string & {});
+export interface ActPiece {
+    draw?: ActDraw;
+    /** One of hanim's recipes by its name, an entrance, an exit or a cue ("write_in", "flash"); none: there at once. */
+    play?: string;
+    /** The recipe's own number: how large, how far. */
+    amount?: number;
+    /** Of words: {property}, {before}, {after}, {operation}, {intent}, {text} filled in. */
+    text?: string;
+    /** Seconds after the pointer is there, the recipe's length, how long the piece stays after it. */
+    at?: number;
+    lasts?: number;
+    stays?: number;
+    /** A theme's colour or a literal (none: the participant's ink). */
+    color?: string;
+    width?: number;
+}
+export type ActMotion = "none" | {
+    /** What the pointer does at the place: press, drag (corner to corner), carry (from where it was), a cue, or "none". */
+    hand?: "press" | "drag" | "carry" | "none" | (string & {});
+    pieces?: (ActPiece | ActDraw)[];
+    /** As the act it takes back, played backwards. */
+    reversed?: boolean;
+    /** A sound with it in a film. */
+    sound?: string;
+};
+/** How a pointer goes from one act to the next, and what stays of its way behind it. */
+export interface ActTravel {
+    /** How far the way bows out, of its length. */
+    bend?: number;
+    /** Seconds, at least and at most. */
+    least?: number;
+    most?: number;
+    trail?: "line" | "shadow" | "both" | "none";
+    /** Seconds of the way that stay, and the line's width at the pointer. */
+    lasts?: number;
+    width?: number;
+}
+/** A kind of act ("set", "move", …), an operation or a family of them ("align.run", "align.*"), each for anyone, a role
+ *  ("set@reviewer") or a participant ("set:agent:ada"); `travel`: how pointers go between acts. */
+export interface Acts {
+    travel?: ActTravel | "straight";
+    [of: string]: ActMotion | ActTravel | "straight" | undefined;
+}
+/** `export default defineActs({ travel: { trail: "both" }, set: { pieces: [{ draw: "frame", play: "flash" }] } })`: a
+ *  project's `data/<name>.acts.xdef.ts`, put over the theme's and the plugins'. */
+export declare function defineActs(acts: Acts): Defined<"acts">;
 // ── what a world is made of (meng.matter) ─────────────────────────────
 
 /** How a material is held together: what moves it, and what `phase == liquid` in a law compares. */
@@ -591,29 +490,25 @@ export interface Appearance {
 /** `export default defineAppearance({ materials: { wood: { color: "#8a5a2b" } }, states: [{ by: "temperature", from: 800, to: 1500, color: "#ff4a0c", emits: true }] })`. */
 export declare function defineAppearance(appearance: Appearance): Defined<"appearance">;
 
-// ── a world of cells (meng.cellular's lattice): a game's level ───────────
+// ── key bindings (omui.ui.palette, keymap@1) ─────────────────────────
 
-/** Matter that is only shown (D-178): never in the simulation; a picture with room simulates it beside the world. */
-export interface WorldScenery {
-    /** Cells: left, top, width, height. */
-    at: [number, number, number, number];
-    material: string;
+/** One key chord and what it runs. */
+export interface KeyBinding {
+    /** A chord as contracts write theirs: `"Mod+Shift+P"` (`Mod` is Ctrl, or Cmd where the platform has it), `"Alt+Down"`, `"F5"`. */
+    keys: string;
+    /** A palette command's id: an operation of a catalog (`"undo"`, `"palette.show"`). */
+    command: string;
+    /** The scope it holds in: a name the application says is active (a panel, a mode); empty: everywhere. */
+    when?: string;
+    doc?: string;
 }
-/**
- * A level of cells: rows of characters, a cell each, the first row the top, and what each character is — a
- * material of the definition (`"stone"`), or a role the game gives it (`"start"`, `"exit"`, `"body:wood"`: wood
- * that is a body). A character the legend does not name is air. Rows are data: a module may paint them by code.
- */
-export interface World {
-    name: string;
-    legend: { [character: string]: string };
-    rows: string[];
-    scenery?: WorldScenery[];
-    /** The game's own numbers for this level (charges, seconds …). */
-    numbers?: { [name: string]: number };
+/** Key bindings as data. Two bindings of one chord in one scope are a conflict, which the keymap reports and does not settle. */
+export interface Keymap {
+    name?: string;
+    bindings: KeyBinding[];
 }
-/** `export default defineWorld({ name: "a cavern", legend: { "#": "stone", "P": "start" }, rows: ["#####", "#P..#", "#####"] })`. */
-export declare function defineWorld(world: World): Defined<"world">;
+/** `export default defineKeymap({ name: "workbench", bindings: [{ keys: "Mod+Shift+P", command: "palette.show" }] })`. */
+export declare function defineKeymap(keymap: Keymap): Defined<"keymap">;
 
 )ts";
 }
@@ -782,6 +677,38 @@ export interface Project {
 }
 /** `export default defineProject({ name: "mrender", display: "mrender", summary: "…", packages: "mrender", tier: "foundation", dependsOn: ["mlibs"] })`. */
 export declare function defineProject(project: Project): Defined<"project">;
+
+// ── a structure declared once (mlibs.schema, schema@1; D-388) ─────────────
+
+/** A field's type: scalars, float vectors, an entity's id, a choice among words. */
+export type SchemaType = "bool" | "u8" | "i8" | "u16" | "i16" | "u32" | "i32" | "u64" | "i64" | "f32" | "f64" | "vec2" | "vec3" | "vec4" | "quat" | "id" | "choice";
+export interface SchemaField {
+    type: SchemaType;
+    /** Its unit, as a person reads it (`"hp"`, `"m/s"`). */
+    unit?: string;
+    doc?: string;
+    /** Its least and most, each lane's. */
+    min?: number;
+    max?: number;
+    /** Its default: a number, a boolean, a vector's numbers, a choice's word. */
+    default?: number | boolean | string | number[];
+    /** A choice's words. */
+    values?: string[];
+}
+export interface SchemaComponent {
+    doc?: string;
+    fields: { [name: string]: SchemaType | SchemaField };
+}
+export interface Schema {
+    /** The C++ module the generated partition `<module>:schema` belongs to, and its namespace. */
+    module: string;
+    namespace: string;
+    /** Where schema-gen writes the partition, beside the declaration (default `src`). */
+    generated?: string;
+    components: { [name: string]: SchemaComponent };
+}
+/** `export default defineSchema({ module: "game.parts", namespace: "game", components: { Health: { fields: { current: { type: "u16", unit: "hp", max: 999 } } } } })`. */
+export declare function defineSchema(schema: Schema): Defined<"schema">;
 )ts";
 }
 

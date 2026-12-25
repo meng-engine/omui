@@ -10,7 +10,8 @@
 // A request may carry "re": any JSON value, repeated in each of its records,
 // so a client can have several in flight. Operations: describe, snapshot,
 // changes, find, act, invoke (an application verb), wait, capture, and —
-// when the application allows it — input. The protocol is transport-free: the
+// when the application allows it — input. An answer's result also says what the
+// person did since that participant's last request (`person`, D-472). The protocol is transport-free: the
 // endpoint feeds it lines from local IPC; tests and the MCP bridge feed it
 // directly. It runs on the thread that owns the runtime.
 export module omui.agent:protocol;
@@ -68,8 +69,21 @@ using CaptureSvgFn = std::function<std::expected<VectorCapture, ViewFailure>(Rec
 [[nodiscard]] std::string tree_hash(semantic::Tree& tree);
 [[nodiscard]] std::expected<std::string, AgentFailure> pixels_hash(std::span<const std::uint8_t> png);
 
+// One window of the process, as an endpoint tells of the process's windows (`describe`'s `windows`).
+struct WindowInfo {
+    std::string name;      // the window's name (empty: the first window)
+    std::string endpoint;  // the endpoint its agent surface is served at: ask it for that window's tree
+    std::string title;
+    std::string parent;    // the endpoint of the window it is a child of ("" none)
+    bool        focused = false;
+};
+
 struct ProtocolOptions {
     std::string app;              // the application id, for `describe`
+    // The window this endpoint is of, where the process shows several (`describe`'s `window`: its name, empty for the
+    // first), and the process's windows (`describe`'s `windows`): a window's tree is asked of its own endpoint.
+    std::string window;
+    std::function<std::vector<WindowInfo>()> windows;
     std::string default_actor = "agent:anonymous";  // when a request names none
     double      default_timeout = 5.0;               // seconds, for `wait`
     CaptureFn   capture;
@@ -97,12 +111,14 @@ struct ProtocolOptions {
     AgentRestrictions session_limits;
 };
 
-// A frame's worth of an agent's input, and who gives it (the actions it
-// performs are theirs: Runtime::set_input_actor).
+// A frame's worth of an agent's input, who gives it (the actions it
+// performs are theirs: Runtime::set_input_actor) and from whose devices — its
+// own virtual ones, or the system's (D-419).
 struct AgentInput {
     std::vector<InputEvent> events;
     Actor                   actor;
     std::shared_ptr<const AgentSession> session;
+    InputFrom               from = InputFrom::virtual_devices;
 };
 
 class Protocol {
@@ -120,19 +136,35 @@ public:
     // Checks pending waits; call after each frame.
     void poll();
     [[nodiscard]] std::size_t pending() const noexcept { return waits_.size() + deliveries_.size() + reloads_.size(); }
+    // Of what is pending, what only frames move on: input queued or unanswered, a reload being sampled.
+    [[nodiscard]] std::size_t queued() const noexcept { return deliveries_.size() + reloads_.size(); }
+    // When the first of the waits watched is up; none watched, none.
+    [[nodiscard]] std::optional<std::chrono::steady_clock::time_point> next_deadline() const noexcept;
     // The session its requests are decided in (opened with the first of them, or the host's own).
     [[nodiscard]] std::shared_ptr<const AgentSession> session() {
         ensure_session();
         return session_;
     }
+    // What the result of `actor`'s answer says beside its exit code of what the person did since that participant
+    // was last told (D-472): `person`, and `unanswered` — presses on what looks like a control and took nothing. Null:
+    // nothing, or it is not for this session to be told (outside development, not before the person said yes; not
+    // where they turned it off, the verb `agents.watch`).
+    [[nodiscard]] Value told(std::string_view actor);
     // The next frame's events from `input` requests, oldest first: the host
     // takes one batch a frame (an empty batch is a frame with none); none
     // when nothing waits.
     [[nodiscard]] std::optional<AgentInput> take_input();
+    // The same over several connections' protocols: one frame of one participant's, participants taking turns
+    // (`turn`: whose went last), each one's requests in the order they came.
+    [[nodiscard]] static std::optional<AgentInput> take_input(std::span<Protocol* const> protocols, std::string& turn);
 
 private:
+    // A wait answered: by what, and — a review — its marks.
+    [[nodiscard]] Value waited(bool asked_by, bool holds, bool marked, std::string_view who);
     struct Wait {
-        semantic::Condition                   condition;
+        std::optional<semantic::Condition>    condition;       // none: the person alone
+        bool                                  person = false;  // or what the person does, whichever comes first
+        bool                                  review = false;  // or a review's marks that wait for who asks
         Value                                 re;
         std::chrono::steady_clock::time_point deadline;
         Reply                                 reply;
@@ -149,6 +181,9 @@ private:
         std::size_t                         journal = 0;
         Value::List                         pressed;
         Invocation                          call;
+        InputFrom                           from = InputFrom::virtual_devices;
+        std::uint64_t                       order = 0;  // of all requests of this process: a participant's in turn
+        std::vector<InputNotice>            told;       // what was refused of it, or taken from it
     };
     // A `reload` sampling the motion it started (W2): the time held, stepped a
     // sample a frame, each picture against the one before, until two in a row
@@ -163,11 +198,16 @@ private:
         double              every = 1.0 / 30, at = 0;
         int                 left = 12, still = 0;
         bool                held = false;  // the protocol holds the time (the agent did not already)
+        std::string         who;           // the participant who asked
     };
+    [[nodiscard]] std::optional<AgentInput> take_frame(std::uint64_t order);  // the next frame of that request
     void ensure_session();
     void poll_reloads();
     [[nodiscard]] std::optional<Envelope> denied(const Invocation& call, Effect effect) const;
-    void send(const Reply& reply, const Envelope& envelope, const Value& re) const;
+    // `who`: the participant the answer is to (its result says what the person did); "": no one.
+    void send(const Reply& reply, const Envelope& envelope, const Value& re, std::string_view who = {});
+    [[nodiscard]] bool person_watched() const;   // the person has not turned the telling off
+    [[nodiscard]] bool may_read_person() const;  // and it is this session's to be told: development, or their yes
     Envelope handle(const Value& req, const Value& re, const Reply& reply, bool& deferred);
 
     Runtime&          runtime_;
@@ -178,11 +218,20 @@ private:
     const AgentAccess* session_access_ = nullptr;
     std::vector<Wait> waits_;
     std::deque<Delivery> deliveries_;
+    std::string          turn_;  // whose frame went last
     std::vector<Reload> reloads_;
     bool person_records_ = false;  // the person said yes to reading their input (W12)
 };
 
-// The record lines of an envelope, each with "re" when it is not null.
-[[nodiscard]] std::vector<std::string> lines(const Envelope& envelope, const Value& re = {});
+// The record lines of an envelope, each with "re" when it is not null; `beside`: members the result has as well.
+[[nodiscard]] std::vector<std::string> lines(const Envelope& envelope, const Value& re = {}, const Value& beside = {});
+
+}  // namespace omui::agent
+
+namespace omui::agent {
+
+// The person's verb `agents.watch` {on}: whether their agents are told what they do in this window (D-472), kept in
+// the runtime's policy (its user layer takes `agents.watch` out of what agents may do). Registered once a runtime.
+void offer_watch(Runtime& runtime);
 
 }  // namespace omui::agent

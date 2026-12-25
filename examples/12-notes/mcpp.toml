@@ -38,13 +38,13 @@ main = "src/main.cpp"
 sources = ["src/*.cpp"]
 
 [dependencies]
-mlibs.text.fonts = { git = "https://github.com/meng-engine/mlibs", rev = "b04cc1eb376351ae71844d1c42dc1cdc530b721d" }  # every script it shows carried with it (D-214)
-omui.entry.player = { path = "../../modules/entry/player" }
+mlibs.text.fonts = { git = "https://github.com/meng-engine/mlibs", rev = "520892493aeafb232c926fd48020f79c12c6b4a3" }  # every script it shows carried with it (D-214)
+omui.entry.player = { path = "../../apps/omui-player" }
 
 [dev-dependencies]
-mcpplibs.mtest = "0.11.6"
-mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "b04cc1eb376351ae71844d1c42dc1cdc530b721d" }
+mcpplibs.mtest = "0.11.7"
+mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "520892493aeafb232c926fd48020f79c12c6b4a3" }
 omui.player = { path = "../../modules/player" }
 omui.lang.js = { path = "../../modules/lang/js" }
-omui.ui.markdown = { path = "../../components/markdown" }
+omui.ui.markdown = { path = "../../modules/components/markdown" }
 omui.native = { path = "../../modules/native" }  # with its modules (fuzzy, store)

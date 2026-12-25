@@ -5,29 +5,19 @@ import openmui.spec;
 import mlibs.unicode;
 import hanim.core;
 import mlibs.i18n;
-import :ast;
-import :parse;
+import mlibs.expr;
 import :eval;
+import mlibs.names;
 
 namespace omui::expr {
 
-namespace {
+using mlibs::expr::Diagnostic;
+using mlibs::expr::Expr;
+using mlibs::expr::Node;
+using mlibs::expr::Op;
+using mlibs::expr::max_depth;
 
-// A message's argument as openmui.i18n takes it.
-mlibs::i18n::Arg message_arg(const Value& v) {
-    switch (v.type()) {
-        case Value::Type::boolean: return v.as_bool();
-        case Value::Type::integer: return v.as_int();
-        case Value::Type::real: return v.as_double();
-        case Value::Type::text: return std::string(v.as_string());
-        case Value::Type::list: {
-            std::vector<std::string> items;
-            for (const Value& x : *v.list()) items.emplace_back(x.type() == Value::Type::text ? std::string(x.as_string()) : x.json());
-            return items;
-        }
-        default: return std::monostate{};
-    }
-}
+namespace {
 
 // No catalog: the key is the message, written with no locale's data.
 std::string untranslated(std::string_view key, const Value& args) {
@@ -35,7 +25,7 @@ std::string untranslated(std::string_view key, const Value& args) {
     if (!m) return std::string(key);
     mlibs::i18n::Args a;
     if (const auto* map = args.map())
-        for (const auto& [k, v] : *map) a.set(k, message_arg(v));
+        for (const auto& [k, v] : *map) a.set(k, mlibs::i18n::arg_of(v));
     static const mlibs::i18n::Formatter plain(std::make_shared<const mlibs::i18n::LocaleData>());
     return m->format(plain, a);
 }
@@ -109,32 +99,6 @@ constexpr auto function_names = [] {
     return names;
 }();
 
-std::size_t distance(std::string_view a, std::string_view b) {
-    std::vector<std::size_t> row(b.size() + 1);
-    std::iota(row.begin(), row.end(), std::size_t{0});
-    for (std::size_t i = 1; i <= a.size(); ++i) {
-        std::size_t diag = row[0];
-        row[0] = i;
-        for (std::size_t j = 1; j <= b.size(); ++j) {
-            const std::size_t up = row[j];
-            row[j] = std::min({row[j] + 1, row[j - 1] + 1, diag + (std::tolower(a[i - 1]) == std::tolower(b[j - 1]) ? 0 : 1)});
-            diag = up;
-        }
-    }
-    return row[b.size()];
-}
-
-std::string nearest(std::string_view name, std::span<const std::string_view> names) {
-    std::string_view best;
-    std::size_t d = 3;
-    for (std::string_view n : names)
-        if (const std::size_t x = distance(name, n); x < d) {
-            d = x;
-            best = n;
-        }
-    return best.empty() ? std::string() : std::format("did you mean `{}`?", best);
-}
-
 bool white(char32_t c) {
     return (c >= 0x09 && c <= 0x0D) || c == 0x20 || c == 0x85 || c == 0xA0 || c == 0x1680 || (c >= 0x2000 && c <= 0x200A) ||
            c == 0x2028 || c == 0x2029 || c == 0x202F || c == 0x205F || c == 0x3000;
@@ -167,7 +131,7 @@ struct Eval {
 
     R dispatch(const Node& n) {
         switch (n.op) {
-            case Op::literal: return n.value;
+            case Op::literal: return value_of(n.value);
             case Op::ref: {
                 if (names)
                     if (auto v = names(n.name)) return std::move(*v);
@@ -637,7 +601,9 @@ struct Eval {
             const hanim::Oscillator o(a[1].as_double(), 0, a[2].as_double(), p);
             return Value(o.position(std::max(0.0, a[0].as_double())));
         }
-        return fail(n, std::format("no function `{}`", f), nearest(f, function_names));
+        const std::string said = mlibs::names::nearest(f, function_names);
+        // A hint only where a name is near: the whole list of functions is not one.
+        return fail(n, std::format("no function `{}`", f), said.starts_with("did you mean") ? said : std::string());
     }
 };
 
@@ -659,6 +625,39 @@ std::string text_of(const Value& v) {
 }
 
 std::span<const std::string_view> functions() noexcept { return function_names; }
+
+Expr literal(const Value& value) {
+    switch (value.type()) {
+        case Value::Type::null: return Expr(mlibs::expr::Scalar{});
+        case Value::Type::boolean: return Expr(value.as_bool());
+        case Value::Type::integer: return Expr(value.as_int());
+        case Value::Type::real: return Expr(value.as_double());
+        case Value::Type::text: return Expr(std::string(value.as_string()));
+        case Value::Type::list: {
+            std::vector<Expr> items;
+            for (const Value& item : *value.list()) items.push_back(literal(item));
+            return mlibs::expr::list(std::move(items));
+        }
+        case Value::Type::map: {
+            std::vector<std::pair<Expr, Expr>> entries;
+            for (const auto& [key, item] : *value.map()) entries.emplace_back(Expr(std::string(key)), literal(item));
+            return mlibs::expr::map(std::move(entries));
+        }
+    }
+    return Expr(mlibs::expr::Scalar{});
+}
+
+Value value_of(const mlibs::expr::Scalar& scalar) {
+    using Type = mlibs::expr::Scalar::Type;
+    switch (scalar.type()) {
+        case Type::null: return Value{};
+        case Type::boolean: return Value(scalar.as_bool());
+        case Type::integer: return Value(scalar.as_int());
+        case Type::real: return Value(scalar.as_double());
+        case Type::text: return Value(scalar.as_string());
+    }
+    return Value{};
+}
 
 Result evaluate(const Expr& e, const Resolve& names, const Context& context) {
     Result r;

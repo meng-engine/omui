@@ -22,6 +22,7 @@ export default defineTheme({
       text_disabled: "#94a3b8",
       border: "#cbd5e1",
       border_strong: "#94a3b8",
+      seam: "#cbd5e1",
       accent: "#4f46e5",
       accent_hover: "#4338ca",
       accent_pressed: "#3730a3",
@@ -40,6 +41,7 @@ export default defineTheme({
       thumb: "#ffffff",
       tooltip: "#0f172a",
       on_tooltip: "#f8fafc",
+      // A theme may add `ghost`: a ghost button's text (neutral's); without it, `accent`.
     },
 
     text: {
@@ -49,6 +51,7 @@ export default defineTheme({
       body: { size: 15, weight: 400, line_height: 1.45, letter_spacing: 0, families: ["Inter"] },
       label: { size: 14, weight: 500, line_height: 1.3, letter_spacing: 0, families: ["Inter"] },
       caption: { size: 12, weight: 400, line_height: 1.35, letter_spacing: 0.1, families: ["Inter"] },
+      figures: { size: 12, weight: 400, line_height: 1.35, letter_spacing: 0, families: ["Inter"], tabular: true },  // a number that changes where it stands
       code: { size: 13, weight: 400, line_height: 1.5, letter_spacing: 0, families: ["JetBrains Mono"] },
     },
 
@@ -66,6 +69,7 @@ export default defineTheme({
       switch_width: 40,
       switch_height: 22,
       switch_thumb_inset: 2,
+      // A theme may add `split`: the room between a split view's panes (neutral's seam); without it, 8.
     },
 
     radius: {
@@ -124,6 +128,7 @@ export default defineTheme({
       text_disabled: "#475569",
       border: "#334155",
       border_strong: "#475569",
+      seam: "#334155",
       accent: "#818cf8",
       accent_hover: "#6366f1",
       accent_pressed: "#4f46e5",

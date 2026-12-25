@@ -36,6 +36,9 @@ addToLibrary({
     callback: 0,
     selector: '#canvas',
     trusted: true,        // the event being dispatched now (window, capturing: before the canvas's)
+    // Whether an event is the person's: the browser's own, or one of theirs the page's loader held and gives on.
+    persons: function (e) { return e.isTrusted || (typeof omuiPage.given === 'function' && omuiPage.given(e)); },
+    given: null,          // the loader's word on it, taken once as the program starts: one defined later says nothing
     pasteKey: false,      // the last key down was the paste chord: its paste is the program's key's
     textarea: null,
     layer: null,          // the mirror's elements, over the canvas
@@ -56,7 +59,38 @@ addToLibrary({
 
     send: function (kind, a, b, text) {
       if (!omuiPage.callback) return;
+      // While a large second half is on its way (the page's loader), nothing calls into the program: given on after it.
+      if (window.omuiHeld) return window.omuiHeld(function () { omuiPage.send(kind, a, b, text); });
       getWasmTableEntry(omuiPage.callback)(kind, a, b, stringToNewUTF8(text || ''));
+      omuiPage.wake(0);
+    },
+
+    // A hidden tab's frames stop (requestAnimationFrame is not called), and what an agent asks would wait for a person
+    // to look. While the page is hidden, what it is sent runs a step of its own, and steps go on while the program owes
+    // something: at once for input's frames (a message, which no background throttling holds), a few times a second
+    // for a condition waited for.
+    step: 0,
+    user: 0,
+    due: false,           // a message for a step is on its way
+    timed: false,         // a timer for a step is set: a step asked at once does not wait for it
+    channel: null,
+    wake: function (delay) {
+      var P = omuiPage;
+      if (!document.hidden || !P.step) return;
+      if (delay) {
+        if (!P.timed) { P.timed = true; setTimeout(P.timedStep, delay); }
+        return;
+      }
+      if (P.due) return;
+      P.due = true;
+      if (!P.channel) { P.channel = new MessageChannel(); P.channel.port1.onmessage = P.messagedStep; }
+      P.channel.port2.postMessage(0);
+    },
+    messagedStep: function () { omuiPage.due = false; omuiPage.hiddenStep(); },
+    timedStep: function () { omuiPage.timed = false; omuiPage.hiddenStep(); },
+    hiddenStep: function () {
+      var P = omuiPage;
+      if (document.hidden && P.step) getWasmTableEntry(P.step)(P.user);
     },
 
     // A press made before the program was there (the page kept the node pressed): answered once, as an activation,
@@ -111,16 +145,22 @@ addToLibrary({
       var P = omuiPage;
       P.selector = selector;
       P.callback = callback;
+      P.given = window.omuiGiven;
       P.nodes = new Map();
       P.agents = new Map();
       // Whether the event under way is the person's, before any other listener hears it.
       ['keydown', 'keyup', 'mousedown', 'mouseup', 'mousemove', 'mouseenter', 'mouseleave', 'wheel',
        'touchstart', 'touchend', 'touchmove', 'touchcancel'].forEach(function (type) {
         window.addEventListener(type, function (e) {
-          P.trusted = e.isTrusted && !P.browsers(type, e);
-          if (type === 'keydown') P.pasteKey = e.isTrusted && (e.ctrlKey || e.metaKey) && e.code === 'KeyV';
+          P.trusted = P.persons(e) && !P.browsers(type, e);
+          if (type === 'keydown') P.pasteKey = P.persons(e) && (e.ctrlKey || e.metaKey) && e.code === 'KeyV';
         }, true);
       });
+      // A button pressed on the canvas is the canvas's until it is let go, wherever that is: its moves and its release.
+      window.addEventListener('pointerdown', function (e) {
+        if (e.pointerType !== 'mouse' || e.target !== omuiCanvas(P.selector)) return;
+        try { e.target.setPointerCapture(e.pointerId); } catch (_) {}
+      }, true);
       // The person's settings the page can say, when one changes while it is open (the program read them as it
       // started): the system turned dark, motion was reduced.
       ['(prefers-color-scheme: dark)', '(prefers-reduced-motion: reduce)', '(prefers-reduced-transparency: reduce)'].forEach(function (media, which) {
@@ -169,7 +209,7 @@ addToLibrary({
       // in the program is focused goes to the link; on it, Enter (or Space)
       // follows it, Tab goes on into the program (which takes that Tab).
       window.addEventListener('keydown', function (e) {
-        if (!e.isTrusted || e.ctrlKey || e.altKey || e.metaKey) return;
+        if (!P.persons(e) || e.ctrlKey || e.altKey || e.metaKey) return;
         if (document.activeElement === skip) {
           if (e.key === 'Enter' || e.key === ' ') {
             e.preventDefault();
@@ -404,9 +444,23 @@ addToLibrary({
                  annotations: { readOnlyHint: reads }, execute: run };
       };
       var str = { type: 'string' }, obj = { type: 'object' }, arr = { type: 'array' }, bool = { type: 'boolean' };
+      // What an agent gives a tool: the members the tool declares, and no others. Whether a person agrees is never among
+      // them (`answer`, `approval`): that is asked on the page.
+      var given = function (i, properties) {
+        var out = {};
+        Object.keys(properties || {}).forEach(function (name) { if (i && name !== 'answer' && name !== 'approval' && i[name] !== undefined) out[name] = i[name]; });
+        return out;
+      };
+      var steps = function (i) {
+        return (Array.isArray(i && i.steps) ? i.steps : []).map(function (step) {
+          var one = Object.assign({}, step);
+          delete one.answer; delete one.approval; delete one.actor;
+          return one;
+        });
+      };
       var tools = [
         tool('ui_snapshot', 'The interface as a tree of semantic nodes: role, name, value, state, actions, bounds.',
-             { root: str, depth: { type: 'number' } }, [], true, function (i) { return omui.snapshot(i || {}).then(words); }),
+             { root: str, depth: { type: 'number' } }, [], true, function (i) { return omui.snapshot({ root: (i && i.root) || undefined, depth: (i && i.depth) || undefined }).then(words); }),
         tool('ui_find', 'Nodes matching a query: {role, name (wildcards), id, state}.', { q: obj }, ['q'], true,
              function (i) { return omui.find(i.q).then(words); }),
         tool('ui_act', 'Performs an action a node offers (activate, toggle, set_value…); dry_run says what it would do.',
@@ -420,9 +474,9 @@ addToLibrary({
                return omui.request(request).then(function (a) { return decided(request, a); });
              }),
         tool('ui_transaction', 'Steps performed as one: all done, or all taken back.', { steps: arr, label: str }, ['steps'], false,
-             function (i) { return omui.request({ op: 'transaction', steps: i.steps, label: i.label || '', actor: actor }).then(words); }),
+             function (i) { return omui.request({ op: 'transaction', steps: steps(i), label: i.label || '', actor: actor }).then(words); }),
         tool('ui_preview', 'What steps would make, shown before anything is allowed: the pictures before and after and the changes; nothing stays.',
-             { steps: arr }, ['steps'], true, function (i) { return omui.request({ op: 'preview', steps: i.steps, actor: actor }).then(withPictures); }),
+             { steps: arr }, ['steps'], true, function (i) { return omui.request({ op: 'preview', steps: steps(i), actor: actor }).then(withPictures); }),
         tool('ui_undo', 'Takes back the last step of the history (redo: puts it forward again).', { redo: bool, scope: str }, [], false,
              function (i) { return omui.request({ op: i && i.redo ? 'redo' : 'undo', scope: (i && i.scope) || undefined, actor: actor }).then(words); }),
         tool('ui_capture', 'The pixels of the page, or of a node, as a PNG.', { node: str }, [], true, function (i) {
@@ -439,7 +493,7 @@ addToLibrary({
         return tool(String(listed.name).replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 64), listed.description || '',
                     (listed.inputSchema && listed.inputSchema.properties) || {}, (listed.inputSchema && listed.inputSchema.required) || [],
                     listed.effect === 'read', function (i) {
-                      var request = Object.assign({}, i || {}, { op: listed.name, actor: actor });
+                      var request = Object.assign(given(i, listed.inputSchema && listed.inputSchema.properties), { op: listed.name, actor: actor });
                       return omui.request(request).then(function (a) { return decided(request, a); });
                     });
       };
@@ -1063,8 +1117,11 @@ addToLibrary({
 
     // ── window.omui ──
 
+    // In a program whose agent surface is a part of its own (a world's), the first request waits for it
+    // (window.omuiAsked, the page's loader) and is answered as any other; a page never asked never fetches it.
     request: function (req) {
-      var P = omuiPage;
+      var P = omuiPage, coming = window.omuiAsked && window.omuiAsked();
+      if (coming) return coming.then(function () { return P.request(req); });
       return new Promise(function (resolve) {
         var re = P.nextAgent++;
         P.agents.set(re, { records: [], resolve: resolve });
@@ -1356,6 +1413,21 @@ addToLibrary({
     Module.omuiContext.putImageData(new ImageData(bytes, width, height), 0, 0);
   },
 
+  // A canvas in the old one's place, as the page has it (its id, its class, its style): a canvas keeps the first kind of
+  // context it gave, and one whose device is gone takes no other. 1, or 0: there is no canvas to take the place of.
+  omui_web_renew_canvas__deps: ['$omuiCanvas', '$UTF8ToString'],
+  omui_web_renew_canvas: function (selector) {
+    var old = omuiCanvas(UTF8ToString(selector));
+    if (!old || !old.replaceWith) return 0;
+    var fresh = old.cloneNode(false), focused = document.activeElement === old;
+    old.replaceWith(fresh);
+    if (Module['canvas'] === old) Module['canvas'] = fresh;
+    Module.omuiContext = null;
+    Module.omuiContextCanvas = null;
+    if (focused) fresh.focus({ preventScroll: true });
+    return 1;
+  },
+
   // The canvas's size in CSS pixels (openmui's logical pixels) and the
   // device's pixel ratio, into three floats.
   omui_web_canvas__deps: ['$omuiCanvas', '$omuiPage', '$UTF8ToString'],
@@ -1373,6 +1445,18 @@ addToLibrary({
     return typeof document !== 'undefined' ? 1 : 0;
   },
 
+  // The step a hidden page runs where no frame comes (P.wake), and what it owes: 1 input still to be given, 2 a
+  // condition watched.
+  omui_web_background__deps: ['$omuiPage'],
+  omui_web_background: function (step, user) {
+    omuiPage.step = step;
+    omuiPage.user = user;
+    document.addEventListener('visibilitychange', function () { omuiPage.wake(0); });
+  },
+  omui_web_owes__deps: ['$omuiPage'],
+  omui_web_owes: function (kind) { if (kind) omuiPage.wake(kind === 1 ? 0 : 250); },
+  // Whether the frames wait: the first is shown, and the program's second half is not here yet (the page's loader).
+  omui_web_waits: function () { return window.omuiWaits && window.omuiWaits() ? 1 : 0; },
   // Whether the page is hidden (another tab, the app in the background).
   omui_web_hidden: function () {
     return document.hidden ? 1 : 0;
@@ -1387,6 +1471,13 @@ addToLibrary({
     var v = '';
     try { v = new URLSearchParams(location.search).get(UTF8ToString(name)) || ''; } catch (e) {}
     return stringToNewUTF8(v);
+  },
+  // The program's arguments as the page's loader gave them (the switches of its address, #/dark), without their
+  // dashes, a space apart. `main`'s caller puts the program's name first in that same array: not a switch.
+  omui_web_switches__deps: ['$stringToNewUTF8'],
+  omui_web_switches: function () {
+    var given = programArgs.slice(programArgs[0] === thisProgram ? 1 : 0);
+    return stringToNewUTF8(given.map(function (a) { return String(a).replace(/^--/, ''); }).join(' '));
   },
   omui_web_matches__deps: ['$UTF8ToString'],
   omui_web_matches: function (media) {
@@ -1434,6 +1525,8 @@ addToLibrary({
     window.omuiFirstFrame = null;
     if (typeof f === 'function') f();
   },
+  // Its first screen is: what a page's loader waits for, before it lets frames wait for the program's second half.
+  omui_web_ready: function () { window.omuiReady = true; },
   // The reader's places in the page's document, said as the page's scrolls are (before the program's first frame).
   omui_web_reading__deps: ['$omuiPage'],
   omui_web_reading: function () { omuiPage.reading(); },

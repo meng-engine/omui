@@ -3,6 +3,7 @@
 import std;
 import mlibs.text.harfbuzz;
 import omui.agent;
+import meng.agent;
 import mlibs.image;
 import mlibs.testing;
 import mcpplibs.mtest;
@@ -134,6 +135,35 @@ Element count(std::string id) {
     return e;
 }
 
+// A domain served beside the interface: a name, no operations.
+struct World final : meng::agent::Subject {
+    [[nodiscard]] std::string_view name() const noexcept override { return "world"; }
+    [[nodiscard]] std::string_view interface_name() const noexcept override { return "test.world@0.1"; }
+    [[nodiscard]] meng::agent::Capabilities capabilities() const noexcept override { return {}; }
+    [[nodiscard]] std::span<const meng::agent::control::CatalogEntry> operations() const noexcept override { return {}; }
+    void operate(std::string_view, const meng::agent::Request&, meng::agent::Answer&) override {}
+};
+
+// A subject held beside the window whose changes say how they are taken back, as a document's do.
+struct Letter final : meng::agent::Subject {
+    std::string text = "Dear Ada";
+    [[nodiscard]] std::string_view name() const noexcept override { return "letter"; }
+    [[nodiscard]] std::string_view interface_name() const noexcept override { return "test.letter@0.1"; }
+    [[nodiscard]] meng::agent::Capabilities capabilities() const noexcept override { return {.observation = true, .control = true}; }
+    [[nodiscard]] std::span<const meng::agent::control::CatalogEntry> operations() const noexcept override {
+        static const std::array<meng::agent::control::CatalogEntry, 1> listed{
+            {{{"letter.write", openas::Effect::reversible, false}, "Write the letter", {}, "json", meng::agent::control::Cost::instant, "the text before", false, false, false}}};
+        return listed;
+    }
+    void operate(std::string_view, const meng::agent::Request& request, meng::agent::Answer& answer) override {
+        const std::string before = std::exchange(text, std::string(request["text"].text().value_or("")));
+        answer.changed("body", "text", "set", meng::agent::json_text(text));
+        answer.undo(std::format(R"({{"op":"letter.write","text":{}}})", meng::agent::json_text(before)));
+        answer.data("{}");
+        answer.result();
+    }
+};
+
 }  // namespace
 
 static UTest cases{"agent", [] {
@@ -164,6 +194,54 @@ static UTest cases{"agent", [] {
         expect(a.get("effect")->as_string() == "irreversible" && a.get("answer")->as_string() == "yes");
         auto missing = talk(p, R"({"op":"snapshot","root":"notes/nothing"})");
         expect(exit_of(missing) == 1);
+    };
+
+    "intend: what it is about to do is under way at the node it names, and it is seen there from then on (D-470)"_test = [] {
+        Notes app;
+        app.rt.kernel_books().presence = std::make_shared<meng::agent::Presence>();
+        agent::Protocol p(app.rt, {.app = "org.example.notes"});
+        const auto said = talk(p, R"({"op":"intend","text":"Save, then look","node":"notes/save","actor":"agent:guide"})");
+        expect(exit_of(said) == 0 && said[0].get("data")->get("shown_at")->as_string() == "notes/save") << said[0].json();
+        const auto notes = app.rt.agent_notes();
+        expect(fatal(notes.size() == 1));
+        expect(notes[0].under_way && notes[0].node == "notes/save" && !notes[0].hands_back);
+        const meng::agent::Participant* one = app.rt.kernel_books().presence->of("agent:guide");
+        expect(fatal(one != nullptr && one->pointer.has_value())) << "it is there before it does anything";
+        expect(one->pointer->target.subject == "ui" && one->pointer->target.at == "notes/save");
+        // At nothing that is there: said all the same, and the agent is told.
+        const auto nowhere = talk(p, R"({"op":"intend","text":"Look for it","node":"notes/nothing","actor":"agent:guide"})");
+        std::string told;
+        for (const Value& record : nowhere) told += record.json();
+        expect(exit_of(nowhere) == 0 && told.contains("no node `notes/nothing`")) << told;
+        expect(app.rt.agent_notes().size() == 1 && app.rt.agent_notes()[0].node.empty());
+        expect(one->pointer->target.at == "notes/save") << "it stays where it was";
+        const auto back = talk(p, R"({"op":"intend","text":"Saved; the rest is yours","hands_back":true,"actor":"agent:guide"})");
+        expect(exit_of(back) == 0 && !app.rt.agent_notes()[0].under_way) << "a handoff is no work under way";
+        expect(exit_of(talk(p, R"({"op":"intend","text":"","actor":"agent:guide"})")) == 0 && app.rt.agent_notes().empty()) << "withdrawn";
+    };
+
+    "intend: a place of a domain's by `subject` and `at`, seen wherever that address is shown; an unknown subject refused with those there are (D-470)"_test = [] {
+        World world;
+        Notes app;
+        app.rt.add_subject(world);
+        app.rt.kernel_books().presence = std::make_shared<meng::agent::Presence>();
+        agent::Protocol p(app.rt, {.app = "org.example.notes"});
+        const auto said = talk(p, R"({"op":"intend","text":"Warm the key light","subject":"world","at":"lights/key","actor":"agent:guide"})");
+        expect(exit_of(said) == 0 && said[0].get("data")->get("shown_at")->as_string() == "world/lights/key") << said[0].json();
+        expect(fatal(app.rt.agent_notes().size() == 1));
+        expect(app.rt.agent_notes()[0].node.empty() && app.rt.agent_notes()[0].under_way) << "no node of the interface";
+        const meng::agent::Participant* one = app.rt.kernel_books().presence->of("agent:guide");
+        expect(fatal(one != nullptr && one->pointer.has_value()));
+        expect(one->pointer->target.subject == "world" && one->pointer->target.at == "lights/key");
+        // The interface by its own name, as by `node`.
+        const auto own = talk(p, R"({"op":"intend","text":"Save","subject":"ui","at":"notes/save","actor":"agent:guide"})");
+        expect(exit_of(own) == 0 && app.rt.agent_notes()[0].node == "notes/save" && one->pointer->target.subject == "ui") << own[0].json();
+        const auto unknown = talk(p, R"({"op":"intend","text":"Cut it","subject":"film","at":"shots/3","actor":"agent:guide"})");
+        expect(exit_of(unknown) == 1 && unknown[0].get("code")->as_string() == "not-found") << unknown[0].json();
+        expect(unknown[0].get("text")->as_string().contains("ui, world")) << unknown[0].json();
+        expect(app.rt.agent_notes()[0].node == "notes/save") << "nothing said of it";
+        expect(exit_of(talk(p, R"({"op":"intend","text":"Both","node":"notes/save","subject":"world","at":"lights/key"})")) == 1);
+        expect(exit_of(talk(p, R"({"op":"intend","text":"Half","subject":"world"})")) == 1);
     };
 
     "act: needs-answer, then with the answer (S-1, S-2)"_test = [] {
@@ -341,6 +419,57 @@ static UTest cases{"agent", [] {
         expect(exit_of_env(app.rt.act(app.rt.find("notes/save"), "activate", own)) == 0);
         access.set_cap({});
         access.revoke_all();
+    };
+
+    "undo that names nothing is the asker's last, in the window or in a subject beside it; a request asked about says it is one"_test = [] {
+        Letter letter;
+        Notes app;
+        app.rt.mount("counts", row({.gap = 4}, {count("a"), count("b")}));
+        app.rt.add_subject(letter);
+        double at = 0;
+        const auto later = [&] { app.rt.frame({seconds(at += 0.1), {}}); };
+        later();
+        agent::ProcessSession session(app.rt, {.default_actor = "agent:kit"});
+        const auto ask = [&](std::string_view line) {
+            std::string answer;
+            session.request(line, [&](std::string_view record) { answer += record, answer += '\n'; });
+            later();
+            return answer;
+        };
+        const auto done = [&](std::string_view line) {
+            const std::string answer = ask(line);
+            expect(answer.contains(R"("exitCode":0)")) << line << answer;
+        };
+        const auto counted = [&] { return app.rt.semantic_node(app.rt.find("counts/a")).value.as_int(); };
+        done(R"({"op":"act","node":"counts/a","action":"increment"})");
+        done(R"({"op":"letter.write","text":"Dear Bo"})");
+        const std::string would = ask(R"({"op":"undo","dry_run":true})");
+        expect(would.contains("would_undo") && would.contains(R"("subject":"letter")") && letter.text == "Dear Bo") << "told, not done: " << would;
+        done(R"({"op":"undo"})");
+        expect(letter.text == "Dear Ada" && counted() == 1) << "the letter was written last";
+        done(R"({"op":"redo"})");
+        expect(letter.text == "Dear Bo");
+        done(R"({"op":"act","node":"counts/a","action":"increment"})");
+        done(R"({"op":"undo"})");
+        expect(letter.text == "Dear Bo" && counted() == 1) << "the step in the window was the last";
+        done(R"({"op":"undo","scope":"app"})");
+        expect(letter.text == "Dear Bo" && counted() == 0) << "a scope is the window's";
+        // Another's step in the window is not what one's own `undo` is about.
+        done(R"({"op":"act","node":"counts/a","action":"increment","actor":"agent:bo"})");
+        done(R"({"op":"undo"})");
+        expect(letter.text == "Dear Ada" && counted() == 1);
+        // What cannot say what it would do is refused, not done.
+        const std::string unsaid = ask(R"({"op":"letter.write","text":"Dear Cy","dry_run":true})");
+        expect(unsaid.contains("no dry run") && unsaid.contains(R"("op":"begin")") && letter.text == "Dear Ada") << unsaid;
+        // What is held is listed, by either way of asking; the place by either name.
+        done(R"({"op":"claim","subject":"letter","node":"body"})");
+        for (const std::string_view asked : {R"({"op":"claims"})", R"({"op":"claim","list":true})"}) {
+            const std::string held = ask(asked);
+            expect(held.contains("letter/body") && held.contains("agent:kit")) << held;
+        }
+        expect(ask(R"({"op":"history","subject":"letter"})").contains(R"({"op":"changes","subject":"letter"})"));
+        const std::string told = ask(R"({"op":"describe","operation":"undo"})");
+        expect(told.contains("a request of the session itself") && told.contains(R"("op":"undo")")) << told;
     };
 
     "undo, redo, history, transactions and dry runs over the bus (S-12, S-13)"_test = [] {
@@ -561,9 +690,9 @@ static UTest cases{"agent", [] {
         auto in = talk(p, R"({"op":"inspect","node":"notes/save"})");
         expect(exit_of(in) == 0 && in[0].get("data")->get("type")->as_string() == "box");
         expect(in[0].get("data")->get("handlers")->list()->size() == 1);
-        auto st = talk(p, R"({"op":"stats"})");
+        auto st = talk(p, R"({"op":"frames"})");
         expect(exit_of(st) == 0 && st[0].get("data")->get("frames")->as_int() >= 5 && st[0].get("data")->get("p95_ms"));
-        auto hist = talk(p, R"({"op":"stats","history":3})");
+        auto hist = talk(p, R"({"op":"frames","history":3})");
         expect(hist[0].get("data")->get("history") && hist[0].get("data")->get("history")->list()->size() == 3 &&
               (*hist[0].get("data")->get("history")->list())[2].get("total"));
         expect(exit_of(talk(p, R"({"op":"profile","action":"start"})")) == 0);
@@ -622,7 +751,7 @@ static UTest cases{"agent", [] {
             found = c->call(parse_json(R"({"op":"find","q":{"name":"Save"}})").value());
             acted = c->call(parse_json(R"({"op":"act","node":"notes/save","action":"activate","actor":"agent:test"})").value());
             waited = c->call(parse_json(R"({"op":"wait","q":{"id":"notes/status"},"settled":true})").value());
-            for (const char* r : {R"({"op":"stats","history":120})", R"({"op":"clock"})", R"({"op":"pipeline"})", R"({"op":"snapshot","depth":0})",
+            for (const char* r : {R"({"op":"frames","history":120})", R"({"op":"clock"})", R"({"op":"pipeline"})", R"({"op":"snapshot","depth":0})",
                                   R"({"op":"snapshot"})"})
                 more.push_back(c->call(parse_json(r).value(), std::chrono::seconds(5)));
             done = true;

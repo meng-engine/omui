@@ -13,7 +13,7 @@ import :app;
 namespace omui::hosting {
 
 // Mounts the application on the host's runtime; what it answers lives as
-// long as the application is shown (the framework's frame).
+// long as the application is shown (the framework's frame). None: it has nothing to show and said why, the exit code 1.
 using Prepare = std::function<std::shared_ptr<void>(Runtime&)>;
 
 // Shows the application until it ends; answers the exit code.
@@ -30,6 +30,8 @@ void install_services();
 
 // The person's languages as the host states them.
 [[nodiscard]] std::vector<std::string> host_locales();
+// The switches a page's address gave (without dashes); none on any other platform.
+[[nodiscard]] std::vector<std::string> host_switches();
 
 // The document the host showed before the program (a Web page's own, read back): its nodes, and one node's markup.
 // Empty on a host that shows none.

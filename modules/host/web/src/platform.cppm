@@ -75,6 +75,9 @@ bool storage_remove(std::string_view key);
 [[nodiscard]] std::vector<std::string> storage_keys(std::string_view prefix);
 
 void present(std::string_view selector, const mrender::raster::Surface& frame);
+// The canvas taken by a new one in its place, the program's listeners on it: what a context's loss leaves. False: there is
+// no canvas.
+bool renew_canvas(std::string_view selector);
 // The canvas's backing store the frame's size (a GPU presents into it).
 void backing(std::string_view selector, int width, int height);
 [[nodiscard]] bool hidden();
@@ -87,6 +90,11 @@ bool loop(void (*tick)(void*), void* user);
 // The page's address: a parameter of its query (empty when absent), and the
 // page loaded again with one set (empty value: removed).
 [[nodiscard]] std::string query(std::string_view name);
+// The program's arguments, the switches its address gave (#/dark), without their dashes, a space apart.
+[[nodiscard]] std::string switches();
+// What the program owes after a step, for a hidden page, which gets no frames: 1 input still to be given, 2 a condition
+// waited for, 0 nothing.
+void owes(int kind);
 // A media query the page matches now: "(prefers-reduced-motion: reduce)" …
 [[nodiscard]] bool matches(std::string_view media);
 bool reload_with(std::string_view name, std::string_view value);
@@ -100,6 +108,9 @@ void set_route(std::string_view route);
 [[nodiscard]] std::string agent_guide();
 // The program's first frame is shown: the page's hook (window.omuiFirstFrame, once).
 void first_frame();
+// Its first screen is: the frames of a program that comes in halves wait for the second from here on, not before
+// (window.omuiReady, dist-toy's omuiWaits).
+void ready();
 // Where the reader is in the page's own document (the views they scrolled before the program): said as the page's
 // scrolls are, taken with the next `take`. Asked until the first frame is shown, so that frame is at their place.
 void reading();

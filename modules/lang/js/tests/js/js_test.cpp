@@ -3,6 +3,7 @@
 // by hand; expressions are the runtime's; loops, verbs and models; errors are
 // exceptions with their places; a reload keeps the state.
 import std;
+import mlibs.stats;
 import mcpplibs.os;
 import nlohmann.json;
 import omui.abi;
@@ -23,6 +24,7 @@ import omui.native.fuzzy;
 import omui.theme;
 import omui.theme.default_theme;
 import omui.theme.compact;
+import mlibs.text.harfbuzz;
 
 using namespace mlibs::testing;
 using namespace mcpplibs::mtest;
@@ -588,8 +590,8 @@ mount("main", column({}, [text({ id: "count", text: fmt("plan {}", plan) })]));
             expect(eq(r.name_of("main/text:0"), std::string(round % 2 ? "1 clicks" : "1 taps"))) << "at once, the count kept";
         }
         std::ranges::sort(took);
-        const double p95 = took[took.size() * 95 / 100];
-        std::println("reload_now: median {:.2f} ms, p95 {:.2f} ms (unoptimised)", took[took.size() / 2], p95);
+        const double p95 = mlibs::stats::quantile(took, 0.95);
+        std::println("reload_now: median {:.2f} ms, p95 {:.2f} ms (unoptimised)", mlibs::stats::quantile(took, 0.5), p95);
         expect(p95 < 16.0) << std::format("p95 {:.2f} ms", p95);
         auto broken = js.script.reload_now("mount(\"main\", column({}, [text({ text: undefinedName })]));");
         expect(!broken.has_value()) << "an error is the answer";
@@ -863,6 +865,9 @@ verb("gift.wide", { effect: "read" }, (): { half: number } => ({ half }));
     };
 
     "CTS level S: every scenario records its pinned trace (spec/conformance/S, tests/cts.js)"_test = [] {
+        // The shaper its layouts measure with, the program's root's to install (installed already: nothing changes):
+        // run alone, no earlier case's host has installed it.
+        expect(mlibs::text::harfbuzz::install().has_value()) << "the text shaper";
         if (!omui::native::find("fuzzy")) expect(omui::natives::fuzzy::define().has_value()) << "the official native module";
         expect(omui::themes::add_default().has_value() && omui::themes::add_compact().has_value()) << "the official themes";
         const std::string runner = file_text(std::filesystem::path(std::source_location::current().file_name()).parent_path().parent_path() / "cts.js");

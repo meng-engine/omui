@@ -72,6 +72,18 @@ mlibs::rhi::Result<std::unique_ptr<mlibs::rhi::Device>> create(const GpuDeviceOp
 
 mlibs::rhi::Result<void> claim(mlibs::rhi::Device& device, std::uint32_t window, bool vsync) { return mrender::rhi::sdl::claim(device, window, vsync); }
 
+struct Ending final : GpuEnding {
+    explicit Ending(mrender::rhi::sdl::Ending ending) : ending_(std::move(ending)) {}
+    bool done() const override { return ending_.done(); }
+    std::size_t finish() override { return ending_.finish(); }
+    mrender::rhi::sdl::Ending ending_;
+};
+
+std::unique_ptr<GpuEnding> end(std::unique_ptr<mlibs::rhi::Device> device, std::unique_ptr<GpuRenderer> renderer) {
+    std::packaged_task<void()> before([gone = std::move(renderer)]() mutable { gone.reset(); });
+    return std::make_unique<Ending>(mrender::rhi::sdl::end_async(std::move(device), std::move(before)));
+}
+
 mlibs::rhi::Result<std::unique_ptr<GpuRenderer>> renderer(mlibs::rhi::Device& device) {
     auto frame = mrender::GpuFrame::create(device);
     if (!frame) return std::unexpected(frame.error());
@@ -84,7 +96,7 @@ struct Effects final : GpuEffects {
     std::vector<std::string> load(const std::filesystem::path& directory) override {
         std::vector<std::string> problems;
         if (auto loaded = library_.load_directory(directory); !loaded)
-            for (const mrender::effect::Diagnostic& problem : loaded.error()) problems.push_back(std::format("effect: {}", problem.text()));
+            for (const auto& problem : loaded.error()) problems.push_back(std::format("effect: {}", problem.text()));
         return problems;
     }
     Reloaded reload() override {
@@ -93,7 +105,7 @@ struct Effects final : GpuEffects {
             if (one.ok()) {
                 out.reloaded.push_back(std::format("effect {} reloaded in {} ms", one.name, static_cast<double>(one.took.count()) / 1000.0));
             } else {
-                for (const mrender::effect::Diagnostic& problem : one.problems) out.problems.push_back(std::format("effect {}: {}", one.name, problem.text()));
+                for (const auto& problem : one.problems) out.problems.push_back(std::format("effect {}: {}", one.name, problem.text()));
             }
         }
         return out;
@@ -110,9 +122,10 @@ std::unique_ptr<GpuEffects> effects(const mlibs::rhi::Device* device, std::funct
 
 // Made when installed, not when the program starts (mlibs.compose: a table initialised at start-up would keep
 // the backend and the renderer in a program that never installs them).
-void install() {
-    static const GpuService service{"sdl-gpu", &begin, &create, &claim, &renderer, &effects};
-    (void)mlibs::compose::process().install(gpu_slot, service, service.name);
+const GpuService& service() {
+    static const GpuService made{"sdl-gpu", &begin, &create, &claim, &end, &renderer, &effects};
+    return made;
 }
+void install() { (void)mlibs::compose::process().install(gpu_slot, service(), service().name); }
 
 }  // namespace omui::host::sdl3::gpu

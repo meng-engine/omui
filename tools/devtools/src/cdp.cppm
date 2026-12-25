@@ -18,8 +18,8 @@
 //   catches it.
 // - The JavaScript value helpers: a missing member read as undefined, truthiness, JSON.stringify.
 //
-// The framing is mlibs.http's (HTTP/1.1) and websocket here (RFC 6455: masked client frames,
-// fragments, ping and pong, payloads of many MB); gzip is mlibs.delivery's.
+// The framing is mlibs.http's: HTTP/1.1 and the page's WebSocket (RFC 6455: masked client frames,
+// fragments, ping and pong, messages up to 512 MiB); gzip is mlibs.delivery's.
 export module omui.devtools.cdp;
 
 import std;
@@ -39,50 +39,6 @@ using json = nlohmann::json;
 // A request path as page.mjs resolved it: decoded, its query and fragment dropped, `.` and `..`
 // resolved without leaving the root; relative (no leading slash).
 [[nodiscard]] std::string resolved_path(std::string_view target);
-
-// --- WebSocket framing (RFC 6455) ---
-
-namespace websocket {
-
-enum class Opcode : std::uint8_t {
-    continuation = 0,
-    text = 1,
-    binary = 2,
-    close = 8,
-    ping = 9,
-    pong = 10
-};
-
-struct Frame {
-    bool fin = true;
-    Opcode opcode = Opcode::text;
-    std::string payload;   // unmasked
-    std::size_t size = 0;  // the frame's bytes in what arrived
-};
-
-// A client's frame: FIN set, masked with `mask` (a client masks every frame).
-[[nodiscard]] std::string frame(Opcode opcode, std::string_view payload,
-                                std::array<std::uint8_t, 4> mask, bool fin = true);
-// The frame `arrived` starts with, once whole; nothing while it is not; an error for one over
-// `most` bytes or a reserved opcode.
-[[nodiscard]] std::expected<std::optional<Frame>, std::string>
-parse(std::string_view arrived, std::size_t most = std::size_t{512} << 20);
-// The Sec-WebSocket-Accept a server answers `key` with.
-[[nodiscard]] std::string accept(std::string_view key);
-
-// Fragments joined: a message once its last frame came (control frames pass through whole).
-class Assembler {
-public:
-    // The message `frame` completes, as (opcode, payload); nothing while fragments are outstanding;
-    // an error for a continuation with no message started.
-    [[nodiscard]] std::expected<std::optional<std::pair<Opcode, std::string>>, std::string>
-    add(Frame frame);
-private:
-    std::optional<Opcode> started_;
-    std::string pending_;
-};
-
-}  // namespace websocket
 
 // --- HTTP over the loopback ---
 
@@ -115,12 +71,16 @@ using Handler = std::function<Reply(const Arrived&)>;
 // when asked (each file's gzip made once, before the first request: the page's timings measure the
 // page, not this server's deflate).
 [[nodiscard]] Handler pages(std::filesystem::path directory);
+// The directory's file as it is now (a directory's index.html): 404 for what is not there, 400 for
+// a path with `..`, gzip and never cached — what a check serves a program it is testing.
+[[nodiscard]] Reply current_file(const std::filesystem::path& directory, const Arrived& request);
 
-// A server on a free port of 127.0.0.1; each connection on a thread of its own, kept alive between
-// requests.
+// A server on a free port of 127.0.0.1 (mlibs.http's): each connection on a thread of its own, kept
+// alive between requests, idle ones closed after 30 s.
 class Server {
 public:
-    [[nodiscard]] static std::expected<std::unique_ptr<Server>, std::string> start(Handler handler);
+    // On the loopback, at a port of the system's choice or the one given.
+    [[nodiscard]] static std::expected<std::unique_ptr<Server>, std::string> start(Handler handler, std::uint16_t port = 0);
     ~Server();
     Server(const Server&) = delete;
     Server& operator=(const Server&) = delete;
@@ -168,6 +128,11 @@ public:
     // Runtime.evaluate with awaitPromise and returnByValue: result.result.value (null when it has
     // none).
     [[nodiscard]] std::expected<json, std::string> value(std::string_view expression);
+    // `expression` evaluated until it is truthy, the page's events pumped a tenth of a second
+    // between, at most `tenths` times: nothing, or why not (the page's answer, or that `what` did
+    // not come).
+    [[nodiscard]] std::optional<std::string> wait_for(std::string_view expression, int tenths,
+                                                      std::string_view what);
     void on(Listener listener);
     // Time passing, the events that come delivered (a page script's sleep).
     void pump(std::chrono::milliseconds duration);

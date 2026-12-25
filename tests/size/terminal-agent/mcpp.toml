@@ -37,4 +37,13 @@ cxx_runtime = "host-coupled"
 [dependencies]
 omui.agent = { path = "../../../modules/agent" }
 omui.host.terminal = { path = "../../../modules/host/terminal" }
-omui.ui.base = { path = "../../../components/base" }
+omui.ui.base = { path = "../../../modules/components/base" }
+
+# No RTTI: nothing in the graph uses it. Exceptions stay: the endpoint's JSON reader would abort without them.
+[profile.small]
+opt        = "z"
+debug      = false
+strip      = false
+ndebug     = true
+trim_paths = true
+dialect_cxxflags = ["-fno-rtti"]

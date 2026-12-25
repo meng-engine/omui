@@ -15,31 +15,57 @@ repo        = "https://github.com/meng-engine/omui"
 [package.metadata.openmui]
 maturity = "stable"  # release plan §2.1: stable, preview or experimental (lint maturity)
 separate = "library: view documents read and written for tools and hosts"
-reexports = ["omui.expr", "omui.view"]  # what its interface re-exports (lint module-closure)
+reexports = ["omui.expr", "omui.core"]  # what its interface re-exports (lint module-closure)
 kind = "runtime"
 agent = { part = "omui.agent" }
+
+# A view's states (VD2): `fixtures/<document>.<state>.fixture.xdef.ts` beside the document.
+[package.metadata.openmui.xdef]
+kinds   = { fixture = 1 }
+modules = { "omui/viewdoc" = ["fixture"] }
 
 [targets.openmui-viewdoc]
 kind = "lib"
 
+[features]
+# The view documents as a designed subject, `view` (meng.agent.design@1) — behind a feature, so that a player that only
+# loads documents carries no design.
+design = { sources = ["src/design/*.cppm", "src/design/*.cpp"] }
+
 [build]
 sources = ["src/*.cppm", "src/*.cpp"]
 
+[feature-deps.design]
+meng.agent = { git = "https://github.com/meng-engine/magent", rev = "128bfacf1e7f2d4217e7d1846bfd10641ccb9c7e", features = ["documents"] }  # the subject, its files and their changes
+"meng.agent.control" = { git = "https://github.com/meng-engine/magent", rev = "128bfacf1e7f2d4217e7d1846bfd10641ccb9c7e" }           # the generated catalog's types
+openlifa.openas     = "0.2.8"
+mlibs.ts = { git = "https://github.com/meng-engine/mlibs", rev = "520892493aeafb232c926fd48020f79c12c6b4a3" }                        # a document written as a module, and where its values are
+mlibs.json = { git = "https://github.com/meng-engine/mlibs", rev = "520892493aeafb232c926fd48020f79c12c6b4a3" }
+omui.lang.ts = { path = "../lang/ts" }                              # what a view module's imports are
+"mrender.frame" = { git = "https://github.com/meng-engine/mrender", rev = "4d7c0be07042c55135a7a2af9b6f0a59587b205a" }                     # a document drawn in a state (VD2)
+omui.theme = { path = "../theme" }
+mrender = { git = "https://github.com/meng-engine/mrender", rev = "4d7c0be07042c55135a7a2af9b6f0a59587b205a" }  # … and as a list a window draws
+"mrender.text" = { git = "https://github.com/meng-engine/mrender", rev = "4d7c0be07042c55135a7a2af9b6f0a59587b205a" }
+mlibs.i18n = { git = "https://github.com/meng-engine/mlibs", rev = "520892493aeafb232c926fd48020f79c12c6b4a3" }                   # a state's language
+mlibs.text = { git = "https://github.com/meng-engine/mlibs", rev = "520892493aeafb232c926fd48020f79c12c6b4a3" }
+
 [dependencies]
-omui.core = { path = "../core" }
-omui.view = { path = "../view" }
+mcpplibs.os = "0.4.23"  # files and path text (mcpplibs.os.fs)
+omui.core = { path = "../../.", default-features = false, features = ["view"] }
 omui.expr = { path = "../expr" }
-mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "b04cc1eb376351ae71844d1c42dc1cdc530b721d" }
+mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "520892493aeafb232c926fd48020f79c12c6b4a3" }
+
+[test]
+features = ["design"]
 
 [dev-dependencies]
-mlibs.text.harfbuzz = { git = "https://github.com/meng-engine/mlibs", rev = "b04cc1eb376351ae71844d1c42dc1cdc530b721d" }  # the shaper its tests draw text with (mlibs.text's slot)
-mcpplibs.mtest = "0.11.6"
-mlibs.math = { git = "https://github.com/meng-engine/mlibs", rev = "b04cc1eb376351ae71844d1c42dc1cdc530b721d" }
-omui.ui.base = { path = "../../components/base" }
-# A host of the tests' own (tests/viewdoc_test.cpp): omui.host.headless depends on
-# omui.agent, which depends on this package. The component sweep, which needs the
-# headless host, is that host's test.
-omui.semantic = { path = "../semantic" }
-mrender.vector = { git = "https://github.com/meng-engine/mrender", rev = "ba5c42ba403bccd51a00187d577ea4f9ac9fbd8a" }
-mrender.raster = { git = "https://github.com/meng-engine/mrender", rev = "ba5c42ba403bccd51a00187d577ea4f9ac9fbd8a" }
-mrender.text = { git = "https://github.com/meng-engine/mrender", rev = "ba5c42ba403bccd51a00187d577ea4f9ac9fbd8a" }
+mlibs.text.harfbuzz = { git = "https://github.com/meng-engine/mlibs", rev = "520892493aeafb232c926fd48020f79c12c6b4a3" }  # the shaper its tests draw text with (mlibs.text's slot)
+mcpplibs.mtest = "0.11.7"
+meng.agent.cts = { git = "https://github.com/meng-engine/magent", rev = "128bfacf1e7f2d4217e7d1846bfd10641ccb9c7e" }
+mlibs.math = { git = "https://github.com/meng-engine/mlibs", rev = "520892493aeafb232c926fd48020f79c12c6b4a3" }
+omui.ui.base = { path = "../components/base" }
+# component_motion_sweep_test: every component from a view document, swept through its motions in the headless host.
+omui.host.headless = { path = "../host/headless" }
+omui.core = { path = "../../." }
+mrender = { git = "https://github.com/meng-engine/mrender", rev = "4d7c0be07042c55135a7a2af9b6f0a59587b205a" }
+"mrender.text" = { git = "https://github.com/meng-engine/mrender", rev = "4d7c0be07042c55135a7a2af9b6f0a59587b205a" }

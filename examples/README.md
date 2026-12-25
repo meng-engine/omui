@@ -1,6 +1,6 @@
 # examples
 
-Small, real tools; each shows one thing the framework does, and each has headless tests with pinned pixels. Example 11 grew into the [Markdown wall](../gallery/markdown-wall); example 13 (Live Design) is Meng Studio's, [live-design](https://github.com/meng-engine/mstudio/blob/main/examples/live-design).
+Small, real tools; each shows one thing the framework does, and each has headless tests with pinned pixels. Example 11 grew into the [Markdown wall](../apps/markdown-wall); example 13 (Live Design) is Meng Studio's, [live-design](https://github.com/meng-engine/mstudio/blob/main/examples/live-design).
 
 | Example | What it is | What it shows |
 |---|---|---|

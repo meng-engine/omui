@@ -2,8 +2,11 @@
 module omui.theme;
 
 import std;
+import mcpplibs.os;
+import mlibs.geom;
 import mlibs.xdef;
 import mlibs.error;
+import mlibs.names;
 import omui.core;
 import omui.view;
 
@@ -21,37 +24,23 @@ std::string names_of(const std::vector<Layer>& layers, bool overlay) {
     return out.empty() ? std::string("none") : out;
 }
 
+// " (did you mean `x`?)" for the token nearest a name the theme does not have, when one is near.
 template <class Map>
-std::string closest(std::string_view name, const Map& m) {
-    std::string best;
-    // Within a third of the name, and never a whole one-letter name: `l` is
-    // not a typo of `s`.
-    std::size_t d = std::min(std::max<std::size_t>(1, name.size() / 3) + 1, name.size());
-    for (const auto& [k, v] : m) {
-        // A small edit distance: a typo, not another token.
-        std::vector<std::size_t> row(k.size() + 1);
-        std::iota(row.begin(), row.end(), std::size_t{0});
-        for (std::size_t i = 1; i <= name.size(); ++i) {
-            std::size_t prev = row[0];
-            row[0] = i;
-            for (std::size_t j = 1; j <= k.size(); ++j) {
-                const std::size_t cur = row[j];
-                row[j] = std::min({row[j] + 1, row[j - 1] + 1, prev + (name[i - 1] == k[j - 1] ? 0 : 1)});
-                prev = cur;
-            }
-        }
-        if (row[k.size()] < d) {
-            d = row[k.size()];
-            best = k;
-        }
-    }
-    return best.empty() ? std::string() : std::format(" (did you mean `{}`?)", best);
+std::string closest(std::string_view name, const Map& tokens) {
+    std::vector<std::string_view> options;
+    for (const auto& [token, value] : tokens) options.emplace_back(token);
+    const std::string said = mlibs::names::nearest(name, options);
+    return said.starts_with("did you mean") ? std::format(" ({})", said) : std::string();
 }
 
 // Radii a theme need not have: where it has none, the component falls back
 // to another (a button's corners are the theme's `medium` unless a pack gives
 // buttons their own: Material's pill).
 inline constexpr std::array<std::string_view, 1> optional_radii{"button"};
+// And colours: a ghost button's text is the accent's unless a theme keeps the accent for what is chosen.
+inline constexpr std::array<std::string_view, 1> optional_colors{"ghost"};
+// And lengths: the room between a split view's panes.
+inline constexpr std::array<std::string_view, 1> optional_spacings{"split"};
 
 // Applies a layer's tokens. A layer over another (a theme that extends, an
 // overlay) changes only tokens the theme already has, or the optional ones: a
@@ -60,7 +49,9 @@ std::expected<void, ThemeFailure> layer_onto(const Layer& l, Theme& t, bool over
     auto set = [&](auto& into, std::string_view kind, const auto& from, auto&& assign) -> std::expected<void, ThemeFailure> {
         for (const auto& [k, v] : from) {
             auto it = into.find(k);
-            const bool optional = kind == "radius" && std::ranges::contains(optional_radii, std::string_view(k));
+            const bool optional = (kind == "radius" && std::ranges::contains(optional_radii, std::string_view(k))) ||
+                                  (kind == "colour" && std::ranges::contains(optional_colors, std::string_view(k))) ||
+                                  (kind == "spacing" && std::ranges::contains(optional_spacings, std::string_view(k)));
             if (over && it == into.end() && !optional)
                 return std::unexpected(ThemeFailure{ThemeError::unknown_token,
                                                     std::format("`{}` sets the {} `{}`, which the theme under it does not have{}", l.name, kind, k, closest(k, into)), l.file});
@@ -77,12 +68,44 @@ std::expected<void, ThemeFailure> layer_onto(const Layer& l, Theme& t, bool over
     if (auto r = set(t.radius, "radius", l.radius, same); !r) return r;
     if (auto r = set(t.shadows, "shadow", l.shadows, same); !r) return r;
     if (auto r = set(t.motion, "motion token", l.motion, same); !r) return r;
+    // A mark's part, or an override for one participant or a role, which starts from its part.
+    for (const auto& [key, patch] : l.marks) {
+        auto it = t.marks.find(key);
+        if (it == t.marks.end()) {
+            const std::string part = key.substr(0, key.find_first_of(":@"));
+            const auto base = t.marks.find(part);
+            if (base == t.marks.end())
+                return std::unexpected(ThemeFailure{ThemeError::unknown_token,
+                                                    std::format("`{}` sets the mark `{}`, whose part `{}` the theme does not have{}", l.name, key, part, closest(part, t.marks)), l.file});
+            it = t.marks.emplace(key, base->second).first;
+        }
+        MarkStyle& style = it->second;
+        if (patch.color) style.color = *patch.color;
+        if (patch.width) style.width = *patch.width;
+        if (patch.radius) style.radius = *patch.radius;
+        if (patch.stay) style.stay = *patch.stay;
+        if (patch.dash) style.dash = *patch.dash;
+        if (patch.hidden) style.hidden = *patch.hidden;
+        if (patch.path) style.figure.path = *patch.path, style.figure.picture.clear();
+        if (patch.picture) style.figure.picture = *patch.picture, style.figure.path.clear();
+        if (patch.box) style.figure.box = *patch.box;
+        if (patch.hot) style.figure.hot = *patch.hot;
+        if (patch.edge) style.figure.edge = *patch.edge;
+        if (patch.edge_color) style.figure.edge_color = *patch.edge_color;
+    }
+    for (const auto& [key, icon] : l.icons) t.icons.insert_or_assign(key, icon);
+    if (!l.acts.is_null())
+        if (const auto put = put_acts(t, l.acts); !put) {
+            const ActsProblem& first = put.error().front();
+            return std::unexpected(ThemeFailure{ThemeError::unknown_token, std::format("`{}` shows acts as nothing can: {}: {}", l.name, first.pointer, first.message), l.file});
+        }
     return set(t.text, "text style", l.text, [](TextToken& to, const TextPatch& p) {
         if (p.size) to.size = *p.size;
         if (p.weight) to.weight = *p.weight;
         if (p.line_height) to.line_height = *p.line_height;
         if (p.letter_spacing) to.letter_spacing = *p.letter_spacing;
         if (p.families) to.families = *p.families;
+        if (p.tabular) to.tabular = *p.tabular;
     });
 }
 
@@ -104,12 +127,11 @@ std::expected<void, Diagnostics> Library::add(std::string_view source, std::stri
 }
 
 std::expected<void, Diagnostics> Library::add_file(const std::filesystem::path& file) {
-    std::ifstream in(file, std::ios::binary);
-    const std::u8string u8 = file.generic_u8string();
-    const std::string name(reinterpret_cast<const char*>(u8.data()), u8.size());
-    if (!in) return std::unexpected(Diagnostics{{name, 0, 0, "cannot read the file", ""}});
-    const std::string text{std::istreambuf_iterator<char>(in), {}};
-    return add(text, name);
+    const std::string name = mcpplibs::os::fs::generic_utf8(file);
+    const auto text = mcpplibs::os::fs::read(file);
+    if (!text)
+        return std::unexpected(Diagnostics{{name, 0, 0, "cannot read the file", ""}});
+    return add(*text, name);
 }
 
 std::vector<std::string> Library::themes() const {
@@ -277,8 +299,7 @@ Value number(float v) {
 }
 
 Value colour(Color c) {
-    auto b = [](float v) { return static_cast<int>(std::lround(std::clamp(v, 0.0f, 1.0f) * 255)); };
-    std::string out = std::format("#{:02x}{:02x}{:02x}", b(c.r), b(c.g), b(c.b));
+    std::string out = mlibs::geom::hex_text(c, mlibs::geom::HexAlpha::never);
     if (c.a < 1) out += std::format(" / {}", c.a);
     return Value(out);
 }
@@ -311,11 +332,43 @@ std::string write_style(const Style& st) {
         if (p.weight) out.set("weight", number(*p.weight));
         if (p.line_height) out.set("line_height", number(*p.line_height));
         if (p.letter_spacing) out.set("letter_spacing", number(*p.letter_spacing));
+        if (p.tabular) out.set("tabular", Value(*p.tabular));
         if (p.families) {
             Value::List families;
             for (const std::string& family : *p.families) families.emplace_back(family);
             out.set("families", Value(std::move(families)));
         }
+        return out;
+    });
+    section("marks", t.marks, [](const MarkPatch& p) {
+        Value out(Value::Map{});
+        if (p.color) out.set("color", Value(*p.color));
+        if (p.width) out.set("width", number(*p.width));
+        if (p.radius) out.set("radius", number(*p.radius));
+        if (p.stay) out.set("stay", number(*p.stay));
+        if (p.dash) {
+            Value::List dashes;
+            for (const float dash : *p.dash) dashes.push_back(number(dash));
+            out.set("dash", Value(std::move(dashes)));
+        }
+        if (p.hidden) out.set("hidden", Value(*p.hidden));
+        Value figure(Value::Map{});
+        if (p.path) figure.set("path", Value(*p.path));
+        if (p.picture) figure.set("picture", Value(*p.picture));
+        if (p.box) figure.set("box", Value(Value::List{number(p.box->width), number(p.box->height)}));
+        if (p.hot) figure.set("hot", Value(Value::List{number(p.hot->x), number(p.hot->y)}));
+        if (p.edge) figure.set("edge", number(*p.edge));
+        if (p.edge_color) figure.set("edge_color", Value(*p.edge_color));
+        if (!figure.map()->empty()) out.set("figure", std::move(figure));
+        return out;
+    });
+    if (!t.acts.is_null()) style.set("acts", t.acts);
+    section("icons", t.icons, [](const IconStyle& icon) {
+        if (!icon.filled && icon.width == IconStyle{}.width) return Value(icon.path);
+        Value out(Value::Map{});
+        out.set("path", Value(icon.path));
+        if (icon.filled) out.set("filled", Value(true));
+        else out.set("width", number(icon.width));
         return out;
     });
     section("spacing", t.spacing, [](float v) { return number(v); });
@@ -371,21 +424,26 @@ Library& library() {
     return l;
 }
 
-std::expected<void, ThemeFailure> apply(Runtime& rt, std::span<const std::string> layers) {
+std::expected<void, ThemeFailure> apply(Runtime& rt, std::span<const std::string> layers) { return apply(rt, layers, {}); }
+
+std::expected<void, ThemeFailure> apply(Runtime& rt, std::span<const std::string> layers, std::string_view scope) {
     if (library().follows(layers)) {
-        // A scheme: both of its themes compose, or neither is taken; then the runtime's theme is the one for the
-        // person's preference, composed again when that changes (a theme file saved in between is read then).
+        // A scheme: both of its themes compose, or neither is taken; then the theme is the one for the person's
+        // preference, composed again when that changes (a theme file saved in between is read then).
         for (const bool dark : {false, true})
             if (auto t = library().compose(layers, dark); !t) return std::unexpected(t.error());
-        rt.set_theme_by_preference([names = std::vector<std::string>(layers.begin(), layers.end())](bool dark) {
+        auto chosen = [names = std::vector<std::string>(layers.begin(), layers.end())](bool dark) {
             auto t = library().compose(names, dark);
             return t ? std::move(*t) : dark ? Theme::dark_theme() : Theme::light();
-        });
+        };
+        if (scope.empty()) rt.set_theme_by_preference(std::move(chosen));
+        else rt.set_scope_by_preference(scope, std::move(chosen));
         return {};
     }
     auto t = library().compose(layers);
     if (!t) return std::unexpected(t.error());
-    rt.set_theme(std::move(*t));
+    if (scope.empty()) rt.set_theme(std::move(*t));
+    else rt.set_scope(scope, std::move(*t));
     return {};
 }
 

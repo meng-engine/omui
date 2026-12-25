@@ -15,7 +15,18 @@ namespace omui::theme {
     std::optional<float> weight;
     std::optional<float> line_height;
     std::optional<float> letter_spacing;
+    std::optional<bool> tabular;
     std::optional<std::vector<std::string>> families;
+  };
+  struct MarkPatch {
+    std::optional<std::string> color;
+    std::optional<float> width, radius, stay;
+    std::optional<std::vector<float>> dash;
+    std::optional<bool> hidden;
+    std::optional<std::string> path, picture, edge_color;
+    std::optional<Size> box;
+    std::optional<Point> hot;
+    std::optional<float> edge;
   };
   struct Layer {
     std::string name;
@@ -36,6 +47,9 @@ namespace omui::theme {
     std::map<std::string, float, std::less<>> radius;
     std::map<std::string, ShadowToken, std::less<>> shadows;
     std::map<std::string, Transition, std::less<>> motion;
+    std::map<std::string, MarkPatch, std::less<>> marks;
+    std::map<std::string, IconStyle, std::less<>> icons;
+    Value acts;
   };
   [[nodiscard]] std::expected<std::vector<Layer>, Diagnostics> read(std::string_view source, std::string_view file);
   struct StyleMotion {
@@ -76,6 +90,7 @@ namespace omui::theme {
   [[nodiscard]] std::expected<Theme, ThemeFailure> overlaid(Theme base, const Layer& overlay);
   [[nodiscard]] Library& library();
   std::expected<void, ThemeFailure> apply(Runtime& rt, std::span<const std::string> layers);
+  std::expected<void, ThemeFailure> apply(Runtime& rt, std::span<const std::string> layers, std::string_view scope);
   std::expected<void, ThemeFailure> apply_style(Runtime& rt, std::string_view name, bool crossfade = true);
   std::expected<void, ThemeFailure> apply_style(Runtime& rt, std::string_view name, std::string_view scope, bool crossfade = true);
 }
@@ -96,6 +111,11 @@ namespace omui::themes {
 == omui.theme.default_theme:default_theme
 namespace omui::themes {
   inline constexpr std::string_view default_theme = R"…";
+}
+== omui.theme.neutral
+export import :neutral_theme;
+namespace omui::themes {
+  std::expected<void, theme::Diagnostics> add_neutral();
 }
 == omui.theme.styles
 export import :glass_style;

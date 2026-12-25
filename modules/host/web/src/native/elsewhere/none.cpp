@@ -31,11 +31,14 @@ bool storage_set(std::string_view, std::string_view) { return false; }
 bool storage_remove(std::string_view) { return false; }
 std::vector<std::string> storage_keys(std::string_view) { return {}; }
 void present(std::string_view, const mrender::raster::Surface&) {}
+bool renew_canvas(std::string_view) { return false; }
 void backing(std::string_view, int, int) {}
 bool hidden() { return false; }
 bool loop(void (*)(void*), void*) { return false; }
 std::vector<std::string> locales() { return {}; }
 std::string query(std::string_view) { return {}; }
+std::string switches() { return {}; }
+void owes(int) {}
 bool matches(std::string_view) { return false; }
 bool reload_with(std::string_view, std::string_view) { return false; }
 std::string route() { return {}; }
@@ -43,6 +46,7 @@ int route_moves() { return 0; }
 void set_route(std::string_view) {}
 std::string agent_guide() { return {}; }
 void first_frame() {}
+void ready() {}
 void reading() {}
 std::string projection() { return {}; }
 std::string projected(std::string_view) { return {}; }

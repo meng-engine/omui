@@ -2,9 +2,9 @@
 # `*.theme.xdef.ts` files declare themes (light, dark) and overlays
 # (density, reduced motion); a library composes layers into the runtime's
 # Theme, with every mistake reported where it is. The built-in packs are such files, embedded (packs/<name>/:
-# its .theme.xdef.ts, src/ with the generated partition): default, compact, and the
+# its .theme.xdef.ts, src/ with the generated partition): default, compact, neutral, and the
 # style packs (packs/styles/styles/*.style.xdef.ts: glass, neon, retro CRT, ink on paper, liquid; fluent,
-# cupertino, material). Each keeps its module (omui.theme.default_theme, omui.theme.compact, omui.theme.styles)
+# cupertino, material). Each keeps its module (omui.theme.default_theme, omui.theme.compact, omui.theme.neutral, omui.theme.styles)
 # and is added by a call (`omui::themes::add_compact()` …): a program links the packs it adds. A theme of one's
 # own is a package of its own (templates/theme).
 [package]
@@ -28,21 +28,23 @@ kind = "lib"
 sources = ["src/*.cppm", "src/*.cpp", "packs/*/src/*.cppm", "packs/*/src/*.cpp", "packs/*/src/generated/*.cppm"]
 
 [dependencies]
-omui.core = { path = "../core" }
-omui.view = { path = "../view" }
-sunrisepeak.hanim = { git = "https://github.com/Sunrisepeak/hanim", rev = "e456c27f61fd2cfa4beee35a8d931e9d62a1360c", default-features = false }
-mrender.vector = { git = "https://github.com/meng-engine/mrender", rev = "ba5c42ba403bccd51a00187d577ea4f9ac9fbd8a" }
-mlibs.json = { git = "https://github.com/meng-engine/mlibs", rev = "b04cc1eb376351ae71844d1c42dc1cdc530b721d" }
-mlibs.xdef = { git = "https://github.com/meng-engine/mlibs", rev = "b04cc1eb376351ae71844d1c42dc1cdc530b721d" }  # a snapshot's format checked first (D-209)
-mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "b04cc1eb376351ae71844d1c42dc1cdc530b721d" }  # mlibs.error: why a theme cannot be composed
+mcpplibs.os = "0.4.23"  # files and path text (mcpplibs.os.fs)
+omui.core = { path = "../../.", default-features = false, features = ["view"] }
+sunrisepeak.hanim = { git = "https://github.com/Sunrisepeak/hanim", rev = "03e974376ea0ecce2d51db7ed083dfdb05ebf524", default-features = false }
+mrender = { git = "https://github.com/meng-engine/mrender", rev = "4d7c0be07042c55135a7a2af9b6f0a59587b205a" }
+mlibs.json = { git = "https://github.com/meng-engine/mlibs", rev = "520892493aeafb232c926fd48020f79c12c6b4a3" }
+mlibs.geom = { git = "https://github.com/meng-engine/mlibs", rev = "520892493aeafb232c926fd48020f79c12c6b4a3" }  # a mark's figure is path data, checked as it is read
+mlibs.xdef = { git = "https://github.com/meng-engine/mlibs", rev = "520892493aeafb232c926fd48020f79c12c6b4a3" }  # a snapshot's format checked first (D-209)
+mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "520892493aeafb232c926fd48020f79c12c6b4a3" }  # mlibs.error: why a theme cannot be composed
 
 [build-dependencies]
-omui.build = { path = "../../tools/build", host-module = true }  # the style packs
+omui.build = { path = "../../tools/build", host-module = true }  # the style packs and the neutral theme
 
 [test]
 programs = "directory"  # tests/theme/: one program, each file run and filtered as before
 
 [dev-dependencies]
-mcpplibs.mtest = "0.11.6"
+mcpplibs.mtest = "0.11.7"
 omui.lang.ts = { path = "../lang/ts" }  # the theme packages' modules, evaluated as the build does
-mlibs.cts = { git = "https://github.com/meng-engine/mlibs", rev = "b04cc1eb376351ae71844d1c42dc1cdc530b721d" }
+mlibs.cts = { git = "https://github.com/meng-engine/mlibs", rev = "520892493aeafb232c926fd48020f79c12c6b4a3" }
+mlibs.math = { git = "https://github.com/meng-engine/mlibs", rev = "520892493aeafb232c926fd48020f79c12c6b4a3" }  # neutral_test: a contrast is of linear light

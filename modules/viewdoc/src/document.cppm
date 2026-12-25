@@ -35,7 +35,7 @@ struct Diagnostic {
 
     // "counter.view.xdef.json:12:7: error: … (hint) [code]"
     [[nodiscard]] std::string text(std::string_view file = {}) const;
-    // The structured form of `omui check --json`.
+    // The structured form of `omui check`.
     [[nodiscard]] Value to_value(std::string_view file = {}) const;
 };
 
@@ -45,7 +45,7 @@ struct Binding {
     enum class Kind : std::uint8_t { constant, expr, bind, tr };
     Kind        kind = Kind::constant;
     Value       value;     // constant
-    expr::Expr  expr;      // expr; tr: the call tr(key, args…)
+    mlibs::expr::Expr  expr;      // expr; tr: the call tr(key, args…)
     std::string name;      // bind: the signal or property
     std::string pointer;
 };
@@ -55,8 +55,8 @@ struct Op {
     enum class Kind : std::uint8_t { set, verb, emit };
     Kind                                            kind = Kind::set;
     std::string                                     target;  // the signal, verb or event
-    expr::Expr                                      value;   // set
-    std::vector<std::pair<std::string, expr::Expr>> args;    // verb, emit (by name)
+    mlibs::expr::Expr                                      value;   // set
+    std::vector<std::pair<std::string, mlibs::expr::Expr>> args;    // verb, emit (by name)
     std::string                                     pointer;
 };
 
@@ -76,13 +76,14 @@ struct Node {
     std::vector<std::pair<std::string, Transition>> animate;
     std::vector<Node>                               children;   // element; when: then; each: body
     std::vector<Node>                               otherwise;  // when: else
-    expr::Expr                                      condition;  // when: if; each: where
+    mlibs::expr::Expr                                      condition;  // when: if; each: where
     bool                                            filtered = false;  // each: has a where
     std::string                                     variable;   // each: the row's name
     std::string                                     model;      // each: in
     std::string                                     slot;       // slot
     std::string                                     pointer;
     std::string                                     built_at;   // element: where a script built it (file:line:column)
+    std::string                                     place;      // its address where the document is designed (`give_places`)
 };
 
 struct SignalDecl {
@@ -150,6 +151,13 @@ struct ReadResult {
 };
 
 [[nodiscard]] ReadResult read(std::string_view json, const ReadOptions& options = {});
+
+// What the nodes of one list are called in an address, by their ids ("" none): the id where a node has one, else its
+// place — with a `~` where another's id is that number —; at the top (`first`) an id that is a section's (`signals`,
+// `models`, `props`) is none. An address is these from the document down, `then` and `else` under an if.
+[[nodiscard]] std::vector<std::string> place_words(std::span<const std::string> ids, bool first);
+// Each node's `place`, the document being called `name`.
+void give_places(Document& document, std::string_view name);
 
 // A signal's value converted to its declared type (an int to a double), or
 // nothing when it cannot be: what `set` and two-way bindings store.

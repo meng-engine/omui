@@ -27,11 +27,29 @@ struct AgentCheck {
     std::string expect;
 };
 
+// More windows of the application beside its first (a workbench's detached areas, WB1), on a host that has them.
+class Windows {
+public:
+    virtual ~Windows() = default;
+    // One more window by its id (1–32 of [a-z0-9_-]) and title, open at once with a runtime of its own and an agent
+    // endpoint `<app>.<id>`: its runtime, to mount the window's view in. Error: why not (an id taken).
+    virtual std::expected<Runtime*, std::string> open(std::string_view id, std::string_view title) = 0;
+    // The window of that id closed (none: nothing happens).
+    virtual void close(std::string_view id) = 0;
+};
+
 struct AppSpec {
     std::string            id = "openmui-app";   // reverse-DNS: org.example.notes
     std::string            title = "openmui";
     Size                   size{960, 640};
     std::function<View()>  view;                 // what the window shows (mounted at "main")
+    // The application's own bar: a row of its elements that is the window's title bar, at the slot "window" (its
+    // nodes under "window/bar"), `frame.title_bar` high. The window's frame is then the interface's unless `window` or
+    // --window says native, which keeps the system's, the bar the first row of the content; on the Web, headless and
+    // in a terminal it is the first row, without window buttons. Its empty parts move the window, what can be operated in
+    // it is operated. It keeps clear of the window's buttons by window().room_start() and room_end(); a view document
+    // by a `"provided": true` signal its host gives window().bar_room ({"start", "end"}).
+    std::function<View()>  bar;
     std::vector<VerbSpec>  verbs;                // the application's verbs (S-1: their effects classify actions)
     // Tasks to begin with (D-186): what an agent that has never seen the application can get done here, each
     // made of the verbs above and of nodes' actions; listed by `describe`, found by intent, run as written.
@@ -53,11 +71,24 @@ struct AppSpec {
     std::function<std::expected<std::string, std::string>(const std::filesystem::path&)> effect_data;
     // Called once the runtime exists, before the view mounts (timers, more slots).
     std::function<void(Runtime&)> setup;
+    // What the application reads before it has anything to show, on the runtime's thread, once its window is there and before
+    // `setup`: a project, a document. An error ends the run, its exit code 1; it is said, but an empty one the
+    // application said itself.
+    std::function<std::expected<void, std::string>()> opens;
+    // A file that keeps what the first window showed as it closed: shown again from the moment the window is there until its
+    // first frame (a desktop's; empty: nothing is kept).
+    std::filesystem::path launch_picture;
+    // A frame of the interface's own keeps its rounded corners and its shadow where a device draws the window
+    // (DesktopOptions::transparent_frame); without it such a window is square.
+    bool                  transparent_frame = false;
     // Called before the runtime goes, whichever way the run ends: what setup
     // made that holds on to the runtime (a player, its timers) lets go here.
     std::function<void(Runtime&)> teardown;
+    // Once the first window is open, what opens and closes more beside it (a desktop's; given until the run ends). A
+    // host with one window — headless, a page, a terminal — gives none.
+    std::function<void(Windows&)> windows;
     // Whether what setup started (scripts on their threads) is done for now:
-    // a headless run settles until it is.
+    // a headless run settles until it is, and a page's first screen is the first frame after it.
     std::function<bool()> ready;
     // The application's languages (D-74): the language its keys are written
     // in, a directory of catalogs (`<tag>.messages.xdef.json`, what a
@@ -77,6 +108,9 @@ struct AppSpec {
     // does decided as their requests are (S-10, S-11). On by default, as
     // the endpoint is; --no-agent-input turns it off for a run.
     bool                     agent_input = true;
+    // What serves a page's agents (window.omui, a linked agent, the page's WebMCP tools), made when one first asks;
+    // none, and a page's program carries neither the agent kernel nor the protocol (no desktop's: its endpoint).
+    agent::PortFactory       page_agents = agent::page_port;
     // Whether agents may join as players where a game offers it (plan §8.4:
     // the application allows; --no-agent-player turns it off for a run).
     bool                     agent_players = false;
@@ -97,11 +131,12 @@ struct AppSpec {
     // NSAccessibility, AT-SPI). On by default; --no-accessibility turns it
     // off for a run.
     bool                     accessibility = true;
-    // Who draws the window's frame (D-75): "native" — the system (the
-    // default); "framework" — the interface (window_frame, its look in
-    // `frame`, its title `title` unless set); "switchable" — the system's,
-    // and the person may switch (the verb window.frame). --window overrides.
-    std::string              window = "native";
+    // Who draws the window's frame (D-75): "native" — the system; "framework"
+    // — the interface (window_frame, its look in `frame`, its title `title`
+    // unless set); "switchable" — the system's, and the person may switch
+    // (the verb window.frame). Empty: "framework" with a `bar`, else
+    // "native". --window overrides.
+    std::string              window;
     WindowFrameOptions       frame;
     // Who draws its frames, on the desktop and in a page: "automatic" (a
     // hardware GPU when there is one, else the CPU), "cpu" — the reference,
@@ -138,6 +173,7 @@ struct AppSpec {
 //   --no-agent-input          agents act on nodes only, giving no input as a person's devices would
 //   --agent-input             they may (the default unless the application turns it off)
 //   --no-accessibility        the tree not served to the platform's assistive technology
+//   --no-devices              the window takes no input from the system's devices (a window under test)
 //   --dark                    the dark theme
 //   --gpu | --cpu             who draws the window (default: the GPU when the machine has one)
 //   --reduce-transparency     see-through materials (glass) drawn as opaque panels
@@ -164,6 +200,7 @@ struct RunOptions {
     std::optional<bool>   agent_input;  // --agent-input / --no-agent-input (default: the application's)
     bool                  no_agent_player = false;  // --no-agent-player: no agent joins as a player
     bool                  accessibility = true;  // --no-accessibility
+    bool                  devices = true;        // --no-devices: the window takes nothing from the system's devices
     bool                  dark = false;
     std::optional<bool>   gpu;  // --gpu / --cpu
     bool                  reduce_transparency = false;
@@ -227,6 +264,13 @@ struct CommandLine {
 // that calls it, its options and the values they take. In a unit of its own (tool_line.cpp): an application that
 // calls command_line does not carry the sheets (the smallest application's budget, B3).
 [[nodiscard]] std::expected<CommandLine, int> tool_command_line(mcpplibs::cmdline::App line, int argc, char** argv);
+// A page's switches are the flags of its address (#/dark), never a value: no command line to parse, so a page links no
+// parser. `shown_switches` gives them, without dashes (none off the Web); `page_switches` reads RunOptions from them,
+// a program's own flags named in `more` and those given answered in `given`. `help` says them and ends with 0; one
+// that is neither is said on standard error and ends with 2.
+[[nodiscard]] std::vector<std::string> shown_switches();
+[[nodiscard]] std::expected<RunOptions, int> page_switches(std::span<const std::string> switches, std::span<const std::string_view> more,
+                                                           std::vector<std::string_view>& given);
 
 // Runs the application as the options say; answers the process's exit code.
 int run(AppSpec app, const RunOptions& options);

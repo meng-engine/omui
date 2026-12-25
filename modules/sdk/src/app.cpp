@@ -46,6 +46,36 @@ std::expected<AgentPolicy, Failure> application_agent_policy(const AppSpec& app,
     return policy;
 }
 
+namespace {
+
+// The switches without a value, the ones a page's address can give as well as a command line.
+constexpr std::array<std::string_view, 14> flags{"terminal",        "headless",         "serve",       "static-look", "no-agent",
+                                                 "agent-input",     "no-agent-input",   "no-agent-player", "no-accessibility",
+                                                 "dark",            "gpu",              "cpu",         "reduce-transparency", "no-devices"};
+
+// What those switches say, `given` telling each of them.
+RunOptions switched(const auto& given) {
+    RunOptions o;
+    o.headless = given("headless");
+    o.terminal = given("terminal") && !o.headless;
+    if (given("serve")) o.serve = o.headless = true;
+    o.agent = !given("no-agent");
+    if (given("agent-input")) o.agent_input = true;
+    if (given("no-agent-input")) o.agent_input = false;
+    o.no_agent_player = given("no-agent-player");
+    o.accessibility = !given("no-accessibility");
+    o.devices = !given("no-devices");
+    o.dark = given("dark");
+    if (given("gpu")) o.gpu = true;
+    if (given("cpu")) o.gpu = false;
+    o.reduce_transparency = given("reduce-transparency");
+    o.static_look = given("static-look");
+    if (o.serve) o.level = 3;
+    return o;
+}
+
+}  // namespace
+
 void RunOptions::declare(cmdline::App& app) {
     using cmdline::Option;
     (void)app
@@ -66,6 +96,7 @@ void RunOptions::declare(cmdline::App& app) {
         .option(Option("no-agent-input").help("agents may not send input events"))
         .option(Option("no-agent-player").help("no agent joins as a player"))
         .option(Option("no-accessibility").help("no accessibility bridge"))
+        .option(Option("no-devices").help("take no input from the system's devices: a window under test"))
         .option(Option("dark").help("the dark theme"))
         .option(Option("gpu").help("draw on the GPU"))
         .option(Option("cpu").help("draw on the CPU"))
@@ -82,19 +113,7 @@ void RunOptions::declare(cmdline::App& app) {
 }
 
 std::expected<RunOptions, Failure> RunOptions::from(const cmdline::ParsedArgs& parsed) {
-    RunOptions o;
-    o.headless = parsed.is_flag_set("headless");
-    o.terminal = parsed.is_flag_set("terminal") && !o.headless;
-    if (parsed.is_flag_set("serve")) o.serve = o.headless = true;
-    o.agent = !parsed.is_flag_set("no-agent");
-    if (parsed.is_flag_set("agent-input")) o.agent_input = true;
-    if (parsed.is_flag_set("no-agent-input")) o.agent_input = false;
-    o.no_agent_player = parsed.is_flag_set("no-agent-player");
-    o.accessibility = !parsed.is_flag_set("no-accessibility");
-    o.dark = parsed.is_flag_set("dark");
-    if (parsed.is_flag_set("gpu")) o.gpu = true;
-    if (parsed.is_flag_set("cpu")) o.gpu = false;
-    o.reduce_transparency = parsed.is_flag_set("reduce-transparency");
+    RunOptions o = switched([&](std::string_view name) { return parsed.is_flag_set(name); });
     if (auto v = parsed.value("agent-mode")) {
         const auto mode = parse_agent_mode(*v);
         if (!mode) return std::unexpected(Failure{mlibs::error::Kind::invalid_argument, "--agent-mode is automatic, development or dual-user"});
@@ -162,7 +181,6 @@ std::expected<RunOptions, Failure> RunOptions::from(const cmdline::ParsedArgs& p
         o.static_html = std::filesystem::path(*v);
         o.headless = true;
     }
-    o.static_look = parsed.is_flag_set("static-look");
     if (auto v = parsed.value("profile")) o.profile = std::filesystem::path(*v);
     if (auto v = parsed.value("replay")) {
         o.replay = std::filesystem::path(*v);
@@ -184,6 +202,25 @@ std::expected<RunOptions, Failure> RunOptions::parse(std::span<const std::string
     auto parsed = app.parse_from(std::span<const std::string>(argv));
     if (!parsed) return std::unexpected(Failure{mlibs::error::Kind::invalid_argument, parsed.error().message});
     return from(*parsed);
+}
+
+std::vector<std::string> shown_switches() { return hosting::host_switches(); }
+
+std::expected<RunOptions, int> page_switches(std::span<const std::string> switches, std::span<const std::string_view> more,
+                                             std::vector<std::string_view>& given) {
+    for (const std::string& word : switches) {
+        if (std::ranges::contains(flags, word) || std::ranges::contains(more, word)) continue;
+        std::string read;
+        for (const std::string_view name : flags) read += std::format(" {}", name);
+        for (const std::string_view name : more) read += std::format(" {}", name);
+        const bool help = word == "help";
+        std::println(help ? std::cout : std::cerr, "{}this page's switches, each in its address (#/dark):{}",
+                     help ? std::string() : std::format("unknown switch `{}`; ", word), read);
+        return std::unexpected(help ? 0 : 2);
+    }
+    for (const std::string_view name : more)
+        if (std::ranges::contains(switches, name)) given.push_back(name);
+    return switched([&](std::string_view name) { return std::ranges::contains(switches, name); });
 }
 
 namespace {
@@ -245,20 +282,23 @@ std::shared_ptr<AgentAccess> agent_access_of(const AppSpec& app, const RunOption
     return access;
 }
 
-// Who draws the window's frame: --window, else the application's choice.
-std::string window_mode(const AppSpec& app, const RunOptions& o) { return o.window.empty() ? app.window : o.window; }
+// Who draws the window's frame: --window; else, with a bar, the system where there are no window buttons to draw
+// (headless, a page, a terminal); else the application's choice, a bar's own frame where it says none.
+std::string window_mode(const AppSpec& app, const RunOptions& o) {
+    if (!o.window.empty()) return o.window;
+    if (app.bar && (o.headless || o.terminal || !hosting::frames_window)) return "native";
+    if (!app.window.empty()) return app.window;
+    return app.bar ? "framework" : "native";
+}
 
-// The framework's frame around the application, when it may show (D-75).
-// A page is its own window: none there (hosting::frames_window).
+// The framework's frame around the application, when it may show (D-75), and the application's bar in it. Without a
+// bar only a window whose frame may be the interface's has one: a page is its own window.
 std::unique_ptr<FramedWindow> frame_of(Runtime& rt, const AppSpec& app, std::string_view mode) {
-    if constexpr (!hosting::frames_window) {
-        return nullptr;
-    } else {
-        if (mode == "native") return nullptr;
-        WindowFrameOptions f = app.frame;
-        if (!f.title.is_set()) f.title = app.title;
-        return std::make_unique<FramedWindow>(rt, std::move(f));
-    }
+    if (!app.bar && (!hosting::frames_window || mode == "native")) return nullptr;
+    WindowFrameOptions f = app.frame;
+    if (!f.title.is_set()) f.title = app.title;
+    if (app.bar) return std::make_unique<FramedWindow>(rt, std::move(f), app.bar());
+    return std::make_unique<FramedWindow>(rt, std::move(f));
 }
 
 // A headless run's window (a frame drawn as it would be on a desktop, for
@@ -295,9 +335,9 @@ struct TearDown {
 // What is kept while the application runs: its background jobs (job.*, W8) and its
 // generation (generate.*), when it has one — the generation goes first.
 struct JobsEnd {
-    const agent::EndpointService* surface = nullptr;
+    void (*end)(agent::JobBroker* jobs) noexcept = nullptr;
     void operator()(agent::JobBroker* jobs) const noexcept {
-        if (jobs) surface->end_jobs(jobs);
+        if (jobs) end(jobs);
     }
 };
 
@@ -309,9 +349,18 @@ struct GenerationEnd {
 };
 
 struct Prepared {
-    std::unique_ptr<agent::JobBroker, JobsEnd> jobs;  // the agent surface's (agent::endpoint_slot); none without it
+    std::unique_ptr<agent::JobBroker, JobsEnd> jobs;  // the agent surface's (agent::endpoint_slot, page_slot); none without it
     std::unique_ptr<generate::Generation, GenerationEnd> generation;  // the generation capability's (generate::generation_slot)
 };
+
+// What the application reads before it has anything to show (`AppSpec::opens`). False: it said why, and the run is over.
+bool opened(const AppSpec& app) {
+    if (!app.opens) return true;
+    const mlibs::trace::Span span("start.opens", "app");
+    const auto read = app.opens();
+    if (!read && !read.error().empty()) error("{}", read.error());
+    return read.has_value();
+}
 
 Prepared prepare(Runtime& rt, AppSpec& app, const std::shared_ptr<AgentAccess>& access) {
     // An application with a dark theme of its own follows the person's preference (until its setup or a script
@@ -329,7 +378,9 @@ Prepared prepare(Runtime& rt, AppSpec& app, const std::shared_ptr<AgentAccess>& 
     Prepared kept;
     // Background jobs are the agent surface's: a program built without it has none (job.* is refused as unknown).
     if (const agent::EndpointService* surface = mlibs::compose::process().get(agent::endpoint_slot))
-        kept.jobs = std::unique_ptr<agent::JobBroker, JobsEnd>(surface->jobs(rt), JobsEnd{surface});
+        kept.jobs = std::unique_ptr<agent::JobBroker, JobsEnd>(surface->jobs(rt), JobsEnd{surface->end_jobs});
+    else if (const agent::PageService* page = mlibs::compose::process().get(agent::page_slot))
+        kept.jobs = std::unique_ptr<agent::JobBroker, JobsEnd>(page->jobs(rt), JobsEnd{page->end_jobs});
     if (app.generation) {
         // Runtime generation is a capability a program is built with: without it the application runs, and says once
         // what it lacks and how to have it.
@@ -448,16 +499,18 @@ int headless(AppSpec app, const RunOptions& o, const std::shared_ptr<AgentAccess
     const std::string mode = window_mode(app, o);
     HeadlessWindow shown;
     shown.framework = mode == "framework";
-    if (mode != "native") window().attach(&shown, host.runtime().verbs());
+    const bool windowed = mode != "native" || app.bar;  // a bar's buttons and verbs have a window to speak to
+    if (windowed) window().attach(&shown, host.runtime().verbs());
     struct Detach {
         bool attached;
         ~Detach() {
             if (attached) window().detach();
         }
-    } detach{mode != "native"};
+    } detach{windowed};
+    if (!opened(app)) return 1;
     const auto prepared = prepare(host.runtime(), app, access);
-    const TearDown teardown(app, host.runtime());
     const auto framed = frame_of(host.runtime(), app, mode);
+    const TearDown teardown(app, host.runtime());  // first to go: the application sees its window as it was
     if (!o.replay.empty() || o.frames) host.hold_requests(false);  // a run of given frames is as it was told
     if (!o.replay.empty()) return replay(host, app, o.replay);
     if (o.frames) {
@@ -544,7 +597,12 @@ int headless(AppSpec app, const RunOptions& o, const std::shared_ptr<AgentAccess
 
 }  // namespace
 
-int run(AppSpec app, const RunOptions& o) {
+int run(AppSpec given, const RunOptions& o) {
+    // A page's loop leaves main by unwinding its stack (omui.host.web's Web::run), and native wasm exceptions run every
+    // destructor on the way: the application is held off the stack, and on a page never destroyed.
+    auto held = std::make_unique<AppSpec>(std::move(given));
+    AppSpec& app = *held;
+    if constexpr (mcpplibs::os::is_emscripten) (void)held.release();
     // What this program was built with, installed before any host is made — a window, the page, or none (the
     // generated unit: build.mcpp; a second run in one process installs nothing more).
     hosting::install_services();
@@ -590,20 +648,25 @@ int run(AppSpec app, const RunOptions& o) {
     if (o.terminal)
         return hosting::terminal(app, o, [&](Runtime& rt) -> std::shared_ptr<void> {
             struct Kept {
-                Prepared prepared;
-                TearDown teardown;  // declared last: it goes first
-                Kept(AppSpec& a, Runtime& r, Prepared p) : prepared(std::move(p)), teardown(a, r) {}
+                std::unique_ptr<FramedWindow> frame;  // the application's bar, where it has one
+                Prepared                      prepared;
+                TearDown                      teardown;  // declared last: it goes first
+                Kept(AppSpec& a, Runtime& r, std::unique_ptr<FramedWindow> f, Prepared p) : frame(std::move(f)), prepared(std::move(p)), teardown(a, r) {}
             };
-            return std::make_shared<Kept>(app, rt, prepare(rt, app, access));
+            if (!opened(app)) return nullptr;
+            auto prepared = prepare(rt, app, access);
+            return std::make_shared<Kept>(app, rt, frame_of(rt, app, "native"), std::move(prepared));
         });
     // A window on the desktop, the page's canvas on the Web (src/host/<where>/shown.cpp).
     const std::string mode = window_mode(app, o);
-    return hosting::shown(app, o, [&](Runtime& rt) -> std::shared_ptr<void> {
+    RunOptions resolved = o;  // the host reads who draws the frame from it
+    resolved.window = mode;
+    return hosting::shown(app, resolved, [&](Runtime& rt) -> std::shared_ptr<void> {
+        if (!opened(app)) return nullptr;
         auto prepared = prepare(rt, app, access);
         // Other actors at work, over the application (D-160): where agents can reach it at all (its agent surface).
         if (app.agent_presence && prepared.jobs) {
-            Element presence = agent_presence({.id = "presence", .actors = "agent:"});
-            presence.prop("pointer_events", Prop<std::string>(std::string("none")));
+            Element presence = agent_presence({.id = "presence"});
             rt.set_slot_presented(agent_presence_slot, false);  // who is at work, never the design: its own motion
             rt.mount(agent_presence_slot, std::move(presence));
         }
@@ -637,9 +700,10 @@ std::expected<CommandLine, int> command_line(cmdline::App line, int argc, char**
 std::vector<std::string> capabilities() {
     hosting::install_services();
     // A capability by the slot its provider is installed at (the manifest's installs, feature by feature).
-    static constexpr std::array<std::pair<std::string_view, std::string_view>, 6> named{{{"mlibs.text.shaper", "shaping"},
+    static constexpr std::array<std::pair<std::string_view, std::string_view>, 7> named{{{"mlibs.text.shaper", "shaping"},
                                                                                            {"omui.host.terminal.show", "terminal"},
                                                                                            {"omui.agent.endpoint", "agent"},
+                                                                                           {"omui.agent.page", "agent"},
                                                                                            {"omui.sdk.generation", "generate"},
                                                                                            {"omui.host.sdl3.gpu", "gpu"},
                                                                                            {"omui.accessibility.service", "accessibility-bridge"}}};
@@ -659,9 +723,17 @@ std::string shown_link(std::string_view relation) { return hosting::host_link(re
 void shown_file(std::string_view address, std::function<void(std::expected<std::string, std::string>)> done) { hosting::host_file(address, std::move(done)); }
 
 int run(AppSpec app, int argc, char** argv) {
-    auto command = command_line(cmdline::App(app.id.empty() ? std::string("application") : app.id).description(app.title), argc, argv);
-    if (!command) return command.error();
-    return run(std::move(app), command->options);
+    // A page has no command line to parse: its switches come from its address, and it links no parser.
+    if constexpr (mcpplibs::os::is_emscripten) {
+        std::vector<std::string_view> given;
+        auto options = page_switches(shown_switches(), {}, given);
+        if (!options) return options.error();
+        return run(std::move(app), *options);
+    } else {
+        auto command = command_line(cmdline::App(app.id.empty() ? std::string("application") : app.id).description(app.title), argc, argv);
+        if (!command) return command.error();
+        return run(std::move(app), command->options);
+    }
 }
 
 }  // namespace omui

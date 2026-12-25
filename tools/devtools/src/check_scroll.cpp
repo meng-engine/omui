@@ -12,6 +12,7 @@
 module omui.devtools.check;
 
 import std;
+import mlibs.stats;
 import mcpplibs.os;
 import omui.devtools.browser;
 import omui.devtools.cdp;
@@ -87,6 +88,36 @@ constexpr std::string_view state_script = R"js((() => {
            flowed: flowing.length, flowing: flowing.slice(0, 12).map((el) => el.getAttribute('data-omui-id') + ' @' + Math.round(el.getBoundingClientRect().top)),
            width: innerWidth, height: innerHeight, ratio: devicePixelRatio, drawn };
 })())js";
+
+// Whether process `pid` was started by this one, or by what it started.
+bool started_here(std::uint64_t pid) {
+    const std::uint64_t here = mcpplibs::os::process::self().transform([](const auto& me) { return me.id; }).value_or(0);
+    for (int step = 0; step < 16 && pid > 1 && here != 0; ++step) {
+        if (pid == here) return true;
+        // "pid (name) state ppid …": the name may hold spaces and parentheses, so read from the last one.
+        const std::string stat = mcpplibs::os::fs::read(fs::path("/proc") / std::to_string(pid) / "stat").value_or("");
+        const auto after = stat.rfind(')');
+        if (after == std::string::npos || after + 4 >= stat.size()) return false;
+        std::uint64_t parent = 0;
+        std::from_chars(stat.data() + after + 4, stat.data() + stat.size(), parent);
+        pid = parent;
+    }
+    return false;
+}
+
+// The keyboard given back to `person`, the window that had it, where a window of the browser this check started took it
+// (a run beside a person's work asks nothing of them: AGENTS §4).
+void give_keyboard_back(x11::Display& display, std::uint32_t person) {
+    for (int look = 0; look < 40; ++look) {
+        if (const auto active = display.active_window(); active && *active != person && *active != 0)
+            if (const auto pid = display.process_of(*active); pid && started_here(*pid)) {
+                static_cast<void>(display.activate(person));
+                static_cast<void>(display.sync());
+                return;
+            }
+        std::this_thread::sleep_for(std::chrono::milliseconds(50));
+    }
+}
 
 // The browser's own ceiling on this display: a page of nothing but a canvas whose picture changes at every frame,
 // served by the check beside the site — how often this browser, this GPU and this monitor show a new frame at all.
@@ -201,13 +232,6 @@ json gpu_load(const fs::path& root) {
     return {{"busy_percent", busy}, {"clock_mhz", clock}, {"state", fields[2]}};
 }
 
-double percentile(std::vector<double> values, double share) {
-    if (values.empty()) return 0;
-    std::ranges::sort(values);
-    const auto rank = static_cast<std::size_t>(std::ceil(share * static_cast<double>(values.size())));
-    return values[std::clamp<std::size_t>(rank, 1, values.size()) - 1];
-}
-
 double round2(double value) { return std::round(value * 100.0) / 100.0; }
 
 // Frame intervals (ms) as a row: how many, the median, p95, p99, the longest, how many took two intervals or more.
@@ -215,9 +239,9 @@ json intervals_row(const std::vector<double>& gaps, double interval) {
     int doubled = 0;
     for (const double gap : gaps) doubled += gap >= 1.5 * interval;
     return {{"frames", gaps.size()},
-            {"median_ms", round2(percentile(gaps, 0.5))},
-            {"p95_ms", round2(percentile(gaps, 0.95))},
-            {"p99_ms", round2(percentile(gaps, 0.99))},
+            {"median_ms", round2(mlibs::stats::quantile_of(gaps, 0.5))},
+            {"p95_ms", round2(mlibs::stats::quantile_of(gaps, 0.95))},
+            {"p99_ms", round2(mlibs::stats::quantile_of(gaps, 0.99))},
             {"most_ms", round2(gaps.empty() ? 0 : std::ranges::max(gaps))},
             {"two_or_more", doubled}};
 }
@@ -369,6 +393,8 @@ int scroll(const fs::path& root, const Scroll& asked) {
     x11::Rect monitor{0, 0, asked.width, asked.height};
     double hertz = 60;
     std::string monitor_name = "headless";
+    std::optional<x11::Display> desktop;  // the desktop's display, and the window that had the keyboard
+    std::uint32_t persons = 0;
     if (!asked.headless) {
         const auto named = mcpplibs::os::env::get("DISPLAY");
         if (!named || !named->starts_with(':')) return failed("no desktop display ($DISPLAY) for a headed window; --headless measures without one");
@@ -383,6 +409,8 @@ int scroll(const fs::path& root, const Scroll& asked) {
         monitor = found->area;
         hertz = found->hertz > 0 ? found->hertz : 60;
         monitor_name = found->name;
+        persons = display->active_window().value_or(0);
+        desktop.emplace(std::move(*display));
     }
     const double interval = 1000.0 / hertz;
     const auto chrome = asked.headless ? browser::chromium() : headed_chromium();
@@ -397,6 +425,7 @@ int scroll(const fs::path& root, const Scroll& asked) {
     auto launched = cdp::Browser::launch(*chrome, {.width = asked.width, .height = asked.height, .flags = flags, .headed = !asked.headless});
     if (!launched) return failed(launched.error());
     auto& page = **launched;
+    if (desktop && persons != 0) give_keyboard_back(*desktop, persons);
     // The trace's events as they come; the end of a trace.
     std::vector<json> collected;
     bool complete = false;
@@ -410,15 +439,6 @@ int scroll(const fs::path& root, const Scroll& asked) {
     if (const auto added = page.call("Page.addScriptToEvaluateOnNewDocument", {{"source", std::string(probe_script)}}); !added) problem = added.error();
     if (asked.gl_calls)
         if (const auto added = page.call("Page.addScriptToEvaluateOnNewDocument", {{"source", std::string(gl_calls_script)}}); !added) problem = added.error();
-    const auto wait = [&](std::string_view ready, int tenths, std::string_view what) -> std::optional<std::string> {
-        for (int attempt = 0; attempt < tenths; ++attempt) {
-            const auto held = page.value(ready);
-            if (!held) return held.error();
-            if (truthy(*held)) return std::nullopt;
-            page.pump(std::chrono::milliseconds(100));
-        }
-        return std::format("{} did not come", what);
-    };
     // The program's own spans (mlibs.trace, through window.omui's `profile`: where its frame's time goes), when asked
     // for: a second run's attribution — recording them costs the program time of its own, so the frame numbers are
     // the runs without. The page reads them and begins again every half second (a thread keeps 65,536 events, about
@@ -495,7 +515,7 @@ int scroll(const fs::path& root, const Scroll& asked) {
             std::error_code made;
             fs::create_directories(root / "target/scroll", made);
             json whole = {{"traceEvents", collected}};
-            std::ofstream(root / "target/scroll" / std::format("{}.trace.json", label), std::ios::binary) << whole.dump();
+            (void)mcpplibs::os::fs::write(root / "target/scroll" / std::format("{}.trace.json", label), whole.dump());
         }
         return row;
     };
@@ -526,7 +546,7 @@ int scroll(const fs::path& root, const Scroll& asked) {
         // within ten seconds.
         const std::string there = direction > 0 ? "(() => { const v = document.querySelector('[data-omui=mirror] [data-omui-scroll]'); return !v || v.scrollTop >= v.scrollHeight - v.clientHeight - 1; })()"
                                                 : "(() => { const v = document.querySelector('[data-omui=mirror] [data-omui-scroll]'); return !v || v.scrollTop <= 1; })()";
-        static_cast<void>(wait(there, 100, "the view at its end"));
+        static_cast<void>(page.wait_for(there, 100, "the view at its end"));
         page.pump(std::chrono::milliseconds(600));
     };
     std::string address = (*server)->url();
@@ -555,7 +575,9 @@ int scroll(const fs::path& root, const Scroll& asked) {
                 problem = gone.error();
                 break;
             }
-            if (const auto late = wait("window.omuiHasPresented === true", 300, "the reference page"); late) {
+            if (const auto late =
+                    page.wait_for("window.omuiHasPresented === true", 300, "the reference page");
+                late) {
                 problem = *late;
                 break;
             }
@@ -574,7 +596,11 @@ int scroll(const fs::path& root, const Scroll& asked) {
                 problem = gone.error();
                 break;
             }
-            if (const auto late = wait("window.omuiHasPresented === true && document.querySelectorAll('[data-omui=mirror] [data-omui-line]').length > 0", 900, "the program's first frame"); late) {
+            if (const auto late = page.wait_for("window.omuiHasPresented === true && "
+                                                "document.querySelectorAll('[data-omui=mirror] "
+                                                "[data-omui-line]').length > 0",
+                                                900, "the program's first frame");
+                late) {
                 problem = *late;
                 break;
             }
@@ -653,7 +679,7 @@ int scroll(const fs::path& root, const Scroll& asked) {
                          {"rows", rows}};
     std::error_code made;
     fs::create_directories(root / "target", made);
-    std::ofstream(root / "target/scroll.report.xdef.json", std::ios::binary) << cdp::pretty(report, 2) << '\n';
+    (void)mcpplibs::os::fs::write(root / "target/scroll.report.xdef.json", cdp::pretty(report, 2) + "\n");
     if (!held) return failed("a page's frames while it scrolls are past the bar, or its words are left off the canvas's lines (target/scroll.report.xdef.json)");
     return 0;
 }
