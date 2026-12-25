@@ -36,36 +36,36 @@ design = { sources = ["src/design/*.cppm", "src/design/*.cpp"] }
 sources = ["src/*.cppm", "src/*.cpp"]
 
 [feature-deps.design]
-meng.agent = { git = "https://github.com/meng-engine/magent", rev = "59509d82b031eec0ce116c36064b8765e7ffbf04", features = ["documents"] }  # the subject, its files and their changes
-"meng.agent.control" = { git = "https://github.com/meng-engine/magent", rev = "59509d82b031eec0ce116c36064b8765e7ffbf04" }           # the generated catalog's types
+meng.agent = { git = "https://github.com/meng-engine/magent", rev = "8da498645abac11aa0970d14e039ec9b7caa1cfe", features = ["documents"] }  # the subject, its files and their changes
+"meng.agent.control" = { git = "https://github.com/meng-engine/magent", rev = "8da498645abac11aa0970d14e039ec9b7caa1cfe" }           # the generated catalog's types
 openlifa.openas     = "0.2.8"
-mlibs.ts = { git = "https://github.com/meng-engine/mlibs", rev = "a15636c0bdc9d97be95da82190aff742fd7f4e30" }                        # a document written as a module, and where its values are
-mlibs.json = { git = "https://github.com/meng-engine/mlibs", rev = "a15636c0bdc9d97be95da82190aff742fd7f4e30" }
+mlibs.ts = { git = "https://github.com/meng-engine/mlibs", rev = "5f7492695a1bcd710564e242b8bd300941846912" }                        # a document written as a module, and where its values are
+mlibs.json = { git = "https://github.com/meng-engine/mlibs", rev = "5f7492695a1bcd710564e242b8bd300941846912" }
 omui.lang.ts = { path = "../lang/ts" }                              # what a view module's imports are
-"mrender.frame" = { git = "https://github.com/meng-engine/mrender", rev = "b593ec3cde49e5356bf28d61423ae641c9e0dd9c" }                     # a document drawn in a state (VD2)
+"mrender.frame" = { git = "https://github.com/meng-engine/mrender", rev = "37ce6919b78bbf8c9d546d12ab84b6cbdd27f823" }                     # a document drawn in a state (VD2)
 omui.theme = { path = "../theme" }
-mrender = { git = "https://github.com/meng-engine/mrender", rev = "b593ec3cde49e5356bf28d61423ae641c9e0dd9c" }  # … and as a list a window draws
-"mrender.text" = { git = "https://github.com/meng-engine/mrender", rev = "b593ec3cde49e5356bf28d61423ae641c9e0dd9c" }
-mlibs.i18n = { git = "https://github.com/meng-engine/mlibs", rev = "a15636c0bdc9d97be95da82190aff742fd7f4e30" }                   # a state's language
-mlibs.text = { git = "https://github.com/meng-engine/mlibs", rev = "a15636c0bdc9d97be95da82190aff742fd7f4e30" }
+mrender = { git = "https://github.com/meng-engine/mrender", rev = "37ce6919b78bbf8c9d546d12ab84b6cbdd27f823" }  # … and as a list a window draws
+"mrender.text" = { git = "https://github.com/meng-engine/mrender", rev = "37ce6919b78bbf8c9d546d12ab84b6cbdd27f823" }
+mlibs.i18n = { git = "https://github.com/meng-engine/mlibs", rev = "5f7492695a1bcd710564e242b8bd300941846912" }                   # a state's language
+mlibs.text = { git = "https://github.com/meng-engine/mlibs", rev = "5f7492695a1bcd710564e242b8bd300941846912" }
 
 [dependencies]
 mcpplibs.os = "0.4.23"  # files and path text (mcpplibs.os.fs)
 omui.core = { path = "../../.", default-features = false, features = ["view"] }
 omui.expr = { path = "../expr" }
-mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "a15636c0bdc9d97be95da82190aff742fd7f4e30" }
+mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "5f7492695a1bcd710564e242b8bd300941846912" }
 
 [test]
 features = ["design"]
 
 [dev-dependencies]
-mlibs.text.harfbuzz = { git = "https://github.com/meng-engine/mlibs", rev = "a15636c0bdc9d97be95da82190aff742fd7f4e30" }  # the shaper its tests draw text with (mlibs.text's slot)
+mlibs.text.harfbuzz = { git = "https://github.com/meng-engine/mlibs", rev = "5f7492695a1bcd710564e242b8bd300941846912" }  # the shaper its tests draw text with (mlibs.text's slot)
 mcpplibs.mtest = "0.11.7"
-meng.agent.cts = { git = "https://github.com/meng-engine/magent", rev = "59509d82b031eec0ce116c36064b8765e7ffbf04" }
-mlibs.math = { git = "https://github.com/meng-engine/mlibs", rev = "a15636c0bdc9d97be95da82190aff742fd7f4e30" }
+meng.agent.cts = { git = "https://github.com/meng-engine/magent", rev = "8da498645abac11aa0970d14e039ec9b7caa1cfe" }
+mlibs.math = { git = "https://github.com/meng-engine/mlibs", rev = "5f7492695a1bcd710564e242b8bd300941846912" }
 omui.ui.base = { path = "../components/base" }
 # component_motion_sweep_test: every component from a view document, swept through its motions in the headless host.
 omui.host.headless = { path = "../host/headless" }
 omui.core = { path = "../../." }
-mrender = { git = "https://github.com/meng-engine/mrender", rev = "b593ec3cde49e5356bf28d61423ae641c9e0dd9c" }
-"mrender.text" = { git = "https://github.com/meng-engine/mrender", rev = "b593ec3cde49e5356bf28d61423ae641c9e0dd9c" }
+mrender = { git = "https://github.com/meng-engine/mrender", rev = "37ce6919b78bbf8c9d546d12ab84b6cbdd27f823" }
+"mrender.text" = { git = "https://github.com/meng-engine/mrender", rev = "37ce6919b78bbf8c9d546d12ab84b6cbdd27f823" }

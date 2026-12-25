@@ -32,23 +32,23 @@ sources = ["src/*.cppm", "src/*.cpp"]
 cxxflags = ["-O2"]  # its checks read and compare large pages, pictures and reports
 
 [dependencies]
-mlibs.devtools = { git = "https://github.com/meng-engine/mlibs", rev = "a15636c0bdc9d97be95da82190aff742fd7f4e30" }  # the common commands and what the steps share (run, lead, gpu)
+mlibs.devtools = { git = "https://github.com/meng-engine/mlibs", rev = "5f7492695a1bcd710564e242b8bd300941846912" }  # the common commands and what the steps share (run, lead, gpu)
 nlohmann.json    = "3.12.0"
 marzer.tomlplusplus = "3.4.0"  # a rendered template's manifest read as TOML
-mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "a15636c0bdc9d97be95da82190aff742fd7f4e30" }  # mlibs.hash: bench apps' pictures
-mlibs.http = { git = "https://github.com/meng-engine/mlibs", rev = "a15636c0bdc9d97be95da82190aff742fd7f4e30" }  # the test page servers and the DevTools endpoint's client
-mlibs.image = { git = "https://github.com/meng-engine/mlibs", rev = "a15636c0bdc9d97be95da82190aff742fd7f4e30" }  # atspi's and the window's pictures
-mlibs.delivery = { git = "https://github.com/meng-engine/mlibs", rev = "a15636c0bdc9d97be95da82190aff742fd7f4e30" }  # gzip and the kinds a host compresses: the site served as Pages serves it
+mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "5f7492695a1bcd710564e242b8bd300941846912" }  # mlibs.hash: bench apps' pictures
+mlibs.http = { git = "https://github.com/meng-engine/mlibs", rev = "5f7492695a1bcd710564e242b8bd300941846912" }  # the test page servers and the DevTools endpoint's client
+mlibs.image = { git = "https://github.com/meng-engine/mlibs", rev = "5f7492695a1bcd710564e242b8bd300941846912" }  # atspi's and the window's pictures
+mlibs.delivery = { git = "https://github.com/meng-engine/mlibs", rev = "5f7492695a1bcd710564e242b8bd300941846912" }  # gzip and the kinds a host compresses: the site served as Pages serves it
 mcpplibs.cmdline = "0.7.0"
 mcpplibs.os      = "0.4.23"
-mcpplibs.mpal = { git = "https://github.com/meng-engine/mpal", rev = "d446563eac6b0db42c7757170102c591924fd8a6" }  # its D-Bus: atspi speaks AT-SPI with it
+mcpplibs.mpal = { git = "https://github.com/meng-engine/mpal", rev = "8d65fb642b3a20d05ac7ee0166ea72367b219f15" }  # its D-Bus: atspi speaks AT-SPI with it
 
 [test]
 programs = "directory"  # tests/devtools/: one program, each file run and filtered as before
 
 [dev-dependencies]
 mcpplibs.mtest = "0.11.7"
-mlibs.http = { git = "https://github.com/meng-engine/mlibs", rev = "a15636c0bdc9d97be95da82190aff742fd7f4e30", features = ["tls"] }  # cdp_test: a real Chromium on an https page and its wss
+mlibs.http = { git = "https://github.com/meng-engine/mlibs", rev = "5f7492695a1bcd710564e242b8bd300941846912", features = ["tls"] }  # cdp_test: a real Chromium on an https page and its wss
 
 # The declared data kinds this package owns (mlibs.xdef registry, D-209): each kind and its major version.
 [package.metadata.openmui.xdef]
