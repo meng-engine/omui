@@ -41,9 +41,9 @@ link_library_dirs = ["link"]
 [dependencies]
 omui.core = { path = "../../../." }
 omui.agent = { path = "../../agent" }
-mrender = { git = "https://github.com/meng-engine/mrender", rev = "74f8947e703347a2c9e1ba34d6f895ac2768b7f6" }
+mrender = { git = "https://github.com/meng-engine/mrender", rev = "3930686eb784e4aff8f71bce6592123d7e491773" }
 # The frame's entry: the host hands its layers to the renderer, which composes (D-162).
-"mrender.frame" = { git = "https://github.com/meng-engine/mrender", rev = "74f8947e703347a2c9e1ba34d6f895ac2768b7f6" }
-"mrender.text" = { git = "https://github.com/meng-engine/mrender", rev = "74f8947e703347a2c9e1ba34d6f895ac2768b7f6" }
-mlibs.text = { git = "https://github.com/meng-engine/mlibs", rev = "79b79ecb01088c548707099871c629c35142f268" }
+"mrender.frame" = { git = "https://github.com/meng-engine/mrender", rev = "3930686eb784e4aff8f71bce6592123d7e491773" }
+"mrender.text" = { git = "https://github.com/meng-engine/mrender", rev = "3930686eb784e4aff8f71bce6592123d7e491773" }
+mlibs.text = { git = "https://github.com/meng-engine/mlibs", rev = "af0b684dbcb24061cc04e163ede149a7930e8cdf" }
 mcpplibs.os    = "0.4.23"
