@@ -31,7 +31,7 @@ provides = ["omui.core.morphs"]
 kind = "lib"
 
 [build]
-sources  = ["src/core/*.cppm", "src/core/*.cpp", "src/core/native/*.cpp"]
+sources  = ["src/core/*.cppm", "src/core/*.cpp"]
 cxxflags = ["-ffp-contract=off", "-fno-fast-math"]
 
 # The pool (D-84): taskflow's threads where there are threads; on the Web
@@ -44,18 +44,17 @@ sources = ["src/core/native/pool/*.cpp"]
 sources = ["src/core/native/web/*.cpp"]
 
 [dependencies]
-meng.agent.control = { git = "https://github.com/meng-engine/magent", rev = "128bfacf1e7f2d4217e7d1846bfd10641ccb9c7e" }
-mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "520892493aeafb232c926fd48020f79c12c6b4a3" }
+meng.agent.control = { git = "https://github.com/meng-engine/magent", rev = "253b22cf29efc1bc31fe3d88cc171c83502d2eda" }
+mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "79b79ecb01088c548707099871c629c35142f268" }
 openlifa.openmui = { git = "https://github.com/openlifa/openmui", rev = "46f045e38c248f6da09bd2e28c86e11a7c929d92" }
-sunrisepeak.hanim = { git = "https://github.com/Sunrisepeak/hanim", rev = "03e974376ea0ecce2d51db7ed083dfdb05ebf524", default-features = false }
-mlibs.geom = { git = "https://github.com/meng-engine/mlibs", rev = "520892493aeafb232c926fd48020f79c12c6b4a3" }
-mlibs.input = { git = "https://github.com/meng-engine/mlibs", rev = "520892493aeafb232c926fd48020f79c12c6b4a3" }
-mlibs.memory = { git = "https://github.com/meng-engine/mlibs", rev = "520892493aeafb232c926fd48020f79c12c6b4a3" }
-mlibs.json = { git = "https://github.com/meng-engine/mlibs", rev = "520892493aeafb232c926fd48020f79c12c6b4a3" }
+sunrisepeak.hanim = { git = "https://github.com/Sunrisepeak/hanim", rev = "1dcccd1fcba1bf63dc41791780fcb7b8f31d24f1", default-features = false }
+mlibs.geom = { git = "https://github.com/meng-engine/mlibs", rev = "79b79ecb01088c548707099871c629c35142f268" }
+mlibs.input = { git = "https://github.com/meng-engine/mlibs", rev = "79b79ecb01088c548707099871c629c35142f268" }
+mlibs.memory = { git = "https://github.com/meng-engine/mlibs", rev = "79b79ecb01088c548707099871c629c35142f268" }
+mlibs.json = { git = "https://github.com/meng-engine/mlibs", rev = "79b79ecb01088c548707099871c629c35142f268" }
 openlifa.openas    = "0.2.8"
 nlohmann.json      = "3.12.0"
 taskflow.taskflow  = "4.1.0"
-mcpplibs.mwrap.concurrentqueue = "1.0.5"
 mcpplibs.os        = "0.4.23"
 
 [features]
@@ -68,33 +67,33 @@ hanim = { implies = ["view"], sources = ["src/view/hanim/*.cppm", "src/view/hani
 film = { implies = ["view"], sources = ["src/view/film/*.cppm", "src/view/film/*.cpp"] }
 
 [feature-deps.view]
-mlibs.math = { git = "https://github.com/meng-engine/mlibs", rev = "520892493aeafb232c926fd48020f79c12c6b4a3" }
-mlibs.layout = { git = "https://github.com/meng-engine/mlibs", rev = "520892493aeafb232c926fd48020f79c12c6b4a3" }
-mlibs.image = { git = "https://github.com/meng-engine/mlibs", rev = "520892493aeafb232c926fd48020f79c12c6b4a3" }
-mlibs.text = { git = "https://github.com/meng-engine/mlibs", rev = "520892493aeafb232c926fd48020f79c12c6b4a3" }
-mlibs.pipeline = { git = "https://github.com/meng-engine/mlibs", rev = "520892493aeafb232c926fd48020f79c12c6b4a3" }
-mlibs.i18n = { git = "https://github.com/meng-engine/mlibs", rev = "520892493aeafb232c926fd48020f79c12c6b4a3" }
-mlibs.compose = { git = "https://github.com/meng-engine/mlibs", rev = "520892493aeafb232c926fd48020f79c12c6b4a3" }  # the morphs' slot (and mrender's effects and mlibs.image's decoder, read at theirs)
+mlibs.math = { git = "https://github.com/meng-engine/mlibs", rev = "79b79ecb01088c548707099871c629c35142f268" }
+mlibs.layout = { git = "https://github.com/meng-engine/mlibs", rev = "79b79ecb01088c548707099871c629c35142f268" }
+mlibs.image = { git = "https://github.com/meng-engine/mlibs", rev = "79b79ecb01088c548707099871c629c35142f268" }
+mlibs.text = { git = "https://github.com/meng-engine/mlibs", rev = "79b79ecb01088c548707099871c629c35142f268" }
+mlibs.pipeline = { git = "https://github.com/meng-engine/mlibs", rev = "79b79ecb01088c548707099871c629c35142f268" }
+mlibs.i18n = { git = "https://github.com/meng-engine/mlibs", rev = "79b79ecb01088c548707099871c629c35142f268" }
+mlibs.compose = { git = "https://github.com/meng-engine/mlibs", rev = "79b79ecb01088c548707099871c629c35142f268" }  # the morphs' slot (and mrender's effects and mlibs.image's decoder, read at theirs)
 # A world drawn on the host's device and shown as it is (Services::device, add_device_picture).
-mlibs.rhi = { git = "https://github.com/meng-engine/mlibs", rev = "520892493aeafb232c926fd48020f79c12c6b4a3" }
-mrender = { git = "https://github.com/meng-engine/mrender", rev = "4d7c0be07042c55135a7a2af9b6f0a59587b205a" }
-"mrender.text" = { git = "https://github.com/meng-engine/mrender", rev = "4d7c0be07042c55135a7a2af9b6f0a59587b205a" }
-sunrisepeak.hanim = { git = "https://github.com/Sunrisepeak/hanim", rev = "03e974376ea0ecce2d51db7ed083dfdb05ebf524", default-features = false, features = ["engine"] }
-"sunrisepeak.hanim.visual" = { git = "https://github.com/Sunrisepeak/hanim", rev = "03e974376ea0ecce2d51db7ed083dfdb05ebf524" }
+mlibs.rhi = { git = "https://github.com/meng-engine/mlibs", rev = "79b79ecb01088c548707099871c629c35142f268" }
+mrender = { git = "https://github.com/meng-engine/mrender", rev = "74f8947e703347a2c9e1ba34d6f895ac2768b7f6" }
+"mrender.text" = { git = "https://github.com/meng-engine/mrender", rev = "74f8947e703347a2c9e1ba34d6f895ac2768b7f6" }
+sunrisepeak.hanim = { git = "https://github.com/Sunrisepeak/hanim", rev = "1dcccd1fcba1bf63dc41791780fcb7b8f31d24f1", default-features = false, features = ["engine"] }
+"sunrisepeak.hanim.visual" = { git = "https://github.com/Sunrisepeak/hanim", rev = "1dcccd1fcba1bf63dc41791780fcb7b8f31d24f1" }
 # What else a process holds for agents beside the interface (Services::add_subject): the kernel's Subject (D-173).
-meng.agent = { git = "https://github.com/meng-engine/magent", rev = "128bfacf1e7f2d4217e7d1846bfd10641ccb9c7e" }
+meng.agent = { git = "https://github.com/meng-engine/magent", rev = "253b22cf29efc1bc31fe3d88cc171c83502d2eda" }
 
 [feature-deps.semantic]
-meng.agent = { git = "https://github.com/meng-engine/magent", rev = "128bfacf1e7f2d4217e7d1846bfd10641ccb9c7e", features = ["session"] }  # meng.agent.session
-mlibs.unicode = { git = "https://github.com/meng-engine/mlibs", rev = "520892493aeafb232c926fd48020f79c12c6b4a3" }  # the characters a look's faces drew (their order)
+meng.agent = { git = "https://github.com/meng-engine/magent", rev = "253b22cf29efc1bc31fe3d88cc171c83502d2eda", features = ["session"] }  # meng.agent.session
+mlibs.unicode = { git = "https://github.com/meng-engine/mlibs", rev = "79b79ecb01088c548707099871c629c35142f268" }  # the characters a look's faces drew (their order)
 
 # `machine`: an animation state machine driven by signals (omui.hanim:machine).
 [feature-deps.hanim]
-sunrisepeak.hanim = { git = "https://github.com/Sunrisepeak/hanim", rev = "03e974376ea0ecce2d51db7ed083dfdb05ebf524", default-features = false, features = ["engine", "machine"] }
+sunrisepeak.hanim = { git = "https://github.com/Sunrisepeak/hanim", rev = "1dcccd1fcba1bf63dc41791780fcb7b8f31d24f1", default-features = false, features = ["engine", "machine"] }
 
 # A film's moments and its camera are the cut's (moment_at, framed).
 [feature-deps.film]
-sunrisepeak.hanim = { git = "https://github.com/Sunrisepeak/hanim", rev = "03e974376ea0ecce2d51db7ed083dfdb05ebf524", default-features = false, features = ["engine", "timeline"] }
+sunrisepeak.hanim = { git = "https://github.com/Sunrisepeak/hanim", rev = "1dcccd1fcba1bf63dc41791780fcb7b8f31d24f1", default-features = false, features = ["engine", "timeline"] }
 
 # The files of tests/<part>/ are one program, run a file at a time: one link of the closure for all of them.
 [test]
@@ -102,9 +101,9 @@ programs = "directory"
 features = ["hanim", "film"]
 
 [dev-dependencies]
-mlibs.text.harfbuzz = { git = "https://github.com/meng-engine/mlibs", rev = "520892493aeafb232c926fd48020f79c12c6b4a3" }  # the shaper its tests draw text with (mlibs.text's slot)
+mlibs.text.harfbuzz = { git = "https://github.com/meng-engine/mlibs", rev = "79b79ecb01088c548707099871c629c35142f268" }  # the shaper its tests draw text with (mlibs.text's slot)
 mcpplibs.mtest = "0.11.7"
-mlibs.cts = { git = "https://github.com/meng-engine/mlibs", rev = "520892493aeafb232c926fd48020f79c12c6b4a3" }
+mlibs.cts = { git = "https://github.com/meng-engine/mlibs", rev = "79b79ecb01088c548707099871c629c35142f268" }
 
 [workspace]
 members = [

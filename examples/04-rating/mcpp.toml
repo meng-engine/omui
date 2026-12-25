@@ -46,7 +46,7 @@ openlifa.openmui = { git = "https://github.com/openlifa/openmui", rev = "46f045e
 
 [dev-dependencies]
 mcpplibs.mtest = "0.11.7"
-mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "520892493aeafb232c926fd48020f79c12c6b4a3" }
+mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "79b79ecb01088c548707099871c629c35142f268" }
 omui.player = { path = "../../modules/player" }
 omui.lang.js = { path = "../../modules/lang/js" }
 omui.abi = { path = "../../modules/abi" }

@@ -45,8 +45,8 @@ cxx_runtime = "toolchain-coupled"
 [dependencies]
 mcpplibs.os = "0.4.23"
 mcpplibs.cmdline = "0.7.0"
-mlibs.json = { git = "https://github.com/meng-engine/mlibs", rev = "520892493aeafb232c926fd48020f79c12c6b4a3" }  # runtime.json and the manifest's snapshot read in place by its own scanner, --which quoted by it: no parser linked
-mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "520892493aeafb232c926fd48020f79c12c6b4a3" }  # mlibs.version: the installed runtimes compared (the one implementation)
+mlibs.json = { git = "https://github.com/meng-engine/mlibs", rev = "79b79ecb01088c548707099871c629c35142f268" }  # runtime.json and the manifest's snapshot read in place by its own scanner, --which quoted by it: no parser linked
+mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "79b79ecb01088c548707099871c629c35142f268" }  # mlibs.version: the installed runtimes compared (the one implementation)
 
 [dev-dependencies]
 mcpplibs.mtest = "0.11.7"
