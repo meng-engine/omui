@@ -27,13 +27,13 @@ cxxflags = ["-ffp-contract=off", "-fno-fast-math"]
 
 [dependencies]
 openlifa.openmui = { git = "https://github.com/openlifa/openmui", rev = "46f045e38c248f6da09bd2e28c86e11a7c929d92" }
-mlibs.expr = { git = "https://github.com/meng-engine/mlibs", rev = "af0b684dbcb24061cc04e163ede149a7930e8cdf" }  # the tree, its text and diagnostics (the world plan §5.4)
-mlibs.unicode = { git = "https://github.com/meng-engine/mlibs", rev = "af0b684dbcb24061cc04e163ede149a7930e8cdf" }
-sunrisepeak.hanim = { git = "https://github.com/Sunrisepeak/hanim", rev = "71c079e5df2b8611c75c07585e13be7964214ffb", default-features = false }
-mlibs.i18n = { git = "https://github.com/meng-engine/mlibs", rev = "af0b684dbcb24061cc04e163ede149a7930e8cdf" }
-mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "af0b684dbcb24061cc04e163ede149a7930e8cdf" }
+mlibs.expr = { git = "https://github.com/meng-engine/mlibs", rev = "a15636c0bdc9d97be95da82190aff742fd7f4e30" }  # the tree, its text and diagnostics (the world plan §5.4)
+mlibs.unicode = { git = "https://github.com/meng-engine/mlibs", rev = "a15636c0bdc9d97be95da82190aff742fd7f4e30" }
+sunrisepeak.hanim = { git = "https://github.com/Sunrisepeak/hanim", rev = "93cb0f85c72580682dd60956612c2cfdd5ee2efd", default-features = false }
+mlibs.i18n = { git = "https://github.com/meng-engine/mlibs", rev = "a15636c0bdc9d97be95da82190aff742fd7f4e30" }
+mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "a15636c0bdc9d97be95da82190aff742fd7f4e30" }
 
 [dev-dependencies]
 mcpplibs.mtest = "0.11.7"
-mlibs.math = { git = "https://github.com/meng-engine/mlibs", rev = "af0b684dbcb24061cc04e163ede149a7930e8cdf" }
-mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "af0b684dbcb24061cc04e163ede149a7930e8cdf" }
+mlibs.math = { git = "https://github.com/meng-engine/mlibs", rev = "a15636c0bdc9d97be95da82190aff742fd7f4e30" }
+mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "a15636c0bdc9d97be95da82190aff742fd7f4e30" }
