@@ -1,0 +1,50 @@
+# omui.ui.viewport — a 3D scene seen from an orbiting camera, with a grid, outlines and handles that move, turn or
+# scale what is chosen; every gesture one action of the person's. Contract-first: contract/scene_viewport.contract.xdef.ts
+# becomes the base, the builder, the stubs and the schema when it builds (omui.build.contracts).
+[package]
+namespace   = "omui.ui"
+name        = "viewport"
+version     = "0.1.0"
+description = "A 3D viewport: an mrender scene seen from an orbiting camera, a grid, outlines, handles that move, turn and scale, a click that names the object"
+license     = "Apache-2.0"
+repo        = "https://github.com/meng-engine/omui"
+
+[package.metadata.openmui]
+maturity = "preview"  # release plan §2.1: stable, preview or experimental (lint maturity)
+separate = "dependency: the 3D scene, the mesh pass and the overlays (mrender.scene, mesh, overlay) and mlibs.geom's projection, kept out of every application the base components make"
+kind = "component"
+agent = { part = "omui.agent" }
+
+[targets.openmui-ui-viewport]
+kind = "lib"
+
+[build]
+sources  = ["src/*.cppm", "src/*.cpp"]
+cxxflags = ["-O2", "-ffp-contract=off", "-fno-fast-math"]
+
+[dependencies]
+omui.core = { path = "../../../.", default-features = false, features = ["view"] }
+mrender = { git = "https://github.com/meng-engine/mrender", rev = "1ca5834f0179e89a52938f400b1a5f7900d90bf4" }
+"mrender.scene" = { git = "https://github.com/meng-engine/mrender", rev = "1ca5834f0179e89a52938f400b1a5f7900d90bf4" }
+"mrender.mesh" = { git = "https://github.com/meng-engine/mrender", rev = "1ca5834f0179e89a52938f400b1a5f7900d90bf4" }
+"mrender.overlay" = { git = "https://github.com/meng-engine/mrender", rev = "1ca5834f0179e89a52938f400b1a5f7900d90bf4" }
+"mrender.mesh.gpu" = { git = "https://github.com/meng-engine/mrender", rev = "1ca5834f0179e89a52938f400b1a5f7900d90bf4" }  # the picture on the host's device
+"mrender.overlay.gpu" = { git = "https://github.com/meng-engine/mrender", rev = "1ca5834f0179e89a52938f400b1a5f7900d90bf4" }  # and its grid
+mlibs.rhi = { git = "https://github.com/meng-engine/mlibs", rev = "be0aa312b283c04688712839196469b274e3573e" }
+mlibs.geom = { git = "https://github.com/meng-engine/mlibs", rev = "be0aa312b283c04688712839196469b274e3573e" }
+mlibs.math = { git = "https://github.com/meng-engine/mlibs", rev = "be0aa312b283c04688712839196469b274e3573e" }
+mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "be0aa312b283c04688712839196469b274e3573e" }  # mlibs.hash: the id's number
+omui.ui.base = { path = "../base" }
+
+[build-dependencies]
+omui.build = { path = "../../../tools/build", host-module = true }
+openlifa.openmui = { git = "https://github.com/openlifa/openmui", rev = "46f045e38c248f6da09bd2e28c86e11a7c929d92" }  # its registry/: what the contracts are generated against
+
+[dev-dependencies]
+mlibs.text.harfbuzz = { git = "https://github.com/meng-engine/mlibs", rev = "be0aa312b283c04688712839196469b274e3573e" }  # the shaper its tests draw text with (mlibs.text's slot)
+mcpplibs.mtest = "0.11.7"
+mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "be0aa312b283c04688712839196469b274e3573e" }
+omui.host.headless = { path = "../../host/headless" }
+omui.core = { path = "../../../." }
+omui.accessibility = { path = "../../accessibility" }  # the tree as a screen reader reads it
+mlibs.i18n.cldr = { git = "https://github.com/meng-engine/mlibs", rev = "be0aa312b283c04688712839196469b274e3573e" }

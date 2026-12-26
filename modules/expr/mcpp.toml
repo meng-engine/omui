@@ -1,0 +1,39 @@
+# omui.expr — the expression language of bindings (view-data-files §4,
+# registry/expr.toml): one AST, built by combinators in code and parsed from
+# CEL-compatible text in data files; evaluated synchronously by native code,
+# without side effects, always terminating, an error giving null and a
+# diagnostic, never an exception.
+[package]
+namespace   = "omui"
+name        = "expr"
+version     = "0.1.0"
+description = "openmui expressions evaluated: bindings over openmui values with the registry's functions"
+license     = "Apache-2.0"
+repo        = "https://github.com/meng-engine/omui"
+
+[package.metadata.openmui]
+maturity = "stable"  # release plan §2.1: stable, preview or experimental (lint maturity)
+separate = "library: expressions for views, themes and bindings"
+reexports = ["openlifa.openmui", "mlibs.expr"]  # what its interface re-exports (lint module-closure)
+kind = "runtime"
+agent = { library = "expressions evaluated: a function of the expression and its scope" }
+
+[targets.openmui-expr]
+kind = "lib"
+
+[build]
+sources  = ["src/*.cppm", "src/*.cpp"]
+cxxflags = ["-ffp-contract=off", "-fno-fast-math"]
+
+[dependencies]
+openlifa.openmui = { git = "https://github.com/openlifa/openmui", rev = "46f045e38c248f6da09bd2e28c86e11a7c929d92" }
+mlibs.expr = { git = "https://github.com/meng-engine/mlibs", rev = "be0aa312b283c04688712839196469b274e3573e" }  # the tree, its text and diagnostics (the world plan §5.4)
+mlibs.unicode = { git = "https://github.com/meng-engine/mlibs", rev = "be0aa312b283c04688712839196469b274e3573e" }
+sunrisepeak.hanim = { git = "https://github.com/Sunrisepeak/hanim", rev = "bbf7e99742503d58f1650ef1dbb2331f3310cf51", default-features = false }
+mlibs.i18n = { git = "https://github.com/meng-engine/mlibs", rev = "be0aa312b283c04688712839196469b274e3573e" }
+mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "be0aa312b283c04688712839196469b274e3573e" }
+
+[dev-dependencies]
+mcpplibs.mtest = "0.11.7"
+mlibs.math = { git = "https://github.com/meng-engine/mlibs", rev = "be0aa312b283c04688712839196469b274e3573e" }
+mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "be0aa312b283c04688712839196469b274e3573e" }
