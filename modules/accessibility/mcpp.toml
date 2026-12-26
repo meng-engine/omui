@@ -34,10 +34,10 @@ sources = ["src/*.cppm", "src/*.cpp"]
 
 [dependencies]
 omui.core = { path = "../../." }
-mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "6bf546f2a20e7556631d6d781df2edf2f42ca700" }
-mlibs.compose = { git = "https://github.com/meng-engine/mlibs", rev = "6bf546f2a20e7556631d6d781df2edf2f42ca700" }  # the slot a platform's service is installed at
+mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "40dc29a663c06b24a0fccced62d62155fff4944c" }
+mlibs.compose = { git = "https://github.com/meng-engine/mlibs", rev = "40dc29a663c06b24a0fccced62d62155fff4944c" }  # the slot a platform's service is installed at
 
 [dev-dependencies]
-mlibs.text.harfbuzz = { git = "https://github.com/meng-engine/mlibs", rev = "6bf546f2a20e7556631d6d781df2edf2f42ca700" }  # the shaper its tests draw text with (mlibs.text's slot)
+mlibs.text.harfbuzz = { git = "https://github.com/meng-engine/mlibs", rev = "40dc29a663c06b24a0fccced62d62155fff4944c" }  # the shaper its tests draw text with (mlibs.text's slot)
 mcpplibs.mtest = "0.11.7"
-mlibs.cts = { git = "https://github.com/meng-engine/mlibs", rev = "6bf546f2a20e7556631d6d781df2edf2f42ca700" }  # the slot contract (slot_test)
+mlibs.cts = { git = "https://github.com/meng-engine/mlibs", rev = "40dc29a663c06b24a0fccced62d62155fff4944c" }  # the slot contract (slot_test)

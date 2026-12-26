@@ -38,4 +38,4 @@ sources = ["src/*.cppm", "src/*/*.cppm", "src/*/*.cpp"]
 [dependencies]
 omui.gen = { path = "../../apps/omui-gen", tools = ["omui-gen"], reexport = true }
 # The foundation's build plugins (D-231): the shared plumbing and plain data files carried (xdef embed).
-mlibs.build = { git = "https://github.com/meng-engine/mlibs", rev = "6bf546f2a20e7556631d6d781df2edf2f42ca700", reexport = true }
+mlibs.build = { git = "https://github.com/meng-engine/mlibs", rev = "40dc29a663c06b24a0fccced62d62155fff4944c", reexport = true }
