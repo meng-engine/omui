@@ -28,21 +28,21 @@ sources = ["src/*.cppm", "src/*.cpp"]
 
 [dependencies]
 omui.host.sdl3 = { path = ".." }
-mlibs.compose = { git = "https://github.com/meng-engine/mlibs", rev = "40dc29a663c06b24a0fccced62d62155fff4944c" }
-mlibs.rhi = { git = "https://github.com/meng-engine/mlibs", rev = "40dc29a663c06b24a0fccced62d62155fff4944c" }
-"mrender.rhi.sdl" = { git = "https://github.com/meng-engine/mrender", rev = "09bcac18bc4c0b97ebecfbb0ab1744a2e839711e" }
-"mrender.frame" = { git = "https://github.com/meng-engine/mrender", rev = "09bcac18bc4c0b97ebecfbb0ab1744a2e839711e" }
-mrender = { git = "https://github.com/meng-engine/mrender", rev = "09bcac18bc4c0b97ebecfbb0ab1744a2e839711e" }  # the formats its shaders are compiled to
-"mrender.effect" = { git = "https://github.com/meng-engine/mrender", rev = "09bcac18bc4c0b97ebecfbb0ab1744a2e839711e" }  # a program's effect files, which the GPU renderer draws
-mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "40dc29a663c06b24a0fccced62d62155fff4944c" }     # mlibs.trace: the renderer's making, a span of its own
+mlibs.compose = { git = "https://github.com/meng-engine/mlibs", rev = "be0aa312b283c04688712839196469b274e3573e" }
+mlibs.rhi = { git = "https://github.com/meng-engine/mlibs", rev = "be0aa312b283c04688712839196469b274e3573e" }
+"mrender.rhi.sdl" = { git = "https://github.com/meng-engine/mrender", rev = "1ca5834f0179e89a52938f400b1a5f7900d90bf4" }
+"mrender.frame" = { git = "https://github.com/meng-engine/mrender", rev = "1ca5834f0179e89a52938f400b1a5f7900d90bf4" }
+mrender = { git = "https://github.com/meng-engine/mrender", rev = "1ca5834f0179e89a52938f400b1a5f7900d90bf4" }  # the formats its shaders are compiled to
+"mrender.effect" = { git = "https://github.com/meng-engine/mrender", rev = "1ca5834f0179e89a52938f400b1a5f7900d90bf4" }  # a program's effect files, which the GPU renderer draws
+mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "be0aa312b283c04688712839196469b274e3573e" }     # mlibs.trace: the renderer's making, a span of its own
 
 [dev-dependencies]
-"mlibs.text.harfbuzz" = { git = "https://github.com/meng-engine/mlibs", rev = "40dc29a663c06b24a0fccced62d62155fff4944c" }  # the shaper its tests draw text with (mlibs.text's slot)
+"mlibs.text.harfbuzz" = { git = "https://github.com/meng-engine/mlibs", rev = "be0aa312b283c04688712839196469b274e3573e" }  # the shaper its tests draw text with (mlibs.text's slot)
 mcpplibs.mtest = "0.11.7"
 mcpplibs.os    = "0.4.24"
 omui.ui.base = { path = "../../../components/base" }  # a button in the first frame
 mcpplibs.mwrap.sdl3 = "3.4.18.2"  # the framed window's drive reads the window SDL made
-mlibs.image = { git = "https://github.com/meng-engine/mlibs", rev = "40dc29a663c06b24a0fccced62d62155fff4944c" }  # its pictures
-omui.ui.viewport = { path = "../../../components/viewport" }  # the 3D viewport on the device and its frame rate on a real display (OM4)
-mrender.mesh = { git = "https://github.com/meng-engine/mrender", rev = "09bcac18bc4c0b97ebecfbb0ab1744a2e839711e" }  # the reference the viewport's picture on the device is held to
-mlibs.text = { git = "https://github.com/meng-engine/mlibs", rev = "40dc29a663c06b24a0fccced62d62155fff4944c" }   # the hosts' fonts
+mlibs.image = { git = "https://github.com/meng-engine/mlibs", rev = "be0aa312b283c04688712839196469b274e3573e" }  # its pictures
+omui.ui.viewport = { path = "../../../components/viewport" }  # the 3D viewport on the device (OM4)
+mrender.mesh = { git = "https://github.com/meng-engine/mrender", rev = "1ca5834f0179e89a52938f400b1a5f7900d90bf4" }  # the reference the viewport's picture on the device is held to
+mlibs.text = { git = "https://github.com/meng-engine/mlibs", rev = "be0aa312b283c04688712839196469b274e3573e" }   # the hosts' fonts

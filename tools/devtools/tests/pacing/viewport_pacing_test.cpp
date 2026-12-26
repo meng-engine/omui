@@ -1,8 +1,9 @@
 // The 3D viewport on a real display (OM4; D-187): a scene of forty objects with the chosen one's handles, orbited every
 // frame, in a window of 960 × 540 logical pixels on the machine's GPU. Asked for by OMUI_REAL_WINDOW_AT=x,y (screen 2,
 // HDMI-0 at 120 Hz: 0,1185 here, with the system's video driver in OMUI_GPU_VIDEO_DRIVER); skipped without it. Two runs.
-// Paced (vsync, a demand for the display's rate): the frames' gate (D-402: the average, the 1% low, the 0.1% low) — the
-// device's time counts here, a frame it is late with is a missed refresh. Free (no vsync, no
+// Paced (vsync, a demand for the display's rate): the frames' gate (D-402: the average, the 1% low, the 0.1% low), by the
+// times at which the X server had each new picture (closing design §3.2; the times at which presenting returned are
+// printed beside, a diagnosis) — the device's time counts here, a frame it is late with is a missed refresh. Free (no vsync, no
 // demand, a frame as soon as the last is done, each waited for on the device): a step's p99 within the 8.3 ms of D-187 —
 // what the thread does for a frame (the picture's passes, the overlay, the list, the encoding) and then the device's
 // drawing, one after the other: more than a window's frame, which does the two at once. And a zoom (D-415): from forty
@@ -14,6 +15,7 @@ import mlibs.text.harfbuzz;
 import mcpplibs.os;
 import omui.host.sdl3;
 import omui.host.sdl3.gpu;
+import omui.devtools.x11;
 import omui.ui.viewport;
 import mlibs.testing;
 import mcpplibs.mtest;
@@ -48,7 +50,7 @@ Value forty() {
 
 }  // namespace
 
-static UTest cases{"host.sdl3.gpu.viewport", [] {
+static UTest cases{"devtools.pacing.viewport", resource{"machine"}, [] {
     "on a real display (OMUI_REAL_WINDOW_AT): the viewport orbited every frame holds the display's rate, and a frame's own work is at most 8.3 ms at p99"_test = [] {
         namespace os = mcpplibs::os;
         const auto at = os::env::get("OMUI_REAL_WINDOW_AT");
@@ -64,6 +66,7 @@ static UTest cases{"host.sdl3.gpu.viewport", [] {
         host::sdl3::gpu::install();
         struct Run {
             std::vector<double> steps, intervals;
+            std::expected<std::vector<std::vector<double>>, std::string> seen = std::unexpected("not watched");
             bool                gpu = false;
         };
         const auto run = [&](bool paced, bool zoomed = false) {
@@ -105,6 +108,8 @@ static UTest cases{"host.sdl3.gpu.viewport", [] {
             }
             expect(d.main().gpu()) << "drawn by the GPU";
             out.gpu = d.main().gpu();
+            std::expected<devtools::x11::Shown, std::string> watch = std::unexpected("not watched");
+            bool watched = false;
             std::size_t shown = d.main().frames_shown();
             std::chrono::steady_clock::time_point last{};
             const auto begun = std::chrono::steady_clock::now();
@@ -114,6 +119,11 @@ static UTest cases{"host.sdl3.gpu.viewport", [] {
                 if (!d.step(paced)) break;
                 const auto now = std::chrono::steady_clock::now();
                 if (std::chrono::duration<double>(now - begun).count() < 0.5) continue;
+                if (paced && !watched) {  // both series begin here
+                    watched = true, watch = devtools::x11::Shown::start();
+                    shown = d.main().frames_shown();
+                    continue;
+                }
                 out.steps.push_back(std::chrono::duration<double, std::milli>(now - before).count());
                 if (d.main().frames_shown() != shown) {
                     if (last.time_since_epoch().count() != 0) out.intervals.push_back(std::chrono::duration<double, std::milli>(now - last).count());
@@ -121,13 +131,19 @@ static UTest cases{"host.sdl3.gpu.viewport", [] {
                     last = now;
                 }
             }
+            if (watch) out.seen = watch->stop();
+            else out.seen = std::unexpected(watch.error());
             return out;
         };
         for (const bool zoomed : {false, true}) {
         const Run paced = run(true, zoomed);
-        const mlibs::stats::Pacing shown = mlibs::stats::pacing(paced.intervals, hz);
-        std::println("  viewport, 40 objects, {} each frame, paced, {}: {}", zoomed ? "zoomed" : "orbited", paced.gpu ? "the GPU" : "the CPU", shown.text());
-        for (const std::string& wrong : shown.wrong()) expect(false) << wrong;
+        std::println("  viewport, 40 objects, {} each frame, paced, {}; presenting returned: {}", zoomed ? "zoomed" : "orbited", paced.gpu ? "the GPU" : "the CPU", mlibs::stats::pacing(paced.intervals, hz).text());
+        expect(paced.seen.has_value() && paced.seen->size() == 1u) << "the window's pictures seen from outside: " << (paced.seen ? std::format("{} windows", paced.seen->size()) : paced.seen.error());
+        if (paced.seen && paced.seen->size() == 1u) {
+            const mlibs::stats::Pacing shown = mlibs::stats::pacing(paced.seen->front(), hz);
+            std::println("    as the X server had them: {}", shown.text());
+            for (const std::string& wrong : shown.wrong()) expect(false) << wrong;
+        }
         const Run free = run(false, zoomed);
         const mlibs::stats::Summary work = mlibs::stats::summary(free.steps);
         std::println("  viewport, 40 objects, {} each frame, free, {}: {} frames, a frame's work p50 {:.2f} p99 {:.2f} max {:.2f} ms", zoomed ? "zoomed" : "orbited", free.gpu ? "the GPU" : "the CPU", work.count, work.p50, work.p99, work.max);

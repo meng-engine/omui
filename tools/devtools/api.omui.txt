@@ -324,6 +324,7 @@ namespace omui::devtools::x11 {
     [[nodiscard]] std::expected<std::uint32_t, std::string> top_level(std::uint32_t window);
     [[nodiscard]] std::expected<std::vector<std::uint32_t>, std::string> children(std::uint32_t window);
     [[nodiscard]] std::expected<std::uint32_t, std::string> window_of(std::uint64_t process);
+    [[nodiscard]] std::expected<std::vector<std::uint32_t>, std::string> windows_of(std::uint64_t process);
     struct Pointer {
       std::int32_t x = 0, y = 0;
       std::uint32_t over = 0;
@@ -342,11 +343,21 @@ namespace omui::devtools::x11 {
     [[nodiscard]] std::expected<void, std::string> move(std::uint32_t window, std::int32_t x, std::int32_t y);
     [[nodiscard]] std::expected<std::uint64_t, std::string> process_of(std::uint32_t window);
     [[nodiscard]] std::expected<std::string, std::string> class_of(std::uint32_t window);
+    [[nodiscard]] std::expected<std::string, std::string> title_of(std::uint32_t window);
     [[nodiscard]] std::expected<void, std::string> resize(std::uint32_t window, std::int32_t width, std::int32_t height);
     [[nodiscard]] std::expected<void, std::string> pointer(std::int32_t x, std::int32_t y);
     [[nodiscard]] std::expected<void, std::string> button(bool down);
     [[nodiscard]] std::expected<void, std::string> wheel(bool down);
     [[nodiscard]] std::expected<void, std::string> sync();
+  };
+  class Shown {
+    [[nodiscard]] static std::expected<Shown, std::string> start(std::optional<std::uint64_t> process = {…});
+    Shown(Shown&&) noexcept;
+    Shown& operator=(Shown&&) noexcept;
+    ~Shown();
+    static constexpr std::chrono::milliseconds piece{…};
+    static constexpr std::chrono::milliseconds quiet{…};
+    [[nodiscard]] std::expected<std::vector<std::vector<double>>, std::string> stop();
   };
   [[nodiscard]] std::uint64_t hash(std::span<const std::uint32_t> pixels) noexcept;
   [[nodiscard]] bool uniform(std::span<const std::uint32_t> pixels) noexcept;

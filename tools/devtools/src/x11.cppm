@@ -96,6 +96,9 @@ public:
     // The biggest window (at least 64 × 64) a process says is its (_NET_WM_PID), at the top or in
     // a window manager's frame there; 0 when it has none.
     [[nodiscard]] std::expected<std::uint32_t, std::string> window_of(std::uint64_t process);
+    // All of them, from the left of the screen to the right.
+    [[nodiscard]] std::expected<std::vector<std::uint32_t>, std::string>
+    windows_of(std::uint64_t process);
     // Where the pointer is on the screen, the root's child under it (0: none) and the buttons held
     // (bit 0: the first, bit 1: the second, bit 2: the third; a wheel's notches are not held).
     struct Pointer {
@@ -137,6 +140,8 @@ public:
     // The class a window says it is of (WM_CLASS's second name), empty where it says none: a program whose window names no
     // process, or that opens it from a process of its own, is known by it.
     [[nodiscard]] std::expected<std::string, std::string> class_of(std::uint32_t window);
+    // The title a window has for the desktop (_NET_WM_NAME, UTF-8), empty where it has none.
+    [[nodiscard]] std::expected<std::string, std::string> title_of(std::uint32_t window);
     // A window's size set (no window manager: the server does it).
     [[nodiscard]] std::expected<void, std::string> resize(std::uint32_t window, std::int32_t width,
                                                           std::int32_t height);
@@ -150,6 +155,30 @@ public:
     [[nodiscard]] std::expected<void, std::string> sync();
 private:
     Display();
+    struct State;
+    std::unique_ptr<State> state_;
+};
+
+// When windows were given new pictures, as the X server tells it (DAMAGE): a connection and a thread of its own beside
+// whatever draws, from start() to stop(). Frames are judged by it (closing design §3.2), whatever the program's own
+// clock says of its presenting.
+class Shown {
+public:
+    // The drawings into a process's windows (this one's, when none is named) watched on the session's display ($DISPLAY).
+    [[nodiscard]] static std::expected<Shown, std::string> start(std::optional<std::uint64_t> process = {});
+    Shown(Shown&&) noexcept;
+    Shown& operator=(Shown&&) noexcept;
+    ~Shown();
+    // Between two drawings less than this apart is one picture, drawn in pieces.
+    static constexpr std::chrono::milliseconds piece{1};
+    // The longest a window may go without a picture at the beginning or the end of the watching.
+    static constexpr std::chrono::milliseconds quiet{100};
+    // For each window, from the left of the screen to the right, the milliseconds from each picture to the next. Why not,
+    // where the watching ended early, or where a window had no picture for longer than `quiet` at the beginning or the end
+    // (a stall there, or another window over it: no interval shows it).
+    [[nodiscard]] std::expected<std::vector<std::vector<double>>, std::string> stop();
+private:
+    Shown();
     struct State;
     std::unique_ptr<State> state_;
 };

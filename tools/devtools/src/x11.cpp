@@ -405,14 +405,25 @@ std::expected<std::vector<std::uint32_t>, std::string> Display::children(std::ui
 }
 
 std::expected<std::uint32_t, std::string> Display::window_of(std::uint64_t process) {
+    auto windows = windows_of(process);
+    if (!windows)
+        return std::unexpected(windows.error());
+    std::uint32_t found = 0;
+    std::int64_t biggest = 0;
+    for (const std::uint32_t window : *windows)
+        if (const auto place = geometry(window); place && std::int64_t{place->width} * place->height > biggest)
+            biggest = std::int64_t{place->width} * place->height, found = window;
+    return found;
+}
+
+std::expected<std::vector<std::uint32_t>, std::string> Display::windows_of(std::uint64_t process) {
     if (!state_->wm_pid) {
         auto pid = state_->atom("_NET_WM_PID");
         if (!pid)
             return std::unexpected(pid.error());
         state_->wm_pid = *pid;
     }
-    std::uint32_t found = 0;
-    std::int64_t biggest = 0;
+    std::vector<std::pair<std::int32_t, std::uint32_t>> found;  // each one's left edge on the screen
     const auto consider = [&](std::uint32_t window) {
         const auto owner = process_of(window);
         if (!owner || *owner != process)
@@ -420,9 +431,8 @@ std::expected<std::uint32_t, std::string> Display::window_of(std::uint64_t proce
         const auto place = geometry(window);
         if (!place || place->width < 64 || place->height < 64)
             return false;
-        const std::int64_t area = std::int64_t{place->width} * place->height;
-        if (area > biggest)
-            biggest = area, found = window;
+        const auto corner = origin(window);
+        found.emplace_back(corner ? (*corner)[0] : 0, window);
         return true;
     };
     auto tops = children(state_->root);
@@ -435,7 +445,8 @@ std::expected<std::uint32_t, std::string> Display::window_of(std::uint64_t proce
             for (const std::uint32_t child : *inside)
                 (void)consider(child);
     }
-    return found;
+    std::ranges::stable_sort(found, {}, &std::pair<std::int32_t, std::uint32_t>::first);
+    return found | std::views::values | std::ranges::to<std::vector>();
 }
 
 std::expected<Display::Pointer, std::string> Display::where_pointer() {
@@ -757,6 +768,18 @@ std::expected<std::uint64_t, std::string> Display::process_of(std::uint32_t wind
     return std::uint64_t{u32_at(*answer, 32)};
 }
 
+std::expected<std::string, std::string> Display::title_of(std::uint32_t window) {
+    const auto name = state_->atom("_NET_WM_NAME");
+    if (!name)
+        return std::unexpected(name.error());
+    constexpr std::uint32_t any_type = 0, words = 256;
+    auto answer = state_->ask(Request(get_property, 0).u32(window).u32(*name).u32(any_type).u32(0).u32(words).done());
+    if (!answer)
+        return std::unexpected(answer.error());
+    const std::size_t length = static_cast<std::uint8_t>((*answer)[1]) == 8 ? u32_at(*answer, 16) : 0;
+    return answer->substr(32, std::min(length, answer->size() - 32));
+}
+
 std::expected<std::string, std::string> Display::class_of(std::uint32_t window) {
     constexpr std::uint32_t wm_class = 67, string = 31;  // both predefined
     auto answer = state_->ask(Request(get_property, 0).u32(window).u32(wm_class).u32(string).u32(0).u32(64).done());
@@ -851,6 +874,97 @@ std::expected<void, std::string> Display::sync() {
     if (!answer)
         return std::unexpected(answer.error());
     return {};
+}
+
+struct Shown::State {
+    std::vector<std::uint32_t> windows;
+    std::vector<std::vector<Clock::time_point>> pictures;
+    std::optional<std::string> wrong;
+    Clock::time_point begun;
+    std::atomic<Clock::rep> until{std::numeric_limits<Clock::rep>::max()};  // when stop() was called
+    std::jthread reader;
+};
+
+Shown::Shown() : state_(std::make_unique<State>()) {}
+Shown::Shown(Shown&&) noexcept = default;
+Shown& Shown::operator=(Shown&&) noexcept = default;
+Shown::~Shown() = default;
+
+std::expected<Shown, std::string> Shown::start(std::optional<std::uint64_t> process) {
+    const auto named = mcpplibs::os::env::get("DISPLAY");
+    int number = 0;
+    if (!named || !named->starts_with(':') ||
+        std::from_chars(named->data() + 1, named->data() + named->size(), number).ec != std::errc{})
+        return std::unexpected("no display of this machine's ($DISPLAY) to watch");
+    if (!process) {
+        const auto self = mcpplibs::os::process::self();
+        if (!self)
+            return std::unexpected(self.error().message());
+        process = self->id;
+    }
+    auto display = Display::open(number);
+    if (!display)
+        return std::unexpected(display.error());
+    if (auto watching = display->watch(false); !watching)
+        return std::unexpected(watching.error());
+    auto windows = display->windows_of(*process);
+    if (!windows)
+        return std::unexpected(windows.error());
+    if (windows->empty())
+        return std::unexpected(std::format("process {} has no window on display :{}", *process, number));
+    for (const std::uint32_t window : *windows)
+        if (auto told = display->damage(window); !told)
+            return std::unexpected(told.error());
+    Shown out;
+    State& state = *out.state_;
+    state.windows = std::move(*windows);
+    state.pictures.resize(state.windows.size());
+    state.begun = Clock::now();
+    state.reader = std::jthread([&state, display = std::move(*display)](std::stop_token stopping) mutable {
+        while (!stopping.stop_requested()) {
+            auto event = display.next(std::chrono::milliseconds{50});
+            if (!event) {
+                state.wrong = event.error();
+                return;
+            }
+            if (!*event || (*event)->kind != Event::Kind::damaged ||
+                (*event)->at.time_since_epoch().count() > state.until)
+                continue;
+            const auto which = std::ranges::find(state.windows, (*event)->window);
+            if (which == state.windows.end())
+                continue;
+            auto& pictures = state.pictures[static_cast<std::size_t>(which - state.windows.begin())];
+            if (pictures.empty() || (*event)->at - pictures.back() >= piece)
+                pictures.push_back((*event)->at);
+        }
+    });
+    return out;
+}
+
+std::expected<std::vector<std::vector<double>>, std::string> Shown::stop() {
+    State& state = *state_;
+    const auto ended = Clock::now();
+    state.until = ended.time_since_epoch().count();
+    state.reader.request_stop();
+    if (state.reader.joinable())
+        state.reader.join();
+    if (state.wrong)
+        return std::unexpected(*state.wrong);
+    const auto milliseconds = [](Clock::duration between) { return std::chrono::duration<double, std::milli>(between).count(); };
+    std::vector<std::vector<double>> out;
+    for (std::size_t window = 0; window < state.pictures.size(); ++window) {
+        const auto& pictures = state.pictures[window];
+        if (pictures.empty())
+            return std::unexpected(std::format("window {} was given no picture in {:.0f} ms", window, milliseconds(ended - state.begun)));
+        if (pictures.front() - state.begun > quiet)
+            return std::unexpected(std::format("window {} was given no picture for the first {:.0f} ms", window, milliseconds(pictures.front() - state.begun)));
+        if (ended - pictures.back() > quiet)
+            return std::unexpected(std::format("window {} was given no picture for the last {:.0f} ms", window, milliseconds(ended - pictures.back())));
+        auto& between = out.emplace_back();
+        for (std::size_t picture = 1; picture < pictures.size(); ++picture)
+            between.push_back(milliseconds(pictures[picture] - pictures[picture - 1]));
+    }
+    return out;
 }
 
 std::optional<std::string> cookie(std::string_view xauthority, int number,
