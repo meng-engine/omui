@@ -34,9 +34,9 @@ omui.core = { path = "../../." }
 # The native modules' catalogue, for the API an application describes (:api).
 omui.native = { path = "../native" }
 mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "e05e0be3d5a55177f33a4b91c75a191fce3cbcfc" }
-"meng.agent.control" = { git = "https://github.com/meng-engine/magent", rev = "d0e256c88a3e2c2d3e8d884adfdee6a5f926d88a" }
+"meng.agent.control" = { git = "https://github.com/meng-engine/magent", rev = "ea4abe8e50682e04c76206b5c6544b03387c8071" }
 # The endpoint (where agents find a program and talk to it) is the agent kernel's (D-173).
-meng.agent = { git = "https://github.com/meng-engine/magent", rev = "d0e256c88a3e2c2d3e8d884adfdee6a5f926d88a" }
+meng.agent = { git = "https://github.com/meng-engine/magent", rev = "ea4abe8e50682e04c76206b5c6544b03387c8071" }
 mlibs.compose = { git = "https://github.com/meng-engine/mlibs", rev = "e05e0be3d5a55177f33a4b91c75a191fce3cbcfc" }  # the slot its endpoint and captures are installed at (:service)
 # :subject — the interface among a process's subjects: the kernel's requests (openas actors) read and its records written.
 mlibs.json = { git = "https://github.com/meng-engine/mlibs", rev = "e05e0be3d5a55177f33a4b91c75a191fce3cbcfc" }
@@ -44,7 +44,7 @@ openlifa.openas = "0.2.8"
 mlibs.pipeline = { git = "https://github.com/meng-engine/mlibs", rev = "e05e0be3d5a55177f33a4b91c75a191fce3cbcfc" }
 # `capture` as SVG (vector_capture): the display list written by mrender, its
 # islands' pixels encoded as PNG.
-mrender = { git = "https://github.com/meng-engine/mrender", rev = "f315a4844647579c7f6ac59a633bc9cc7ce58276" }
+mrender = { git = "https://github.com/meng-engine/mrender", rev = "1df5ceca9aa39011e22cb8237bd4fad15e38b6db" }
 mlibs.image = { git = "https://github.com/meng-engine/mlibs", rev = "e05e0be3d5a55177f33a4b91c75a191fce3cbcfc" }
 mcpplibs.os      = "0.4.27"
 

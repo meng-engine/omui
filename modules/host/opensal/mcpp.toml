@@ -29,11 +29,11 @@ sources = ["src/*.cppm", "src/*.cpp"]
 omui.host.desktop = { path = "../desktop" }
 omui.agent = { path = "../../agent" }  # who reads the program is brought to its endpoint
 omui.core = { path = "../../../." }
-mrender = { git = "https://github.com/meng-engine/mrender", rev = "f315a4844647579c7f6ac59a633bc9cc7ce58276" }
+mrender = { git = "https://github.com/meng-engine/mrender", rev = "1df5ceca9aa39011e22cb8237bd4fad15e38b6db" }
 mlibs.compose = { git = "https://github.com/meng-engine/mlibs", rev = "e05e0be3d5a55177f33a4b91c75a191fce3cbcfc" }
 mlibs.rhi = { git = "https://github.com/meng-engine/mlibs", rev = "e05e0be3d5a55177f33a4b91c75a191fce3cbcfc" }  # a device claims its windows (rhi::Target)
 mcpplibs.os       = "0.4.27"
-osal.client       = { git = "https://github.com/luban-os/osal.git", rev = "9d35fe1f081c84efc6066d310fdc8d20a00ab2f6" }
+osal.client       = { git = "https://github.com/luban-os/osal.git", rev = "f5fcbb7001b585b4368af60cc00663f4ebc98d95" }
 openlifa.openas   = "0.2.8"
 openlifa.openhal  = "0.7.0"
 openhal.link      = { git = "https://github.com/luban-os/ohal.git", rev = "6fcd6271e9f01c89707b04a9262df8fdba08cfae" }
@@ -46,6 +46,6 @@ programs = "directory"  # tests/opensal/: one program, each file run and filtere
 omui.host.desktop.cts = { path = "../desktop/cts" }
 "mlibs.text" = { git = "https://github.com/meng-engine/mlibs", rev = "e05e0be3d5a55177f33a4b91c75a191fce3cbcfc" }
 mlibs.text.harfbuzz = { git = "https://github.com/meng-engine/mlibs", rev = "e05e0be3d5a55177f33a4b91c75a191fce3cbcfc" }  # the shaper its tests draw text with (mlibs.text's slot)
-osal.headless     = { git = "https://github.com/luban-os/osal.git", rev = "9d35fe1f081c84efc6066d310fdc8d20a00ab2f6" }
-osal.server       = { git = "https://github.com/luban-os/osal.git", rev = "9d35fe1f081c84efc6066d310fdc8d20a00ab2f6" }
+osal.headless     = { git = "https://github.com/luban-os/osal.git", rev = "f5fcbb7001b585b4368af60cc00663f4ebc98d95" }
+osal.server       = { git = "https://github.com/luban-os/osal.git", rev = "f5fcbb7001b585b4368af60cc00663f4ebc98d95" }
 mcpplibs.mtest    = "0.11.7"

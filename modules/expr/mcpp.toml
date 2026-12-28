@@ -29,7 +29,7 @@ cxxflags = ["-ffp-contract=off", "-fno-fast-math"]
 openlifa.openmui = { git = "https://github.com/openlifa/openmui", rev = "46f045e38c248f6da09bd2e28c86e11a7c929d92" }
 mlibs.expr = { git = "https://github.com/meng-engine/mlibs", rev = "e05e0be3d5a55177f33a4b91c75a191fce3cbcfc" }  # the tree, its text and diagnostics (the world plan §5.4)
 mlibs.unicode = { git = "https://github.com/meng-engine/mlibs", rev = "e05e0be3d5a55177f33a4b91c75a191fce3cbcfc" }
-sunrisepeak.hanim = { git = "https://github.com/Sunrisepeak/hanim", rev = "a2a3ba853ea67b4c290bbc334715150ed20482e1", default-features = false }
+sunrisepeak.hanim = { git = "https://github.com/Sunrisepeak/hanim", rev = "e151f2f32e7fa6563259818fda95b6251378c494", default-features = false }
 mlibs.i18n = { git = "https://github.com/meng-engine/mlibs", rev = "e05e0be3d5a55177f33a4b91c75a191fce3cbcfc" }
 mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "e05e0be3d5a55177f33a4b91c75a191fce3cbcfc" }
 

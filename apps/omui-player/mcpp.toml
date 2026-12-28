@@ -60,7 +60,7 @@ sources = ["src/web/*.cpp"]
 omui.sdk = { path = "../../modules/sdk" }
 omui.ui.base = { path = "../../modules/components/base", reexport = true }  # what a derived registry names (closure, B7b)
 omui.player = { path = "../../modules/player" }
-meng.agent = { git = "https://github.com/meng-engine/magent", rev = "d0e256c88a3e2c2d3e8d884adfdee6a5f926d88a" }  # a replay read to be filmed (film_replay)
+meng.agent = { git = "https://github.com/meng-engine/magent", rev = "ea4abe8e50682e04c76206b5c6544b03387c8071" }  # a replay read to be filmed (film_replay)
 omui.abi = { path = "../../modules/abi" }  # the specification's version a runtime says it implements (--runtime)
 omui.lang.js = { path = "../../modules/lang/js" }
 omui.ui.markdown = { path = "../../modules/components/markdown", reexport = true }  # a derived registry may name it (B7b)
@@ -68,7 +68,7 @@ omui.native = { path = "../../modules/native", reexport = true }  # with its mod
 omui.theme = { path = "../../modules/theme" }  # with its packs
 omui.host.headless = { path = "../../modules/host/headless" }  # a show's film is drawn on it (film_show)
 omui.core = { path = "../../.", default-features = false, features = ["film"] }  # a replay's film, drawn by a cut (omui.film)
-sunrisepeak.hanim = { git = "https://github.com/Sunrisepeak/hanim", rev = "a2a3ba853ea67b4c290bbc334715150ed20482e1", default-features = false, features = ["timeline"] }  # a show's rate and length (film_show)
+sunrisepeak.hanim = { git = "https://github.com/Sunrisepeak/hanim", rev = "e151f2f32e7fa6563259818fda95b6251378c494", default-features = false, features = ["timeline"] }  # a show's rate and length (film_show)
 mlibs.json = { git = "https://github.com/meng-engine/mlibs", rev = "e05e0be3d5a55177f33a4b91c75a191fce3cbcfc" }  # the manifest's declaration, read as JSON
 mcpplibs.os = "0.4.27"
 mcpplibs.cmdline = "0.7.0"

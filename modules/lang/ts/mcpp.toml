@@ -39,7 +39,7 @@ sources = ["src/native/web/*.cpp"]
 mlibs.ts = { git = "https://github.com/meng-engine/mlibs", rev = "e05e0be3d5a55177f33a4b91c75a191fce3cbcfc" }  # the tool kernel's TypeScript: blanking, evaluation
 mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "e05e0be3d5a55177f33a4b91c75a191fce3cbcfc" }  # mlibs.error: why a call cannot be edited
 mcpplibs.os = "0.4.27"  # a data file read as every platform reads one
-sunrisepeak.hanim = { git = "https://github.com/Sunrisepeak/hanim", rev = "a2a3ba853ea67b4c290bbc334715150ed20482e1", default-features = false, features = ["timeline"] }  # "hanim/define": its kinds
+sunrisepeak.hanim = { git = "https://github.com/Sunrisepeak/hanim", rev = "e151f2f32e7fa6563259818fda95b6251378c494", default-features = false, features = ["timeline"] }  # "hanim/define": its kinds
 
 [dev-dependencies]
 # Tests are mtest's (D-147).
