@@ -2,6 +2,7 @@
 // person's hands upon them; and an application upon it, from its view to what a person sees.
 import std;
 import mcpplibs.mtest;
+import meng.agent;
 import mlibs.text;
 import mlibs.text.harfbuzz;
 import omui.agent;
@@ -175,25 +176,27 @@ static UTest cases{"host.opensal", [] {
         expect(fatal(until([&] { return person().readers->speaks().protocol == "openmui.tree@0.1"; })));
         auto brought = person().readers->bring("agent:ada", opensal::surface::May::read);
         expect(fatal(brought.has_value())) << (brought ? "" : brought.error());
-        // A request and its records, up to the result.
-        std::string heard;
-        const auto asks = [&](std::string_view line) {
+        // Asked as whoever passes requests on asks (meng.agent's Exchange): each answer is known by its number.
+        meng::agent::Exchange exchange;
+        std::string           heard;
+        const auto            asks = [&](std::string_view request) {
             heard.clear();
             std::atomic<bool> done = false;
-            (void)(*brought)->send(std::as_bytes(std::span(line)));
+            const auto        line = exchange.ask(request, [&](std::string_view record, bool last) { heard += std::string(record) + "\n", done = last; });
+            expect(fatal(line.has_value())) << (line ? "" : line.error());
+            (void)(*brought)->send(std::as_bytes(std::span(*line)));
             std::jthread hears([&] {
-                while (!heard.contains("\"result\""))
-                    if (const auto part = (*brought)->receive()) heard.append(reinterpret_cast<const char*>(part->bytes.data()), part->bytes.size());
+                while (!done)
+                    if (const auto part = (*brought)->receive()) exchange.hear({reinterpret_cast<const char*>(part->bytes.data()), part->bytes.size()});
                     else break;
-                done = true;
             });
             (void)until([&] { return done.load(); });
             if (!done) (*brought)->shut();
             return done.load();
         };
-        expect(asks("{\"op\":\"snapshot\"}\n") && heard.contains("a word")) << heard;
-        expect(asks("{\"op\":\"input\",\"events\":[{\"type\":\"text\",\"text\":\"x\"}]}\n") && heard.contains("refused")) << "more than they may: " << heard;
-        expect(asks("{\"op\":\"snapshot\",\"actor\":\"person:kun\"}\n") && heard.contains("agent:ada's")) << "in another's name: " << heard;
+        expect(asks(R"({"op":"snapshot"})") && heard.contains("a word")) << heard;
+        expect(asks(R"({"op":"input","events":[{"type":"text","text":"x"}]})") && heard.contains("refused")) << "more than they may: " << heard;
+        expect(asks(R"({"op":"snapshot","actor":"person:kun"})") && heard.contains("agent:ada's")) << "in another's name: " << heard;
         std::error_code error;
         std::filesystem::remove_all(directory, error);
     };

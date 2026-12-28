@@ -27,13 +27,13 @@ main = "src/main.cpp"
 sources = ["src/*.cppm", "src/*.cpp"]
 
 [dependencies]
-mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "e05e0be3d5a55177f33a4b91c75a191fce3cbcfc" }
-mlibs.text.subset = { git = "https://github.com/meng-engine/mlibs", rev = "e05e0be3d5a55177f33a4b91c75a191fce3cbcfc" }  # the faces a page delivers, cut to what it shows (the packer)
+mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "7c1392a110aafe738dbbccd56250b085cf979d57" }
+mlibs.text.subset = { git = "https://github.com/meng-engine/mlibs", rev = "7c1392a110aafe738dbbccd56250b085cf979d57" }  # the faces a page delivers, cut to what it shows (the packer)
 omui.lang.ts = { path = "../../modules/lang/ts" }
-mlibs.ts = { git = "https://github.com/meng-engine/mlibs", rev = "e05e0be3d5a55177f33a4b91c75a191fce3cbcfc" }  # closure: a script's imports, read without running it (B7b)
-mlibs.json = { git = "https://github.com/meng-engine/mlibs", rev = "e05e0be3d5a55177f33a4b91c75a191fce3cbcfc" }
-mlibs.xdef = { git = "https://github.com/meng-engine/mlibs", rev = "e05e0be3d5a55177f33a4b91c75a191fce3cbcfc" }  # a snapshot's format checked first (D-209)
-"mlibs.xdef.tool" = { git = "https://github.com/meng-engine/mlibs", rev = "e05e0be3d5a55177f33a4b91c75a191fce3cbcfc" }  # the embed emitters (D-73), one owner
+mlibs.ts = { git = "https://github.com/meng-engine/mlibs", rev = "7c1392a110aafe738dbbccd56250b085cf979d57" }  # closure: a script's imports, read without running it (B7b)
+mlibs.json = { git = "https://github.com/meng-engine/mlibs", rev = "7c1392a110aafe738dbbccd56250b085cf979d57" }
+mlibs.xdef = { git = "https://github.com/meng-engine/mlibs", rev = "7c1392a110aafe738dbbccd56250b085cf979d57" }  # a snapshot's format checked first (D-209)
+"mlibs.xdef.tool" = { git = "https://github.com/meng-engine/mlibs", rev = "7c1392a110aafe738dbbccd56250b085cf979d57" }  # the embed emitters (D-73), one owner
 nlohmann.json       = "3.12.0"
 marzer.tomlplusplus = "3.4.0"  # a page carries an application's mcpp.toml as its JSON snapshot (dist-toy)
 mcpplibs.cmdline    = { version = "0.7.0", features = ["agent-skills"] }
@@ -43,10 +43,10 @@ mcpplibs.os         = "0.4.27"  # the packer runs Binaryen's wasm-opt and wasm-s
 programs = "directory"  # tests/gen/: one program, each file run and filtered as before
 
 [dev-dependencies]
-"mlibs.text.harfbuzz" = { git = "https://github.com/meng-engine/mlibs", rev = "e05e0be3d5a55177f33a4b91c75a191fce3cbcfc" }  # the shaper its tests draw text with (mlibs.text's slot)
+"mlibs.text.harfbuzz" = { git = "https://github.com/meng-engine/mlibs", rev = "7c1392a110aafe738dbbccd56250b085cf979d57" }  # the shaper its tests draw text with (mlibs.text's slot)
 mcpplibs.mtest = "0.11.7"
-mrender.text = { git = "https://github.com/meng-engine/mrender", rev = "1df5ceca9aa39011e22cb8237bd4fad15e38b6db" }
-mlibs.text = { git = "https://github.com/meng-engine/mlibs", rev = "e05e0be3d5a55177f33a4b91c75a191fce3cbcfc" }
+mrender.text = { git = "https://github.com/meng-engine/mrender", rev = "b52b4c92590872c9a5d2e0a083365d963a492987" }
+mlibs.text = { git = "https://github.com/meng-engine/mlibs", rev = "7c1392a110aafe738dbbccd56250b085cf979d57" }
 
 # The declared data kinds this package owns (mlibs.xdef registry, D-209): each kind and its major
 # version, and the define module a data module imports each from (none: only tools write it).

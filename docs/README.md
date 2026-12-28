@@ -13,6 +13,7 @@
 | [editing.md](editing.md) | Boxes, points, timelines and keys edited on a surface |
 | [themes.md](themes.md) | A theme file's form |
 | [web.md](web.md) | The Web host, part by part |
+| [images.md](images.md) | One file for every system: an application as an ok image |
 | [cli.md](cli.md) | The command `omui` |
 | [checks.md](checks.md) | The checks of `omui-devtools` |
 | [errors.md](errors.md) | Every error's kind, code and way out |

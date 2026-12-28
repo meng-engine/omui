@@ -336,7 +336,10 @@ struct DesktopWindow::Impl final : WindowHost {
         waited.reset();
         // Made before the window: claimed now (a software device is let go below, unclaimed, when the CPU is faster).
         if (made && made_early && !((*made)->caps().software && options.renderer == R::automatic)) {
-            if (auto claimed = service->claim(**made, o.window, o.vsync); !claimed) made = std::unexpected(claimed.error());
+            if (auto claimed = service->claim(**made, o.window, o.vsync); !claimed) {
+                early.reset();  // before the device it draws with
+                made = std::unexpected(claimed.error());
+            }
         }
         if (!made) {
             if (options.renderer == R::gpu) return std::unexpected(ViewFailure{ViewError::device_failed, std::format("no GPU device for the window: {}", made.error().message)});

@@ -8,7 +8,7 @@ omui's own checks beside the repositories' common commands ([mlibs.devtools](htt
 | `check browser`, `browser PROGRAM.js` | A test program in headless Chromium, with WebGPU and WebGL2 |
 | `check dist-toy-loading`, `check takeover`, `check doors` | A built page: its loading, the static page taken over in place, its doors with one answer |
 | `check sweep` | Every action of every node of every program, performed and undone |
-| `check features`, `size`, `templates`, `toy`, `tools-e2e`, `agent-e2e`, `android`, `web` | Acceptance steps, one verdict each |
+| `check features`, `size`, `templates`, `toy`, `tools-e2e`, `agent-e2e`, `image`, `android`, `web` | Acceptance steps, one verdict each |
 | `page split`, `page profile`, `page drive` | A page's program cut in two by what its first screen runs; a page driven and pictured |
 | `ask-page` | A page asked as the agents in it ask it |
 | `media [--check]` | The READMEs' pictures, made by their tests, copied in or held to them |

@@ -153,6 +153,7 @@ int check_step(std::string_view name, const cmd::ParsedArgs& given, const fs::pa
     if (const auto chosen = given.value("profile")) profile = {"--profile", *chosen};
     if (name == "sweep") return step::sweep(root, profile);
     if (name == "distribution") return step::distribution(root, profile);
+    if (name == "image") return step::image(root, profile);
     if (name == "android")
         return step::android(root, given.value("out") ? mcpplibs::os::fs::from_utf8(*given.value("out")) : fs::temp_directory_path() / "omui-android");
     if (name == "tools-e2e") return step::tools_e2e(root, profile);
@@ -264,6 +265,10 @@ std::vector<Command> commands() {
         .description("Example 01 packed for this machine: Inter alone of the fonts (at most 0.9 MB), no window system's library (B4)")
         .option(Option("profile").takes_value().value_name("P"))
                        .action([](const cmd::ParsedArgs& given) { return check_step("distribution", given, root()); }), .group = "check"});
+    out.push_back({.app = cmd::App("image")
+        .description("One file for every system: example 03 built as an ok image draws the native one's picture, to the byte")
+        .option(Option("profile").takes_value().value_name("P"))
+                       .action([](const cmd::ParsedArgs& given) { return check_step("image", given, root()); }), .group = "check"});
     out.push_back({.app = cmd::App("android")
         .description("Example 01 as an APK, checked inside; on the emulator where there is KVM: started, a tap, Back")
         .option(Option("out").takes_value().value_name("DIR").help("the screenshots and logs (default: the system's temporary directory, omui-android)"))

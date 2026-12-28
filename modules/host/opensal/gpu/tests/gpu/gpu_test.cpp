@@ -54,6 +54,52 @@ mlibs::text::FontCollection& fonts() {
     return all;
 }
 
+// The provider, whose devices take no window while `refuses`: a slot has one provider for a program's life.
+bool refuses = false;
+const omui::GpuService& service() {
+    static const omui::GpuService one = [] {
+        omui::GpuService made = omui::host::opensal::gpu::service();
+        made.claim = [](rhi::Device& device, rhi::Target window, bool vsync) -> rhi::Result<void> {
+            if (refuses) return rhi::fail(rhi::Errc::unsupported, "not this one");
+            return omui::host::opensal::gpu::service().claim(device, window, vsync);
+        };
+        return made;
+    }();
+    return one;
+}
+
+// A person's screen with nobody before it, and this program's windows shown there, drawn by the card.
+struct Shown {
+    std::unique_ptr<osal::Headless> person = std::make_unique<osal::Headless>(osal::Headless::Options{.density = 120});
+    std::jthread                    serves;
+
+    Shown() {
+        omui::host::opensal::install();
+        omui::host::opensal::shown_by([this]() -> std::expected<openhal::link::Provider, std::string> {
+            auto ends = openhal::link::End::pair();
+            if (!ends) return std::unexpected(ends.error());
+            serves = std::jthread([end = std::move(ends->second), stage = person->stage()]() mutable { (void)osal::serve(std::move(end), std::move(stage)); });
+            return openhal::link::Provider{std::move(ends->first), nullptr};
+        });
+        omui::agent::install();
+        auto& composition = mlibs::compose::process();
+        if (composition.get(omui::gpu_slot) != &service()) expect(fatal(composition.install(omui::gpu_slot, service(), service().name).has_value()));
+        omui::host::opensal::takes_devices(true);
+    }
+};
+
+// A window the card is insisted on for.
+omui::DesktopOptions asked() {
+    omui::DesktopOptions options;
+    options.title = "A card's";
+    options.size = {240, 160};
+    options.fonts = &fonts();
+    options.app = "opensal-gpu";
+    options.agent = false, options.accessibility = false, options.follow_system = false;
+    options.renderer = omui::DesktopOptions::Renderer::gpu;
+    return options;
+}
+
 }  // namespace
 
 static UTest cases{"host.opensal.gpu", [] {
@@ -80,26 +126,9 @@ static UTest cases{"host.opensal.gpu", [] {
     "a window: the CPU's first frames, then the card's, and one of another size"_test = [] {
         using namespace omui;
         (void)card();
-        auto                              person = std::make_unique<osal::Headless>(osal::Headless::Options{.density = 120});
-        std::shared_ptr<openhal::link::End> conversation;
-        std::jthread                      serves;
-        host::opensal::install();
-        host::opensal::gpu::install();
-        host::opensal::shown_by([&]() -> std::expected<openhal::link::Provider, std::string> {
-            auto ends = openhal::link::End::pair();
-            if (!ends) return std::unexpected(ends.error());
-            conversation = ends->second;
-            serves = std::jthread([end = std::move(ends->second), stage = person->stage()]() mutable { (void)osal::serve(std::move(end), std::move(stage)); });
-            return openhal::link::Provider{std::move(ends->first), nullptr};
-        });
-        agent::install();
-        DesktopOptions options;
-        options.title = "A card's";
-        options.size = {240, 160};
-        options.fonts = &fonts();
-        options.app = "opensal-gpu";
-        options.agent = false, options.accessibility = false, options.follow_system = false;
-        options.renderer = DesktopOptions::Renderer::gpu;
+        Shown shown;
+        auto* const person = shown.person.get();
+        const auto options = asked();
         Desktop    desktop(options);
         const auto opened = desktop.open();
         expect(fatal(opened.has_value())) << (opened ? "" : opened.error().text());
@@ -130,5 +159,16 @@ static UTest cases{"host.opensal.gpu", [] {
         })) << "of the size a person gave it";
         person->closes(number);
         expect(until([&] { return !desktop.step(false); }));
+    };
+
+    "a window its device does not take is refused, and what was made for it ends in order"_test = [] {
+        using namespace omui;
+        (void)card();
+        const Shown shown;
+        refuses = true;
+        Desktop    desktop(asked());
+        const auto opened = desktop.open();
+        refuses = false;
+        expect(!opened && opened.error().text().contains("not this one")) << (opened ? "opened" : opened.error().text());
     };
 }};

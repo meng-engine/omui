@@ -6,8 +6,8 @@ The SDK's umbrella: `import omui;` gives an application the runtime (signals, vi
 |---|---|---|
 | the umbrella, `omui::run`, the development host's transport | stable | re-exports omui's packages (`reexports` in the manifest) |
 | runtime generation (`src/generate/`, module `omui.generate`) | preview | below |
-| Android's host | preview | `lower` in the manifest |
-| the terminal's host (`--terminal`, [omui.host.terminal](../host/terminal): the application in a terminal's character cells) | preview | `lower` in the manifest |
+| Android's host; the terminal's (`--terminal`, [omui.host.terminal](../host/terminal): the application in a terminal's character cells) | preview | `lower` in the manifest |
+| windows and the card through opensal ([omui.host.opensal](../host/opensal), [its card](../host/opensal/gpu)): beside the system's, and in an [ok image](../../docs/images.md) | preview, experimental | `lower` in the manifest |
 | `mlibs.compose` (the slots this package installs at and reads) | preview | `lower` in the manifest |
 | the templates (`templates/`: app-ts, app-cpp, app-terminal, component, native, theme) | stable | `omui new NAME [--template T]` is `mcpp new NAME --template omui.sdk:T`: this package's archive carries them |
 
