@@ -1,0 +1,89 @@
+# omui.ui.base — the Core components (spec §11), behaviour over the
+# runtime's public API only (component-binding §1: no privilege). Each
+# component's interface is its contract in spec/registry/components; the
+# partitions in src/generated are omui-gen's (`omui-gen cpp … --namespace omui
+# --catalog`),
+# the classes beside them are the behaviour, and the look comes from the
+# theme's tokens. The package's own components (badge, card, pagination …)
+# have their contracts in contract/, made into code when it builds
+# (build.mcpp, omui.build.contracts).
+[package]
+namespace   = "omui.ui"
+name        = "base"
+version     = "0.1.0"
+description = "openmui Core components: button, toggle, checkbox, slider, text box …, contract-first"
+license     = "Apache-2.0"
+repo        = "https://github.com/meng-engine/omui"
+
+[package.metadata.openmui]
+maturity = "stable"  # release plan §2.1: stable, preview or experimental (lint maturity)
+separate = "library: the base components every application uses"
+reexports = ["omui.core"]  # what its interface re-exports (lint module-closure)
+kind = "component"
+agent = { part = "omui.agent" }
+
+[targets.openmui-ui-base]
+kind = "lib"
+
+[build]
+# Beside the base components, two libraries of their own modules (RC1.5: one package): the window frame
+# (src/window/, omui.ui.window) and liquid glass (src/liquid_glass/, omui.ui.liquid_glass).
+sources  = ["src/*.cppm", "src/*.cpp", "src/generated/*.cppm", "src/generated/*.cpp", "src/window/*.cppm", "src/window/*.cpp",
+            "src/liquid_glass/*.cppm", "src/liquid_glass/*.cpp"]
+cxxflags = ["-ffp-contract=off", "-fno-fast-math"]
+
+[dependencies]
+"mrender.text" = { git = "https://github.com/meng-engine/mrender", rev = "1ca5834f0179e89a52938f400b1a5f7900d90bf4" }
+mrender = { git = "https://github.com/meng-engine/mrender", rev = "1ca5834f0179e89a52938f400b1a5f7900d90bf4" }  # the window frame's and liquid glass's own drawing
+omui.core = { path = "../../../.", default-features = false, features = ["view"] }
+mlibs.unicode = { git = "https://github.com/meng-engine/mlibs", rev = "be0aa312b283c04688712839196469b274e3573e" }
+mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "be0aa312b283c04688712839196469b274e3573e" }
+# agent_presence shows who holds which part: the claims are the agent kernel's (D-160, D-173).
+meng.agent = { git = "https://github.com/meng-engine/magent", rev = "fc4beaa7320455708790226341f14af848b422e3" }
+# A drawer let go mid-drag stays or closes by where its fling would come to rest (hanim's glide, B5).
+sunrisepeak.hanim = { git = "https://github.com/Sunrisepeak/hanim", rev = "bbf7e99742503d58f1650ef1dbb2331f3310cf51", default-features = false }
+
+[build-dependencies]
+omui.build = { path = "../../../tools/build", host-module = true }
+openlifa.openmui = { git = "https://github.com/openlifa/openmui", rev = "46f045e38c248f6da09bd2e28c86e11a7c929d92" }  # its registry/: what the contracts are generated against
+
+# The files of tests/base/ are one program, run a file at a time: one link of the closure for all of them.
+[test]
+programs = "directory"
+features = ["palette"]
+
+# The palette (module omui.ui.palette, src/palette/): any catalog's operations as commands, and keymap@1. Not a
+# default: the catalogs' types (meng.agent.control) and the keymap's reader (mlibs.json, mlibs.xdef) stay out of
+# the closure of an application that wants only the base components.
+[features]
+palette = { sources = ["src/palette/*.cppm", "src/palette/*.cpp"] }
+
+[feature-deps.palette]
+mlibs.json = { git = "https://github.com/meng-engine/mlibs", rev = "be0aa312b283c04688712839196469b274e3573e", features = ["reader"] }
+mlibs.xdef = { git = "https://github.com/meng-engine/mlibs", rev = "be0aa312b283c04688712839196469b274e3573e" }  # a snapshot's format checked first (D-209)
+meng.agent.control = { git = "https://github.com/meng-engine/magent", rev = "fc4beaa7320455708790226341f14af848b422e3" }
+openlifa.openas     = "0.2.8"
+
+# The declared data kind this package owns (mlibs.xdef registry, D-209): keymap@1, key bindings as data, read by
+# the palette's `palette::Keymap`.
+[package.metadata.openmui.xdef]
+kinds = { keymap = 1 }
+modules = { "omui/define" = ["keymap"] }  # `defineKeymap` (omui.lang.ts:define declares it)
+
+[dev-dependencies]
+mlibs.text.harfbuzz = { git = "https://github.com/meng-engine/mlibs", rev = "be0aa312b283c04688712839196469b274e3573e" }  # the shaper its tests draw text with (mlibs.text's slot)
+mcpplibs.mtest = "0.11.7"
+mcpplibs.os = "0.4.24"
+mrender.text = { git = "https://github.com/meng-engine/mrender", rev = "1ca5834f0179e89a52938f400b1a5f7900d90bf4" }
+omui.host.headless = { path = "../../host/headless" }
+# tests/agent, headless_test: the agent's endpoint and the headless host with these components in them. They are
+# tested here, above both: tests that reached up from below made a circle of packages.
+omui.agent = { path = "../../agent" }
+omui.core = { path = "../../../." }
+meng.agent.cts = { git = "https://github.com/meng-engine/magent", rev = "fc4beaa7320455708790226341f14af848b422e3" }
+# platform_styles_test: the platform packs (fluent, cupertino, material) over the components.
+omui.theme = { path = "../../theme" }
+# acts_strips_test: its strips beside the kept picture's.
+mlibs.image = { git = "https://github.com/meng-engine/mlibs", rev = "be0aa312b283c04688712839196469b274e3573e" }
+# window_test: the window's strings in every language.
+mlibs.i18n.cldr = { git = "https://github.com/meng-engine/mlibs", rev = "be0aa312b283c04688712839196469b274e3573e" }
