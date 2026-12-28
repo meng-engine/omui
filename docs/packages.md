@@ -18,6 +18,8 @@ One row a package, with its label (`maturity`, D-189). Each package's README is 
 | [omui.lang](../modules/lang) | stable | The script binding profile over the C ABI: script thread, views as documents, mirrored signals, handlers |
 | [omui.lang.js](../modules/lang/js) | stable | JavaScript and TypeScript (QuickJS-ng): builders, signals, expressions, verbs, models |
 | [omui.lang.ts](../modules/lang/ts) | stable | TypeScript's data formats, declarations and edits of builder calls (over `mlibs.ts`) |
+| [omui.app](../modules/app) | preview | Applications by their own description (`app@1`): read, run, packed, installed; no toolkit |
+| [omui.app.view](../modules/app/view) | preview | Applications' views at a program's places, their words |
 | [omui.player](../modules/player) | stable | The player: an application's views, components and scripts, run and reloaded in place; the designer slot |
 | [omui.player.cts](../modules/player/cts) | stable | The designer slot's conformance suite and its stand-in (D-314) |
 | [omui.sdk](../modules/sdk) | stable | The umbrella users name (`import omui;`): the runtime, base components, default theme, `omui::run`, runtime generation |

@@ -12,6 +12,7 @@ omui's packages above its root package `omui.core` ([src/](../src): the runtime,
 | [native](native) | `omui.native`: native modules scripts call |
 | [abi](abi) | `omui.abi`: the C ABI (`openmui.h`) |
 | [lang](lang) | `omui.lang`, `lang.js`, `lang.ts`: the script binding |
+| [app](app) | `omui.app`: applications by their own description, packed and installed; `app/view`: their views at a program's places |
 | [player](player) | `omui.player` and the designer slot's suite `player/cts` |
 | [sdk](sdk) | `omui.sdk`: the umbrella (`import omui;`) |
 | [components](components) | `omui.components.*`: the base components, Markdown, the canvas, and what editors are made of (curve, graph, manipulate, timeline, viewport) |

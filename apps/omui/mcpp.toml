@@ -33,18 +33,19 @@ sources = ["src/*.cppm", "src/*.cpp", "src/catalog/*.cppm", "src/generated/*.cpp
 omui.core = { path = "../../.", default-features = false }
 omui.agent = { path = "../../modules/agent" }
 # The tool kernel (T0): the subject `omui`, its command line and MCP entries, the project's operations.
-meng.agent = { git = "https://github.com/meng-engine/magent", rev = "8ff4e3a5e3b2240ebf6f540dcb2f1f9019eff82b", features = ["host"] }
+meng.agent = { git = "https://github.com/meng-engine/magent", rev = "f14feb8c4f852f6293003adf2b73b94621105cdb", features = ["host"] }
 omui.mcp = { path = "../omui-mcp" }
+omui.app = { path = "../../modules/app" }  # applications by their own description, packed and installed
 omui.viewdoc = { path = "../../modules/viewdoc" }
 omui.lang.ts = { path = "../../modules/lang/ts" }
-mlibs.image = { git = "https://github.com/meng-engine/mlibs", rev = "7c1392a110aafe738dbbccd56250b085cf979d57" }  # a moment's raw pixels kept as a picture (`--out`)
-mlibs.ts = { git = "https://github.com/meng-engine/mlibs", rev = "7c1392a110aafe738dbbccd56250b085cf979d57" }  # strip_types: a data module's syntax checked (typecheck)
+mlibs.image = { git = "https://github.com/meng-engine/mlibs", rev = "eb9f197adfa7bbe02324a17d43b82310ae8a35de" }  # a moment's raw pixels kept as a picture (`--out`)
+mlibs.ts = { git = "https://github.com/meng-engine/mlibs", rev = "eb9f197adfa7bbe02324a17d43b82310ae8a35de" }  # strip_types: a data module's syntax checked (typecheck)
 omui.ui.base = { path = "../../modules/components/base" }
 omui.ui.markdown = { path = "../../modules/components/markdown" }
 omui.host.headless = { path = "../../modules/host/headless" }
 mcpplibs.os      = "0.4.27"
-mlibs.http = { git = "https://github.com/meng-engine/mlibs", rev = "7c1392a110aafe738dbbccd56250b085cf979d57" }  # omui connect's bridge
-mlibs.project = { git = "https://github.com/meng-engine/mlibs", rev = "7c1392a110aafe738dbbccd56250b085cf979d57" }  # omui doctor: the project's health (general rules, omui's profiles)
+mlibs.http = { git = "https://github.com/meng-engine/mlibs", rev = "eb9f197adfa7bbe02324a17d43b82310ae8a35de" }  # omui connect's bridge
+mlibs.project = { git = "https://github.com/meng-engine/mlibs", rev = "eb9f197adfa7bbe02324a17d43b82310ae8a35de" }  # omui doctor: the project's health (general rules, omui's profiles)
 omui.entry.launcher = { path = "../omui-launch" }  # omui doctor: a declared runtime read as omui-launch reads it, and the one it takes
 marzer.tomlplusplus = "3.4.0"
 
@@ -54,4 +55,4 @@ programs = "directory"  # tests/cli/: one program, each file run and filtered as
 [dev-dependencies]
 # Tests are mtest's (D-147).
 mcpplibs.mtest = "0.11.7"
-mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "7c1392a110aafe738dbbccd56250b085cf979d57" }
+mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "eb9f197adfa7bbe02324a17d43b82310ae8a35de" }

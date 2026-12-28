@@ -229,4 +229,47 @@ static UTest cases{"host.opensal", [] {
         expect(until(seen)) << "the window is there again, with its picture";
         expect(desktop.runtime().root() == root && desktop.step(false)) << "and the program is the one it was";
     };
+
+    "what one window's work changes in another is shown at once, whichever was opened first, though nothing else comes"_test = [] {
+        person().density = 120;
+        (void)system();
+        DesktopOptions options;
+        options.title = "The first";
+        options.size = {200, 120};
+        options.fonts = &fonts();
+        options.app = "opensal-two";
+        options.agent = false, options.accessibility = false, options.follow_system = false;
+        Desktop desktop(options);
+        expect(fatal(desktop.open().has_value()));
+        const auto other = desktop.open_window({.name = "other", .title = "The other", .size = {200, 120}});
+        expect(fatal(other.has_value())) << (other ? "" : other.error().text());
+        const std::array runtimes{&desktop.runtime(), &(*other)->runtime()};
+        const std::array colours{signal(std::string("#ff0000")), signal(std::string("#ff0000"))};
+        for (std::size_t at = 0; at < 2; ++at)
+            runtimes[at]->mount("main", column({.padding = 0}, {box({.id = "all", .width = 200, .height = 120, .background = Prop<Fill>(Source{std::nullopt, [colour = colours[at]] { return Value(colour.get()); }, {}})})}));
+        const auto shows = [&](std::string_view title, std::uint32_t pixel) {
+            for (const auto& window : person().at->windows())
+                if (window.title == title)
+                    if (const auto picture = person().at->sees(window.surface); picture && picture->frames) return picture->pixels.front() == pixel;
+            return false;
+        };
+        for (int i = 0; i < 1000 && !(shows("The first", 0xffff0000) && shows("The other", 0xffff0000)); ++i) (void)desktop.step(false), std::this_thread::sleep_for(5ms);
+        expect(fatal(shows("The first", 0xffff0000) && shows("The other", 0xffff0000)));
+        // At rest, each is given work that changes the other; the loop has nothing else to wake for.
+        std::array<bool, 2> seen{};
+        std::jthread        asks([&] {
+            for (std::size_t at = 0; at < 2; ++at) {
+                std::this_thread::sleep_for(500ms);
+                runtimes[1 - at]->queue().post([&, at] { colours[at].set("#0000ff"); });
+                desktop.wake();
+                for (int i = 0; i < 200 && !seen[at]; ++i) std::this_thread::sleep_for(5ms), seen[at] = shows(at ? "The other" : "The first", 0xff0000ff);
+            }
+            desktop.runtime().queue().post([&] { desktop.quit(); });
+            desktop.wake();
+        });
+        while (desktop.step(true)) {}
+        asks.join();
+        expect(seen[0]) << "the first, by the other's work";
+        expect(seen[1]) << "the other, by the first's";
+    };
 }};

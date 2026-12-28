@@ -40,6 +40,11 @@ std::expected<player::Manifest, std::string> manifest_of(std::string_view json, 
     m.base = file.parent_path();
     const mlibs::json::Node t = root.at("/package/metadata/openmui");
     if (!t.is_object()) return std::unexpected(std::format("{}: no [package.metadata.openmui]", utf8(file)));
+    // app = "notes.app.xdef.ts": what it is it says there, once, for every program that has it.
+    if (auto app = t["app"].text()) {
+        m.app = mcpplibs::os::fs::from_utf8(*app);
+        return m;
+    }
     if (auto id = t["id"].text()) m.id = *id;
     if (auto title = t["title"].text()) m.title = *title;
     else if (auto name = root.at("/package/name").text()) m.title = *name;

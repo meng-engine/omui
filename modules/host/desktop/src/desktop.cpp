@@ -1236,6 +1236,7 @@ std::expected<void, ViewFailure> DesktopWindow::open() {
         eo.directory = d.options.agent_directory;
         eo.protocol.app = d.options.app;
         eo.protocol.input = d.options.agent_input;
+        if (!d.options.agent_asks_at.empty()) eo.protocol.session_limits.asks_at = d.options.agent_asks_at;
         eo.protocol.capture = shown_png;
         eo.protocol.capture_svg = [&d, captures](Rect region) -> std::expected<agent::VectorCapture, ViewFailure> {
             if (!captures) return std::unexpected(ViewFailure{ViewError::no_vector_capture});
@@ -1258,13 +1259,11 @@ std::expected<void, ViewFailure> DesktopWindow::open() {
         };
         eo.wake = [] { system_windows().wake(); };
         d.endpoint = agent::Served(*surface, *d.runtime, std::move(eo));
-        const auto started = d.endpoint.start();
+        const auto started = d.options.agent_listens ? d.endpoint.start() : decltype(d.endpoint.start()){};
         // A system that brings who reads the program needs no endpoint that listens.
         const bool read = d.window->read_by(agent::interface_name, [&d](agent::Caller caller, std::unique_ptr<agent::Wire> wire) { d.endpoint.admit(std::move(wire), std::move(caller)); });
-        if (!started && !read) {
-            warn("the agent endpoint did not start: {}", started.error());
-            d.endpoint.reset();
-        }
+        if (!started && !read) warn("the agent endpoint did not start: {}", started.error());
+        if (!read && !(started && d.options.agent_listens)) d.endpoint.reset();
     }
     // Assistive technology's adapter, attached before the window is shown.
     if (d.options.accessibility && accessibility::available()) {
@@ -1354,7 +1353,8 @@ Plan plan_of(DesktopWindow::Impl& d, bool wait) {
     const bool owed = d.owes();
     if (owed) plan.interval = 1.0 / (display > 0 ? display : 60);
     const double interval = plan.interval;
-    bool sleep = wait && d.idle && !owed;
+    // (What another window's turn changed here, or left to be done here, since this one's last frame is a frame of its own.)
+    bool sleep = wait && d.idle && !owed && !d.runtime->owes_frame() && d.runtime->queue().approximate_size() == 0;
     if (sleep) {
         if (auto next = d.runtime->next_timer()) {
             const double left = (*next - d.runtime->now()).count();

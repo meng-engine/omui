@@ -8,6 +8,8 @@
 // (`--manifest FILE`; default: the one a package of the application carries at its root, else ./mcpp.toml), registers the official components
 // and the script languages, and runs the player with openmui's options
 // (--headless, --png, --serve, --dark …); saved files reload in place.
+// An application that says itself what it is (`<name>.app.xdef.ts`, omui.app) needs no mcpp.toml: the directory it is in
+// is given, or is `app` beside this program; an mcpp.toml that is there names it in one line (`app = "notes.app.xdef.ts"`).
 // `--dev` is development mode (D-149); `--types DIR` writes, instead of
 // running, the TypeScript declarations of what the application registered
 // and tsc's configuration over its sources (`omui check`, W1 step 5).
@@ -97,4 +99,22 @@ int player_main(int argc, char** argv, void (*components)());
 // read_manifest gives the mcpp.toml as JSON off the Web (native/) and the page's snapshot of it on the Web (web/).
 namespace omui {
 [[nodiscard]] std::expected<player::Manifest, std::string> manifest_of(std::string_view json, const std::filesystem::path& file);
+
+// An application by its own description (`app@1`, omui.app), alone in this program: its first window, its operations a subject
+// at the program's endpoint, its state in the person's own directory. Its window's view is a document, which shows what its
+// code says, or a script of its own (openmui's whole interface), which the player runs as any other.
+class Described {
+public:
+    virtual ~Described() = default;
+    [[nodiscard]] virtual const player::Manifest& manifest() const noexcept = 0;  // its window as the player's: a script's to run, or none
+    [[nodiscard]] virtual bool                    documents() const noexcept = 0;  // its window's view is a document
+    [[nodiscard]] virtual View                    view() = 0;                      // that document's
+    virtual void begins(Runtime& runtime, bool development) = 0;  // development: its files are read again as they change
+    virtual void ends(Runtime& runtime) = 0;
+};
+// The description a path names: its file, a directory with one, or — no path said — the directory `app` beside this program, else
+// the one it is started in. Empty: there is none.
+[[nodiscard]] std::filesystem::path described_at(const std::filesystem::path& named);
+// Error: why it does not run here.
+[[nodiscard]] std::expected<std::unique_ptr<Described>, std::string> describe(const std::filesystem::path& file);
 }

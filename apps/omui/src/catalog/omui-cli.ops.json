@@ -20,9 +20,9 @@
      "examples": [{"op":"omui.test"}],
      "inputSchema": {"type": "object", "properties": {"rest": {"description": "words passed on to mcpp test as they are (after --: which cases)"}}, "required": []}},
     {"name": "omui.dev", "description": "Runs the application in development mode: hot reload and the agent endpoint, from which the work goes through the application's own tools (`ui_*`), not through files; with Meng Studio in the project, its development player — the application its own designer, a person and an agent design it live (D-149) — or, for an application in C++, its development host, rebuilt as its sources change (W16); without it, says how to add it", "effect": "reversible", "person": false, "delegated": false, "cost": "heavy", "undo": "none needed: it ends when stopped", "undoable": false, "cancellable": false, "result": "json", "terminal": true,
-     "inputSchema": {"type": "object", "properties": {"headless": {"type": "boolean", "description": "no window: an agent designs through the protocol (the same operations, the same pixels)"}, "rest": {"description": "words passed on to the application as they are (after --)"}}, "required": []}},
-    {"name": "omui.run", "description": "Runs the application as it ships (mcpp run); after --, its own switches: --headless, --png FILE, --serve …", "effect": "reversible", "person": false, "delegated": false, "cost": "heavy", "undo": "none needed: it ends when stopped", "undoable": false, "cancellable": false, "result": "json", "terminal": true,
-     "inputSchema": {"type": "object", "properties": {"release": {"type": "boolean", "description": "an optimised build"}, "rest": {"description": "words passed on to the application as they are (after --)"}}, "required": []}},
+     "inputSchema": {"type": "object", "properties": {"app": {"type": "string", "description": "a file or directory path: an application by its own description: its directory or its <name>.app.xdef.ts (default: the project here)"}, "headless": {"type": "boolean", "description": "no window: an agent designs through the protocol (the same operations, the same pixels)"}, "rest": {"description": "words passed on to the application as they are (after --)"}}, "required": []}},
+    {"name": "omui.run", "description": "Runs the application as it ships (mcpp run), or one installed, by its name; after --, its own switches: --headless, --png FILE, --serve …", "effect": "reversible", "person": false, "delegated": false, "cost": "heavy", "undo": "none needed: it ends when stopped", "undoable": false, "cancellable": false, "result": "json", "terminal": true,
+     "inputSchema": {"type": "object", "properties": {"app": {"type": "string", "description": "one installed, by its name; or an application by its own description: its directory or its <name>.app.xdef.ts (default: the project here)"}, "release": {"type": "boolean", "description": "an optimised build"}, "rest": {"description": "words passed on to the application as they are (after --)"}}, "required": []}},
     {"name": "omui.connect", "description": "Starts the bridge a page in your browser pairs with, so an agent operates it with `omui page …` (it runs until stopped)", "effect": "reversible", "person": false, "delegated": false, "cost": "heavy", "undo": "none needed: it ends when stopped", "undoable": false, "cancellable": false, "result": "json", "terminal": true,
      "inputSchema": {"type": "object", "properties": {"code": {"type": "string", "description": "the pairing code the page shows (in the prompt it gave you)"}, "port": {"type": "integer", "description": "the port on 127.0.0.1 (default: the first free of 47110–47113)"}, "name": {"type": "string", "description": "who you are, as the page shows it (Claude Code, Codex …)"}, "origin": {"type": "string", "description": "serve only a page of this origin (https://example.org)"}, "dir": {"type": "string", "description": "a file or directory path: where the bridge says where it is (default: the per-user directory)"}}, "required": ["code"]}},
     {"name": "omui.mcp", "description": "An MCP server on standard input and output: agents operate running applications with ui_* tools, and the project's commands", "effect": "reversible", "person": false, "delegated": false, "cost": "heavy", "undo": "none needed: it ends when its input does", "undoable": false, "cancellable": false, "result": "json", "terminal": true,
@@ -52,7 +52,23 @@
      "inputSchema": {"type": "object", "properties": {"package": {"type": "string", "description": "a dependency the project has"}}, "required": ["package"]}},
     {"name": "omui.package", "description": "Packages the application for people to install (mcpp pack): an artifact written to keep and hand out", "effect": "irreversible", "person": false, "delegated": false, "cost": "heavy", "undo": "none: delete the package it wrote", "undoable": false, "cancellable": false, "result": "json",
      "examples": [{"op":"omui.package"}],
-     "inputSchema": {"type": "object", "properties": {"format": {"type": "string", "description": "a format mcpp pack makes (dist-toy: a Bilibili Toy page)"}}, "required": []}}
+     "inputSchema": {"type": "object", "properties": {"format": {"type": "string", "description": "a format mcpp pack makes (dist-toy: a Bilibili Toy page)"}}, "required": []}},
+    {"name": "omui.app.pack", "description": "An application by its own description (<name>.app.xdef.ts) as one file signed by its publisher, to hand out: its directory whole", "effect": "irreversible", "person": false, "delegated": false, "cost": "bounded", "undo": "none: delete the file it wrote", "undoable": false, "cancellable": false, "result": "json",
+     "examples": [{"op":"omui.app.pack","dir":"notes"}],
+     "keywords": ["sign", "publish", "distribute", "bundle"],
+     "inputSchema": {"type": "object", "properties": {"dir": {"type": "string", "description": "a file or directory path: its directory (default: here)"}, "key": {"type": "string", "description": "a file or directory path: a file with the publisher's seed as 64 hexadecimal digits (default: the one this system's keyring keeps, made on first use)"}, "out": {"type": "string", "description": "a file or directory path: the file to write (default: <name>-<version>.bundle, here)"}}, "required": []}},
+    {"name": "omui.app.install", "description": "Installs an application's file for this person: its signature and every file checked, started once to see that it runs, the version before kept", "effect": "reversible", "person": false, "delegated": false, "cost": "bounded", "undo": "omui.app.back to the version before, or omui.app.remove", "undoable": false, "cancellable": false, "result": "json",
+     "examples": [{"op":"omui.app.install","file":"notes-0.1.0.bundle"}],
+     "inputSchema": {"type": "object", "properties": {"file": {"type": "string", "description": "a file or directory path: what omui.app.pack wrote"}, "publisher": {"type": "string", "description": "signed by this key alone (64 hexadecimal digits); one already installed from another publisher is replaced only by naming theirs"}, "replace": {"type": "boolean", "description": "this very version again, in place of the one there"}}, "required": ["file"]}},
+    {"name": "omui.app.list", "description": "The applications this person installed: each one's name, version, publisher, and the version before it", "effect": "read", "person": false, "delegated": false, "cost": "instant", "undo": "", "undoable": false, "cancellable": false, "result": "json",
+     "examples": [{"op":"omui.app.list"}],
+     "inputSchema": {"type": "object", "properties": {}, "required": []}},
+    {"name": "omui.app.back", "description": "The version before of an installed application in its place again", "effect": "reversible", "person": false, "delegated": false, "cost": "instant", "undo": "the same again", "undoable": false, "cancellable": false, "result": "json",
+     "keywords": ["rollback", "downgrade", "previous"],
+     "inputSchema": {"type": "object", "properties": {"name": {"type": "string", "description": "the application's"}}, "required": ["name"]}},
+    {"name": "omui.app.remove", "description": "Takes an installed application away, both its versions; what it kept of this person's stays", "effect": "irreversible", "person": false, "delegated": false, "cost": "instant", "undo": "none: install it again from its file", "undoable": false, "cancellable": false, "result": "json",
+     "keywords": ["uninstall"],
+     "inputSchema": {"type": "object", "properties": {"name": {"type": "string", "description": "the application's"}}, "required": ["name"]}}
   ],
   "tiers": [],
   "tasks": [
@@ -68,6 +84,11 @@
     {"name": "build-and-package", "summary": "Build what people get, with no designer linked, and package it to hand out", "doc": "`omui.build` with `release` builds what people get, with no designer linked. `omui.package` makes an artifact to hand out; it writes something to keep, so the person is asked first.", "steps": [
       {"op":"omui.build","release":true},
       {"op":"omui.package"}
+    ]},
+    {"name": "hand-an-application-on", "summary": "Pack an application by its own description, install it, and run it by its name", "doc": "An application that says itself what it is (`<name>.app.xdef.ts`) is handed on as one signed file: `omui.app.pack` writes it, which is to keep, so the person is asked first. `omui.app.install` checks it and starts it once; the version before is kept, and `omui.app.back` puts it back.", "steps": [
+      {"op":"omui.app.pack","dir":"notes"},
+      {"op":"omui.app.install","file":"notes-0.1.0.bundle"},
+      {"op":"omui.app.list"}
     ]}
   ]
 }

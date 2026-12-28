@@ -17,12 +17,12 @@ export namespace omui::lang::ts {
 // The kinds the define functions make (D-157): the spec's formats from "openmui/define", the implementation's
 // from "omui/define". hanim's (a timeline, a machine) come from "hanim/define", its owner's (hanim.timeline:define).
 inline constexpr std::array<std::string_view, 3> spec_kinds{"contract", "native", "view"};
-inline constexpr std::array<std::string_view, 12> omui_kinds{"config", "theme",    "style",  "motion",     "subtitles", "effect",
+inline constexpr std::array<std::string_view, 13> omui_kinds{"app",        "config", "theme",    "style",  "motion",     "subtitles", "effect",
                                                              "behavior", "messages", "matter", "appearance", "keymap", "acts"};
 // The foundation's, from "mlibs/define" (their owners mlibs.ops, mlibs.project and mlibs.schema; D-209): a
 // framework's tool reads them too.
 inline constexpr std::array<std::string_view, 4> foundation_kinds{"ops", "profile", "project", "schema"};
-inline constexpr std::array<std::string_view, 19> data_kinds{"contract", "native", "view",     "config",   "ops",    "theme",      "style",  "motion",  "timeline",
+inline constexpr std::array<std::string_view, 20> data_kinds{"app",       "contract", "native", "view",     "config",   "ops",    "theme",      "style",  "motion",  "timeline",
                                                              "subtitles", "effect", "behavior", "messages", "matter", "appearance", "keymap", "project", "machine", "acts"};
 
 // The module "openmui/define" (`spec = true`: the spec's formats) or "omui/define" (the implementation's): a
@@ -48,5 +48,7 @@ inline constexpr std::array<std::string_view, 19> data_kinds{"contract", "native
 // "mlibs/define"'s operation catalogs and project identities.
 [[nodiscard]] std::string_view omui_define_types();
 [[nodiscard]] std::string_view foundation_define_types();
+// Those of "omui/app": what an application's code, run behind its operations, is given (omui.app).
+[[nodiscard]] std::string_view app_types();
 
 }  // namespace omui::lang::ts

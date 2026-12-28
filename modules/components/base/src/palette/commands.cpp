@@ -120,12 +120,33 @@ std::vector<const Command*> CommandSet::match(std::string_view query) const {
         const std::string said = lower(command.operation + " " + command.title + " " + command.about + " " + command.keywords);
         if (std::ranges::all_of(words, [&](const std::string& word) { return said.contains(word); })) out.push_back(&command);
     }
-    std::ranges::stable_sort(out, [&](const Command* a, const Command* b) {
-        const auto starts = [&](const Command* command) { return !words.empty() && (lower(command->title).starts_with(words.front()) || lower(command->operation).starts_with(words.front())); };
-        if (starts(a) != starts(b)) return starts(a);
-        if (a->person != b->person) return a->person;
-        return a->id < b->id;
+    // What is called so comes first: a name that begins with it, one whose words do, one that has it anywhere, then those
+    // that only speak of it; of alike ones the name with least beside what was typed. With nothing typed, as they were
+    // added: whoever gives them says what a person sees first.
+    const auto place = [&](const Command* command) {
+        if (words.empty()) return std::pair{0, std::size_t{0}};
+        const std::string title = lower(command->title), operation = lower(command->operation);
+        const auto begins_a_word = [&](const std::string& word) {
+            for (auto at = title.find(word); at != std::string::npos; at = title.find(word, at + 1))
+                if (at == 0 || (static_cast<unsigned char>(title[at - 1]) < 0x80 && !std::isalnum(static_cast<unsigned char>(title[at - 1])))) return true;
+            return false;
+        };
+        const int tier = title.starts_with(words.front()) || operation.starts_with(words.front()) ? 0
+                         : std::ranges::all_of(words, begins_a_word)                              ? 1
+                         : std::ranges::all_of(words, [&](const std::string& word) { return title.contains(word); }) ? 2
+                                                                                                                      : 3;
+        return std::pair{tier, tier == 3 ? std::size_t{0} : title.size()};
+    };
+    std::vector<std::pair<std::pair<int, std::size_t>, const Command*>> ranked;
+    ranked.reserve(out.size());
+    for (const Command* command : out) ranked.emplace_back(place(command), command);
+    std::ranges::stable_sort(ranked, [&](const auto& a, const auto& b) {
+        if (a.first.first != b.first.first) return a.first.first < b.first.first;
+        if (a.second->person != b.second->person) return a.second->person;
+        if (a.first.second != b.first.second) return a.first.second < b.first.second;
+        return !words.empty() && a.second->id < b.second->id;
     });
+    std::ranges::transform(ranked, out.begin(), [](const auto& one) { return one.second; });
     return out;
 }
 

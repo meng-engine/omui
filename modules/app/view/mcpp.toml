@@ -1,0 +1,42 @@
+# omui.app.view — applications' views in an interface (D-565): their words, and what stands at a program's places, for a
+# program that shows one application and for one made of many. A package of its own: omui.app holds no toolkit.
+[package]
+namespace   = "omui.app"
+name        = "view"
+version     = "0.1.0"
+description = "Applications' views in an interface: their words in the person's language, and what stands at a program's places"
+license     = "Apache-2.0"
+repo        = "https://github.com/meng-engine/omui"
+
+[package.metadata.openmui]
+maturity = "preview"  # release plan §2.1: stable, preview or experimental (lint maturity)
+separate = "dependency: the toolkit, which omui.app does without"
+kind = "component"
+agent = { library = "it draws applications whose operations are subjects; what a person does in a view is their request" }
+
+[targets.omui-app-view]
+kind = "lib"
+
+[build]
+sources = ["src/*.cppm", "src/*.cpp"]
+
+[dependencies]
+omui.app = { path = ".." }
+omui.core = { path = "../../../.", default-features = false, features = ["view"] }
+omui.viewdoc = { path = "../../viewdoc" }
+meng.agent = { git = "https://github.com/meng-engine/magent", rev = "f14feb8c4f852f6293003adf2b73b94621105cdb" }
+"meng.agent.control" = { git = "https://github.com/meng-engine/magent", rev = "f14feb8c4f852f6293003adf2b73b94621105cdb" }
+mlibs.ts = { git = "https://github.com/meng-engine/mlibs", rev = "eb9f197adfa7bbe02324a17d43b82310ae8a35de" }  # a view's declaration, evaluated
+mlibs.i18n = { git = "https://github.com/meng-engine/mlibs", rev = "eb9f197adfa7bbe02324a17d43b82310ae8a35de" }
+mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "eb9f197adfa7bbe02324a17d43b82310ae8a35de" }  # hash, quote
+openlifa.openas = "0.2.8"
+mcpplibs.os  = "0.4.27"
+
+[test]
+programs = "directory"
+
+[dev-dependencies]
+mcpplibs.mtest = "0.11.7"
+mlibs.text.harfbuzz = { git = "https://github.com/meng-engine/mlibs", rev = "eb9f197adfa7bbe02324a17d43b82310ae8a35de" }
+omui.ui.base = { path = "../../components/base" }  # what the example's view is made of
+omui.host.headless = { path = "../../host/headless" }

@@ -451,7 +451,7 @@ int player_main(int argc, char** argv, void (*components)()) {
         auto line = App("player")
             .version(player_version)
             .description("Runs a script-first openmui application from its mcpp.toml")
-            .option(Option("manifest").takes_value().value_name("FILE").help("the application's mcpp.toml, or its directory (default: a package's own, else ./mcpp.toml)"))
+            .option(Option("manifest").takes_value().value_name("FILE").help("the application: its directory, its <name>.app.xdef.ts, or its mcpp.toml (default: a package's own, else the one here)"))
             .option(Option("dev").help("development mode: the application is its own designer (D-149)"))
             .option(Option("types").takes_value().value_name("DIR").help("write the TypeScript declarations of what it registers, its API (api.json) and tsc's configuration into DIR, then end (omui check)"))
             .option(Option("design-film").takes_value().value_name("DIR").help("the design's history as a film: frames and a video description into DIR, then end (mstudio design film; needs the designer)"))
@@ -487,12 +487,21 @@ int player_main(int argc, char** argv, void (*components)()) {
                                .json());
         return 0;
     }
-    std::filesystem::path manifest = value("manifest") ? mcpplibs::os::fs::from_utf8(*value("manifest")) : own_manifest();
+    const std::filesystem::path named = value("manifest") ? mcpplibs::os::fs::from_utf8(*value("manifest")) : std::filesystem::path{};
+    std::filesystem::path manifest = named.empty() ? own_manifest() : named;
     if (std::filesystem::is_directory(manifest)) manifest /= "mcpp.toml";
     const bool design = development;
     std::optional<std::filesystem::path> types;
     if (auto dir = value("types")) types = mcpplibs::os::fs::from_utf8(*dir);
-    auto m = read_manifest(manifest);
+    // What it says of itself, else its mcpp.toml, which may name that.
+    std::filesystem::path description = described_at(named);
+    auto m = description.empty() ? read_manifest(manifest) : player::Manifest{};
+    if (m && !m->app.empty()) description = m->base / m->app;
+    std::unique_ptr<Described> described;
+    if (!description.empty()) {
+        if (auto made = describe(description)) described = std::move(*made), m = described->manifest();
+        else m = std::unexpected(std::move(made.error()));
+    }
     if (!m) {
         std::println(std::cerr, "{}", m.error());
         return 2;
@@ -670,8 +679,12 @@ int player_main(int argc, char** argv, void (*components)()) {
         if (!data) return std::unexpected(data.error().text());
         return data->snapshot();
     };
+    if (described) app.dark_theme = Theme::dark_theme();    // light or dark as the person has it
+    if (described && described->documents()) app.view = [&described] { return described->view(); };
     app.setup = [&](Runtime& rt) {
         if (record) rt.set_record_level(*record);
+        if (described) described->begins(rt, design);
+        if (described && described->documents()) return;  // it is what it shows: no script of the player's runs
         p.emplace(rt, *m, std::vector<player::Language>{lang::js::typescript(), lang::js::javascript()},
                   player::PlayerOptions{.design = design, .twin = design ? twins(*m) : player::TwinFn{}});
         if (auto r = p->start(); !r) std::print(std::cerr, "{}", r.error());
@@ -702,10 +715,11 @@ int player_main(int argc, char** argv, void (*components)()) {
             p->set_windows({.open = [&host](std::string_view id, std::string_view title) { return host.open(id, title); },
                             .close = [&host](std::string_view id) { host.close(id); }});
     };
-    app.ready = [&] { return p && p->idle(); };
-    app.teardown = [&](Runtime&) {
+    app.ready = [&] { return p ? p->idle() : described != nullptr; };
+    app.teardown = [&](Runtime& rt) {
         window().set_tools({});
         p.reset();  // the player goes before its runtime
+        if (described) described->ends(rt);
     };
     return run(std::move(app), options);
 }

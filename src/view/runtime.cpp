@@ -207,6 +207,11 @@ void Runtime::Impl::reconcile_outlets() {
 
 NodeId Runtime::mount(std::string_view slot, View view) {
     Impl& d = *impl_;
+    // A region has no node of its own, which a slot is: it stands in one as wide and high as the slot.
+    if (view.region && !view.type) {
+        const std::source_location where = view.where;
+        view = column({.width = mlibs::layout::Length::percent(100), .height = mlibs::layout::Length::percent(100)}, {std::move(view)}, where);
+    }
     // The slot is the view's top-level id: paths begin with it.
     if (!view.id.empty() && view.id != slot)
         mlibs::log::debug("the view mounted at '{}' had the id '{}'; the slot names it", slot, view.id);

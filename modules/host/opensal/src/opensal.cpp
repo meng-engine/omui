@@ -245,16 +245,14 @@ public:
     bool held_to_refresh() override { return false; }
     void present(const mrender::raster::Surface& frame, std::optional<std::span<const mrender::RowSpan>> rows) override {
         if (frame.width() <= 0 || frame.height() <= 0) return;
-        const bool other = width_ != frame.width() || height_ != frame.height();
-        if (other) width_ = frame.width(), height_ = frame.height(), pixels_.assign(static_cast<std::size_t>(width_) * static_cast<std::size_t>(height_), 0);
-        if (other || !rows) keeps(frame, {0, height_});
+        if (sized(frame) || !rows) keeps(frame, {0, height_});
         else
             for (const mrender::RowSpan band : *rows) keeps(frame, band);
         whole_ = true;
         shows();
     }
     void present_band(const mrender::raster::Surface& frame, mrender::RowSpan band) override {
-        if (width_ != frame.width() || height_ != frame.height()) width_ = frame.width(), height_ = frame.height(), pixels_.assign(static_cast<std::size_t>(width_) * static_cast<std::size_t>(height_), 0);
+        sized(frame);
         keeps(frame, band);
         whole_ = band.bottom >= height_;
         shows();
@@ -307,6 +305,13 @@ private:
     }
     static std::uint32_t pixels(float logical) { return static_cast<std::uint32_t>(std::max(0.0f, std::round(logical))); }
     void becomes(surface::As as) { of_.say(surface::Become{surface_->number(), as, of_.act_}); }
+    // The picture is kept in the frame's size. Another size is another picture: what was owed of the one before is not its.
+    bool sized(const mrender::raster::Surface& frame) {
+        if (width_ == frame.width() && height_ == frame.height()) return false;
+        width_ = frame.width(), height_ = frame.height(), whole_ = false, owed_.clear();
+        pixels_.assign(static_cast<std::size_t>(width_) * static_cast<std::size_t>(height_), 0);
+        return true;
+    }
     void keeps(const mrender::raster::Surface& frame, mrender::RowSpan band) {
         const int top = std::clamp(band.top, 0, height_), bottom = std::clamp(band.bottom, top, height_);
         if (bottom <= top) return;

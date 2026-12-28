@@ -284,6 +284,25 @@ static UTest cases{"ui.palette", [] {
         expect(ran == catalog.size()) << "every one of " << catalog.size();
     };
 
+    "opened, it is typed in at once: by its signal, and where it is there open"_test = [] {
+        Recorder recorder;
+        palette::command_set("typed").add_catalog("demo", catalog, recorder.runner());
+        for (const bool from_the_start : {false, true}) {
+            HeadlessOptions options;
+            options.size = {640, 480};
+            options.fonts = &fonts();
+            Headless h(options);
+            auto     open = signal(from_the_start);
+            h.mount("main", column({}, {search_box({.id = "words"}), catalog_palette({.id = "commands", .open = open, .set = "typed"})}));
+            h.settle();
+            if (!from_the_start) h.click("words"), open.set(true), h.settle();
+            h.type("stat"), h.settle();
+            expect(h.text("commands", "query") == "stat") << from_the_start << " " << h.text("commands", "query");
+            h.key(Key::enter), h.settle();
+            expect(recorder.calls.back().operation == "demo.status" && !open.peek());
+        }
+    };
+
     "at the field: a word outside a closed set or a number that is not one is said and asked again; Escape goes back; Enter on a closed set's word takes it"_test = [] {
         Recorder recorder;
         palette::command_set("asking").add_catalog("demo", catalog, recorder.runner());
@@ -462,6 +481,6 @@ static UTest cases{"ui.palette", [] {
         }
         expect(stage.h.save_png(scratch_dir("ui-palette") / "palette.png").has_value());
         std::println("    palette {:016x}", pixels);
-        expect(eq(pixels, std::uint64_t{0x2bc276d13d1c5bdf}));  // pinned on GCC here; the matrix checks the other compilers
+        expect(eq(pixels, std::uint64_t{0x276bbeee167ca84f}));  // pinned on GCC here; the matrix checks the other compilers
     };
 }};

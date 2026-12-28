@@ -34,5 +34,5 @@ omui.sdk = { path = "../../modules/sdk", features = ["terminal", "opensal"] }  #
 
 [dev-dependencies]
 mcpplibs.mtest = "0.11.7"
-mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "7c1392a110aafe738dbbccd56250b085cf979d57" }
+mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "eb9f197adfa7bbe02324a17d43b82310ae8a35de" }
 omui.lang.js = { path = "../../modules/lang/js" }

@@ -56,6 +56,8 @@ struct Endpoint::Impl {
                         ProtocolOptions given = options.protocol;
                         if (!caller.actor.empty()) given.default_actor = given.bound_actor = caller.actor;
                         if (caller.most != openas::Effect::external) given.session_limits.cap = openas::Cap{caller.most};
+                        // One who was brought as somebody who may do everything is asked about no place either.
+                        else if (!caller.actor.empty()) given.session_limits.asks_at.reset();
                         return std::unique_ptr<kernel::Session>(std::make_unique<TreeSession>(*this, runtime, given));
                     },
                     .wake = options.wake,

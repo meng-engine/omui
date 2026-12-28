@@ -186,6 +186,15 @@ void declare(const Probe& probe, mlibs::cts::Against who, std::source_location a
             for (int shade = 0; shade < 20; ++shade) window->present(picture(*window, static_cast<std::uint8_t>(shade)));
             check.that(table.shows(*window, picture(*window, 19)), "the last of twenty at once stays");
         }, Level::exact);
+        add("frame.sized", {"sees"}, [](Check& check, Table& table) {
+            SystemWindow* const window = table.open(check);
+            if (!window) return;
+            const auto frame = picture(*window, 40);
+            // Drawn for a size the window had not yet, or has no more.
+            for (const int by : {90, -40}) window->present(mrender::raster::Surface(frame.width() + by, frame.height() + by));
+            window->present(frame);
+            check.that(table.shows(*window, frame), "the frame of its size is seen, whatever came before it");
+        }, Level::exact);
         add("input.pointer", {"points"}, [](Check& check, Table& table) {
             SystemWindow* const window = table.open(check);
             if (!window) return;

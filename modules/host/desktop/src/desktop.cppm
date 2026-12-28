@@ -42,6 +42,11 @@ struct DesktopOptions {
     std::string             app = "openmui-app";  // the application id (the agent endpoint's name)
     bool                    agent = true;         // serve openmui.tree@0.1
     bool                    agent_input = true;   // agents may give input as a person's devices would (decided as their requests)
+    // Whether agents reach it at an endpoint of its own. Not: only whom the system it is shown by brings to it (opensal §13)
+    // reads and operates it, by what that system lets them.
+    bool                    agent_listens = true;
+    // Places (openas §5.6) of what this program designs where a person is asked about an agent's change first: `plugin/bar`.
+    std::vector<std::string> agent_asks_at;
     // Input from the system's devices (D-419). Off for a window under test: what they give is dropped, so a real mouse
     // crossing it moves nothing, and what `input` sends as "system" is the only system input it sees.
     bool                    devices = true;

@@ -373,7 +373,8 @@ void command_entry(PaintContext& ctx, const Rect& row, bool chosen, std::string_
     const Color ink = chosen ? theme.color("accent") : theme.color("text");
     title.set_max_lines(1);
     const Size text = title.measure(ctx.services, ink, std::max(0.0f, row.width - 20 - (beside > 0 ? beside + 12 : 0)));
-    title.paint(ctx, {row.x + 10, row.y + (row.height - text.height) / 2}, ink);
+    // Its words are its own: where the list is other, they go to their new row or are gone, and are not made into another's.
+    ctx.part({.role = "label", .id = reference, .reference = reference, .allocation = row}, [&] { title.paint(ctx, {row.x + 10, row.y + (row.height - text.height) / 2}, ink); });
 }
 
 bool move_choice(std::string_view key, std::size_t& chosen, std::size_t count) noexcept {

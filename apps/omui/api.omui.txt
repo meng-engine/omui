@@ -43,8 +43,8 @@ namespace omui::cli::ops {
   inline constexpr std::array<meng::agent::control::Parameter, 2> parameters_omui_new{…};
   inline constexpr std::array<meng::agent::control::Parameter, 5> parameters_omui_build{…};
   inline constexpr std::array<meng::agent::control::Parameter, 1> parameters_omui_test{…};
-  inline constexpr std::array<meng::agent::control::Parameter, 2> parameters_omui_dev{…};
-  inline constexpr std::array<meng::agent::control::Parameter, 2> parameters_omui_run{…};
+  inline constexpr std::array<meng::agent::control::Parameter, 3> parameters_omui_dev{…};
+  inline constexpr std::array<meng::agent::control::Parameter, 3> parameters_omui_run{…};
   inline constexpr std::array<meng::agent::control::Parameter, 5> parameters_omui_connect{…};
   inline constexpr std::array<meng::agent::control::Parameter, 6> parameters_omui_mcp{…};
   inline constexpr std::array<meng::agent::control::Parameter, 1> parameters_omui_replay{…};
@@ -55,17 +55,25 @@ namespace omui::cli::ops {
   inline constexpr std::array<meng::agent::control::Parameter, 1> parameters_omui_add{…};
   inline constexpr std::array<meng::agent::control::Parameter, 1> parameters_omui_remove{…};
   inline constexpr std::array<meng::agent::control::Parameter, 1> parameters_omui_package{…};
+  inline constexpr std::array<meng::agent::control::Parameter, 3> parameters_omui_app_pack{…};
+  inline constexpr std::array<meng::agent::control::Parameter, 3> parameters_omui_app_install{…};
+  inline constexpr std::array<meng::agent::control::Parameter, 1> parameters_omui_app_back{…};
+  inline constexpr std::array<meng::agent::control::Parameter, 1> parameters_omui_app_remove{…};
   inline constexpr std::array<std::string_view, 1> examples_omui_doctor{…};
   inline constexpr std::array<std::string_view, 1> examples_omui_new{…};
   inline constexpr std::array<std::string_view, 1> examples_omui_build{…};
   inline constexpr std::array<std::string_view, 1> examples_omui_test{…};
   inline constexpr std::array<std::string_view, 1> examples_omui_check{…};
   inline constexpr std::array<std::string_view, 1> examples_omui_package{…};
-  inline constexpr std::array<meng::agent::control::CatalogEntry, 21> catalog{…};
+  inline constexpr std::array<std::string_view, 1> examples_omui_app_pack{…};
+  inline constexpr std::array<std::string_view, 1> examples_omui_app_install{…};
+  inline constexpr std::array<std::string_view, 1> examples_omui_app_list{…};
+  inline constexpr std::array<meng::agent::control::CatalogEntry, 26> catalog{…};
   inline constexpr std::array<std::string_view, 3> steps_a_first_project{…};
   inline constexpr std::array<std::string_view, 2> steps_check_and_test{…};
   inline constexpr std::array<std::string_view, 2> steps_build_and_package{…};
-  inline constexpr std::array<meng::agent::control::Task, 3> guide_tasks{…};
+  inline constexpr std::array<std::string_view, 3> steps_hand_an_application_on{…};
+  inline constexpr std::array<meng::agent::control::Task, 4> guide_tasks{…};
   inline constexpr meng::agent::control::Guide guide{…};
 }
 namespace omui::cli::ops {

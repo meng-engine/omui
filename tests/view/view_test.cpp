@@ -410,6 +410,18 @@ static UTest cases{"view", [] {
         expect(rt.bounds(rt.find("main/list/c")).y < rt.bounds(b).y) << "order follows the list";
     };
 
+    "a region mounted is what a slot shows: it stands in a box as large as the slot, and is built again there"_test = [] {
+        Runtime rt(options());
+        auto open = signal(false);
+        rt.mount("main", when([open] { return open.get(); }, [] { return text({.id = "details", .text = "open"}); }, [] { return text({.id = "summary", .text = "closed"}); }));
+        rt.frame();
+        const NodeId main = rt.find("main");
+        expect(rt.valid(main) && rt.valid(rt.find("main/summary")) && eq(rt.bounds(main).width, 200.0f) && eq(rt.bounds(main).height, 100.0f));
+        open.set(true);
+        rt.frame();
+        expect(rt.valid(rt.find("main/details")) && !rt.valid(rt.find("main/summary")) && rt.find("main") == main);
+    };
+
     "a property put on a region is each of its elements', in a region of its own too, unless one says its own"_test = [] {
         Runtime rt(options());
         auto open = signal(false);

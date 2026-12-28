@@ -17,6 +17,7 @@ namespace omui::player {
     std::vector<std::string> theme;
     std::filesystem::path effects;
     std::vector<Script> scripts;
+    std::filesystem::path app;
   };
   using Status = std::expected<void, Failure>;
   class Engine {
