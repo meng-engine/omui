@@ -60,7 +60,7 @@ sources = ["src/web/*.cpp"]
 omui.sdk = { path = "../../modules/sdk" }
 omui.ui.base = { path = "../../modules/components/base", reexport = true }  # what a derived registry names (closure, B7b)
 omui.player = { path = "../../modules/player" }
-meng.agent = { git = "https://github.com/meng-engine/magent", rev = "fc4beaa7320455708790226341f14af848b422e3" }  # a replay read to be filmed (film_replay)
+meng.agent = { git = "https://github.com/meng-engine/magent", rev = "d0e256c88a3e2c2d3e8d884adfdee6a5f926d88a" }  # a replay read to be filmed (film_replay)
 omui.abi = { path = "../../modules/abi" }  # the specification's version a runtime says it implements (--runtime)
 omui.lang.js = { path = "../../modules/lang/js" }
 omui.ui.markdown = { path = "../../modules/components/markdown", reexport = true }  # a derived registry may name it (B7b)
@@ -68,15 +68,15 @@ omui.native = { path = "../../modules/native", reexport = true }  # with its mod
 omui.theme = { path = "../../modules/theme" }  # with its packs
 omui.host.headless = { path = "../../modules/host/headless" }  # a show's film is drawn on it (film_show)
 omui.core = { path = "../../.", default-features = false, features = ["film"] }  # a replay's film, drawn by a cut (omui.film)
-sunrisepeak.hanim = { git = "https://github.com/Sunrisepeak/hanim", rev = "bbf7e99742503d58f1650ef1dbb2331f3310cf51", default-features = false, features = ["timeline"] }  # a show's rate and length (film_show)
-mlibs.json = { git = "https://github.com/meng-engine/mlibs", rev = "be0aa312b283c04688712839196469b274e3573e" }  # the manifest's declaration, read as JSON
-mcpplibs.os = "0.4.24"
+sunrisepeak.hanim = { git = "https://github.com/Sunrisepeak/hanim", rev = "a2a3ba853ea67b4c290bbc334715150ed20482e1", default-features = false, features = ["timeline"] }  # a show's rate and length (film_show)
+mlibs.json = { git = "https://github.com/meng-engine/mlibs", rev = "e05e0be3d5a55177f33a4b91c75a191fce3cbcfc" }  # the manifest's declaration, read as JSON
+mcpplibs.os = "0.4.27"
 mcpplibs.cmdline = "0.7.0"
 
 # Tests are mtest's (D-147): the application as it ships, headless (ship_headless), asked as a user's agent asks.
 [dev-dependencies]
 mcpplibs.mtest = "0.11.7"
-mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "be0aa312b283c04688712839196469b274e3573e" }  # scratch directories (mlibs.testing)
+mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "e05e0be3d5a55177f33a4b91c75a191fce3cbcfc" }  # scratch directories (mlibs.testing)
 
 [target.'cfg(not(os = "emscripten"))'.dependencies]
 marzer.tomlplusplus = "3.4.0"  # an application's mcpp.toml, written as JSON for the reader

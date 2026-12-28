@@ -107,6 +107,21 @@ Point centre(Headless& h, const char* id) {
     return {b.x + b.width / 2, b.y + b.height / 2};
 }
 
+// The rectangles a system is told say of every point what asking says of it, and no two of them share one.
+void parts_are_what_points_say(const Runtime& rt, Size size) {
+    const auto parts = window_parts(rt, size);
+    int        wrong = 0, shared = 0;
+    for (float y = 0.5f; y < size.height; y += 1)
+        for (float x = 0.5f; x < size.width; x += 1) {
+            std::vector<WindowArea> here;
+            for (const WindowPart& part : parts)
+                if (x >= part.rect.x && y >= part.rect.y && x < part.rect.x + part.rect.width && y < part.rect.y + part.rect.height) here.push_back(part.area);
+            shared += here.size() > 1;
+            wrong += (here.empty() ? WindowArea::client : here.front()) != window_area_at(rt, {x, y}, size);
+        }
+    expect(wrong == 0 && shared == 0) << std::format("{} points are another's, {} of two; {} parts", wrong, shared, parts.size());
+}
+
 std::uint64_t picture(Headless& h) {
     Hash hash;
     const auto& px = h.pixels();
@@ -154,6 +169,7 @@ static UTest cases{"ui.window", [] {
         expect(area(240, 4) == WindowArea::resize_top && area(240, 296) == WindowArea::resize_bottom);
         expect(area(4, 4) == WindowArea::resize_top_left && area(476, 296) == WindowArea::resize_bottom_right) << "and the corners";
         expect(area(30, 4) == WindowArea::resize_top_left) << "a corner reaches along its edges";
+        parts_are_what_points_say(h.runtime(), {480, 300});
     };
 
     "the buttons and the frame's actions are the window.* verbs"_test = [] {
@@ -275,6 +291,7 @@ static UTest cases{"ui.window", [] {
         expect(a.host.maximize.width == 46 && a.host.maximize.x == minimize.x + 46) << "and where the maximize button is";
         // Its empty parts move the window, what can be operated in it is operated, the edges still resize.
         const auto area = [&](Point p) { return window_area_at(rt, p, {640, 300}); };
+        parts_are_what_points_say(rt, {640, 300});
         const Point gap = centre(h, "main/bar/tools/gap");
         const Point label = centre(h, "main/bar/tools/name");
         expect(area({gap.x, bar.y + 30}) == WindowArea::drag && area({label.x, label.y}) == WindowArea::drag) << "an empty part, a label";

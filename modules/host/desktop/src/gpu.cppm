@@ -1,9 +1,9 @@
-// omui.host.sdl3:gpu — the slot the GPU path is installed at (mlibs.compose, D-238): the device for a window and
+// omui.host.desktop:gpu — the slot the GPU path is installed at (mlibs.compose, D-238): the device for a window and
 // the renderer that draws a frame's layers on it. The host draws with it when a provider is installed and the
 // options and the machine say the GPU draws; without one — an application built without it, as its world says —
 // the CPU renderer draws every frame, as where a machine has no GPU. omui.host.sdl3.gpu provides SDL_GPU's
 // device (mlibs.rhi over Vulkan, Metal or Direct3D 12) and mrender's renderer; omui.sdk installs it.
-export module omui.host.sdl3:gpu;
+export module omui.host.desktop:gpu;
 
 import std;
 import mlibs.compose;
@@ -13,12 +13,12 @@ import mrender.effect;
 
 export namespace omui {
 
-// What a device is made with: the Vulkan loader and SDL's video driver the host was given (empty: the system's,
-// SDL's choice), and, made for a window at once, the window (SDL_GetWindowID) and whether its swapchain waits.
+// What a device is made with: the Vulkan loader and the video driver the host was given (empty: the system's
+// choice), and, made for a window at once, where it shows (host::SystemWindow::device_target) and whether its swapchain waits.
 struct GpuDeviceOptions {
     std::string   vulkan_library;
     std::string   video_driver;
-    std::uint32_t window = 0;
+    mlibs::rhi::Target window;
     bool          vsync = true;
     // The renderer chosen by the host (automatic): only the drivers of the machine's GPUs loaded, none that draws on
     // the CPU — the host's CPU renderer is the better one there (mrender.rhi.sdl's hardware_only).
@@ -86,7 +86,7 @@ struct GpuService {
     // A device made now, for the options' window.
     mlibs::rhi::Result<std::unique_ptr<mlibs::rhi::Device>> (*create)(const GpuDeviceOptions& options) = nullptr;
     // A window claimed for a device this provider made.
-    mlibs::rhi::Result<void> (*claim)(mlibs::rhi::Device& device, std::uint32_t window, bool vsync) = nullptr;
+    mlibs::rhi::Result<void> (*claim)(mlibs::rhi::Device& device, mlibs::rhi::Target window, bool vsync) = nullptr;
     // A device and its renderer ended on a thread of their own. Called on the window's thread, where the window is let
     // go at once; the rest of the teardown does not hold it.
     std::unique_ptr<GpuEnding> (*end)(std::unique_ptr<mlibs::rhi::Device> device, std::unique_ptr<GpuRenderer> renderer) = nullptr;
@@ -98,9 +98,15 @@ struct GpuService {
                                            std::function<std::expected<std::string, std::string>(const std::filesystem::path&)> data) = nullptr;
 };
 
+// What a provider's `renderer` and `effects` are where its backend has nothing of its own to say: mrender's renderer on the
+// device, and its effects.
+[[nodiscard]] mlibs::rhi::Result<std::unique_ptr<GpuRenderer>> gpu_renderer(mlibs::rhi::Device& device);
+[[nodiscard]] std::unique_ptr<GpuEffects> gpu_effects(const mlibs::rhi::Device* device,
+                                                      std::function<std::expected<std::string, std::string>(const std::filesystem::path&)> data);
+
 inline constexpr mlibs::compose::Slot<GpuService> gpu_slot{
-    {.id = "omui.host.sdl3.gpu",
-     .summary = "the GPU path of a desktop window: SDL_GPU's device and mrender's renderer on it",
+    {.id = "omui.host.desktop.gpu",
+     .summary = "the GPU path of a desktop window: a device for it and mrender's renderer on it",
      .absent = "build with omui.sdk's feature `gpu` (worlds `app` and `full` have it), or depend on omui.host.sdl3.gpu and call "
                "omui::host::sdl3::gpu::install() before a host is made; without it the CPU renderer draws"}};
 

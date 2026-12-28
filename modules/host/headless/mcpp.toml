@@ -31,18 +31,18 @@ kind = "lib"
 sources = ["src/*.cppm", "src/*.cpp"]
 
 [dependencies]
-"mrender.text" = { git = "https://github.com/meng-engine/mrender", rev = "1ca5834f0179e89a52938f400b1a5f7900d90bf4" }
+"mrender.text" = { git = "https://github.com/meng-engine/mrender", rev = "f315a4844647579c7f6ac59a633bc9cc7ce58276" }
 omui.core = { path = "../../../." }
 omui.agent = { path = "../../agent" }
-mlibs.compose = { git = "https://github.com/meng-engine/mlibs", rev = "be0aa312b283c04688712839196469b274e3573e" }  # the agent surface's slot, read where a session opens
-mrender = { git = "https://github.com/meng-engine/mrender", rev = "1ca5834f0179e89a52938f400b1a5f7900d90bf4" }
+mlibs.compose = { git = "https://github.com/meng-engine/mlibs", rev = "e05e0be3d5a55177f33a4b91c75a191fce3cbcfc" }  # the agent surface's slot, read where a session opens
+mrender = { git = "https://github.com/meng-engine/mrender", rev = "f315a4844647579c7f6ac59a633bc9cc7ce58276" }
 # The frame's entry: the host hands its layers to the renderer, which composes, captures and traces (D-162).
-"mrender.frame" = { git = "https://github.com/meng-engine/mrender", rev = "1ca5834f0179e89a52938f400b1a5f7900d90bf4" }
-mlibs.text = { git = "https://github.com/meng-engine/mlibs", rev = "be0aa312b283c04688712839196469b274e3573e" }
+"mrender.frame" = { git = "https://github.com/meng-engine/mrender", rev = "f315a4844647579c7f6ac59a633bc9cc7ce58276" }
+mlibs.text = { git = "https://github.com/meng-engine/mlibs", rev = "e05e0be3d5a55177f33a4b91c75a191fce3cbcfc" }
 # The text measure it brings where a program installed none (terminal design §9: the host installs its shaper).
-"mlibs.text.harfbuzz" = { git = "https://github.com/meng-engine/mlibs", rev = "be0aa312b283c04688712839196469b274e3573e" }
-mlibs.image = { git = "https://github.com/meng-engine/mlibs", rev = "be0aa312b283c04688712839196469b274e3573e" }
-mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "be0aa312b283c04688712839196469b274e3573e" }
+"mlibs.text.harfbuzz" = { git = "https://github.com/meng-engine/mlibs", rev = "e05e0be3d5a55177f33a4b91c75a191fce3cbcfc" }
+mlibs.image = { git = "https://github.com/meng-engine/mlibs", rev = "e05e0be3d5a55177f33a4b91c75a191fce3cbcfc" }
+mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "e05e0be3d5a55177f33a4b91c75a191fce3cbcfc" }
 
 [dev-dependencies]
 mcpplibs.mtest = "0.11.7"

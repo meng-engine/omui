@@ -62,20 +62,20 @@ std::expected<std::vector<Fixture>, std::string> fixture_of(const Node& value, s
     return out;
 }
 
-std::expected<std::vector<Fixture>, std::string> read_fixture(const std::filesystem::path& file, std::string_view text, std::string name) {
+std::expected<std::vector<Fixture>, std::string> read_fixture(const std::filesystem::path& root, const std::filesystem::path& file, std::string_view text, std::string name) {
     const std::string named = os::fs::generic_utf8(file);
     std::string json(text);
     if (named.ends_with(".ts")) {
         constexpr std::array<mlibs::ts::DefinedKind, 1> kinds{mlibs::ts::DefinedKind{"fixture", 1}};
-        auto data = omui::lang::ts::evaluate_source(text, named, {.modules = {{"omui/viewdoc", mlibs::ts::define_module(kinds)}}});
+        auto data = omui::lang::ts::evaluate_source(text, named, {.root = root, .modules = {{"omui/viewdoc", mlibs::ts::define_module(kinds)}}});
         if (!data) return std::unexpected(data.error().text());
         if (data->kind != "fixture") return std::unexpected(std::format("{} defines `{}`, not a fixture: export default defineFixture({{ … }})", named, data->kind));
         json = std::move(data->json);
     }
     const auto parsed = mlibs::json::Document::parse(json, named);
     if (!parsed) return std::unexpected(parsed.error().text());
-    const Node root = parsed->root();
-    return fixture_of(root["$format"] ? root["fixture"] : root, std::move(name), named);
+    const Node said = parsed->root();
+    return fixture_of(said["$format"] ? said["fixture"] : said, std::move(name), named);
 }
 
 // The fixtures of a document: `fixtures/<stem>.<state>.fixture.xdef.{ts,json}` beside it, by their states' names.
@@ -93,18 +93,37 @@ std::map<std::string, std::filesystem::path> fixture_files(const std::filesystem
     return out;
 }
 
+// The text of a fixture with what it imports of the project's: the same while all of them are. A desk of samples several
+// documents show is one file they import.
+std::string whole_text(const std::filesystem::path& file, std::set<std::filesystem::path>& seen) {
+    const auto read = meng::agent::documents::disk_texts().text(file);
+    if (!read || !seen.insert(file.lexically_normal()).second) return {};
+    std::string out(read->text);
+    if (!os::fs::generic_utf8(file).ends_with(".ts")) return out;
+    constexpr std::string_view from = "from \"";
+    for (std::size_t at = out.find(from), whole = out.size(); at < whole; at = out.find(from, at)) {
+        at += from.size();
+        const std::string named = out.substr(at, out.find('"', at) - at);
+        if (named.starts_with('.')) out += whole_text(file.parent_path() / os::fs::from_utf8(named), seen);
+    }
+    return out;
+}
+std::string whole_text(const std::filesystem::path& file) {
+    std::set<std::filesystem::path> seen;
+    return whole_text(file, seen);
+}
+
 }  // namespace
 
 std::uint64_t fixtures_hash(const std::filesystem::path& directory, std::string_view stem) {
     std::uint64_t out = 0;
     for (const auto& [name, file] : fixture_files(directory, stem)) {
-        const auto text = meng::agent::documents::disk_texts().text(file);
-        out = (out ^ (meng::agent::documents::text_hash(name) + (text ? text->hash : 0))) * 1099511628211ull;
+        out = (out ^ (meng::agent::documents::text_hash(name) + meng::agent::documents::text_hash(whole_text(file)))) * 1099511628211ull;
     }
     return out;
 }
 
-std::expected<std::vector<Fixture>, std::string> states_of(const std::filesystem::path& directory, std::string_view stem, std::string_view asked,
+std::expected<std::vector<Fixture>, std::string> states_of(const std::filesystem::path& root, const std::filesystem::path& directory, std::string_view stem, std::string_view asked,
                                                            meng::agent::documents::Kept<std::vector<Fixture>>& kept) {
     const auto files = fixture_files(directory, stem);
     // A file's state and its variants.
@@ -112,10 +131,11 @@ std::expected<std::vector<Fixture>, std::string> states_of(const std::filesystem
         const std::string named = os::fs::generic_utf8(file);
         const auto text = meng::agent::documents::disk_texts().text(file);
         if (!text) return std::unexpected(std::format("{} does not read", named));
-        if (const std::vector<Fixture>* known = kept.find(named, text->text)) return known;
-        auto made = read_fixture(file, text->text, name);
+        const std::string whole = whole_text(file);
+        if (const std::vector<Fixture>* known = kept.find(named, whole)) return known;
+        auto made = read_fixture(root, file, text->text, name);
         if (!made) return std::unexpected(made.error());
-        return &kept.keep(named, text->text, std::move(*made));
+        return &kept.keep(named, whole, std::move(*made));
     };
     std::vector<Fixture> out;
     // (Each once: a file of a variant's name is the state of that name.)

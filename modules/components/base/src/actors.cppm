@@ -10,7 +10,6 @@ import omui.core;
 import omui.view;
 import meng.agent;
 import :parts;
-import :acts_shown;
 import :actor_log_contract;
 import :agent_presence_contract;
 
@@ -84,6 +83,14 @@ private:
 
 // An actor's colour: the theme's `agent` for the first, then hues apart from it, each readable on light and dark.
 [[nodiscard]] Color agent_ink(const Theme& theme, std::size_t hue);
+
+// How much of participants' acts is shown: all of it; the pointers going from place to place; where everyone is, nothing
+// moving; nothing.
+enum class ActsLevel : std::uint8_t { full, pointer, marks, off };
+[[nodiscard]] std::optional<ActsLevel> parse_acts_level(std::string_view name) noexcept;
+
+// Where a drawer shows a target, in its own coordinates; none: not shown there.
+using MarkPlace = std::function<std::optional<Rect>(const meng::agent::Target& target, const meng::agent::Place* place)>;
 
 // ── Participants' marks (D-419) ──
 // Where another participant points, what they have selected, what they hold and where they type, as marks in the
@@ -163,6 +170,25 @@ struct AgentPresenceState {
 // Where a window's host mounts the presence over the application (omui's AppSpec::agent_presence, D-160): what
 // else shows an agent at work (a replay) leaves its own out when one is there.
 inline constexpr std::string_view agent_presence_slot = "omui.presence";
+// The layer over a window at that slot, mounted when none is there yet: who is at work, never the design, with a motion
+// of its own. What an application shows its agents by unless it says otherwise (AppSpec::agent_presence).
+void show_agent_presence(Runtime& runtime);
+
+class AgentPresence;
+// What shows what each participant does as they do it: the way of their pointer, the thing's answer at the place. The
+// presence draws by itself where everyone is, standing still; a program whose participants are watched at work gives it
+// this (workbench.view, D-522), and carries it only then.
+class PresenceMotion {
+public:
+    virtual ~PresenceMotion() = default;
+    // An act as its book tells it, and where its places will be, where that is known (Services::foreseen).
+    virtual void tell(const AgentPresence& layer, const meng::agent::Act& act, const meng::agent::Act* undone, double now, std::span<const Rect> foreseen) = 0;
+    // Everyone, in the order they came in, at this moment. `taken`: places names have; `again`: when it is another.
+    virtual void paint(const AgentPresence& layer, PaintContext& ctx, std::span<const AgentPresenceState> everyone, std::vector<Rect>& taken, double& again) = 0;
+};
+using PresenceMotionMaker = std::unique_ptr<PresenceMotion> (*)();
+// The program's: asked by each presence as it is mounted. None: marks alone.
+void provide_presence_motion(PresenceMotionMaker make) noexcept;
 
 class AgentPresence : public AgentPresenceContract<AgentPresence> {
 public:
@@ -183,53 +209,27 @@ public:
     // What it says now: "guide activate …/save", "guide asks you", or nothing.
     [[nodiscard]] std::string said() const;
 
-    // How much of what is done is shown now: as `shown` says, less where the person wants less motion.
+    // How much of what is done is shown now: as `shown` says, less where the person wants less motion or the program has
+    // no motions (provide_presence_motion).
     [[nodiscard]] ActsLevel level() const;
 
+    // For what draws it over time (PresenceMotion): the window's services; where a target is shown, in this layer's
+    // coordinates; one's marks but those hidden by the theme and those of what something else covers, in the window's;
+    // the page's words and its controls without parts, which names keep off (looked for once in a frame, by the first
+    // that needs them); and the card of one who waits for the person.
+    [[nodiscard]] Services& window() const noexcept { return services(); }
+    [[nodiscard]] NodeId layer() const noexcept { return node(); }
+    [[nodiscard]] MarkPlace place() const;
+    [[nodiscard]] std::vector<ParticipantMark> uncovered(const AgentPresenceState& now, const Theme& theme) const;
+    [[nodiscard]] std::span<const Rect> words() const;
+    // `others`: how many of the places taken are other participants'.
+    void paint_card(PaintContext& ctx, const AgentPresenceState& now, std::vector<Rect>& taken, std::size_t others, double time, double& again) const;
+
 private:
-    // One of them as drawn over time: their acts, where their name stands from the pointer, the frames drawn last and those
-    // that have gone since.
-    struct Shown {
-        ActsShown                    acts;
-        // Its name: shaped once, its place from the pointer, found as the pointer comes to be still and kept until it goes.
-        parts::Label                 label;
-        hanim::Travel                name;
-        bool                         named = false;
-        std::optional<std::pair<double, bool>> still;  // since when, and whether left to the corners
-        hanim::Vec2                  stands;
-        std::vector<ParticipantMark> frames, leaving;
-        double                       left = 0;
-        std::optional<std::pair<Rect, double>> cornered;  // the corners round the thing they are at or go to, since when
-        // Of an act's words: where they stand, from where the pointer stood, found once; and their text, its colours apart.
-        struct Words {
-            std::uint64_t               act = 0;
-            Point                       stands;
-            std::string                 of;
-            struct Part {
-                std::optional<Color> colour;
-                parts::Label         label;
-                float                width = 0;
-            };
-            std::vector<Part>           parts;
-            Size                        size;
-        };
-        std::vector<Words>           words;
-        std::vector<std::pair<std::string, parts::Icon>> icons;  // those its pieces draw, by name
-    };
     [[nodiscard]] std::string phrase(std::string_view key) const;
     [[nodiscard]] std::string said_of(const AgentPresenceState& now) const;
     // The book of acts followed, whichever the window has now.
     void follow() const;
-    [[nodiscard]] MarkPlace place() const;  // in this overlay's coordinates
-    // Its marks but those hidden by the theme and those of what something else covers.
-    [[nodiscard]] std::vector<ParticipantMark> uncovered(const AgentPresenceState& now, const Theme& theme) const;
-    // The page's words and its controls without parts, which names keep off: looked for by the first that needs them in a
-    // frame, by none where every name has its place.
-    struct Page {
-        const AgentPresence&             of;
-        std::optional<std::vector<Rect>> found;
-        std::span<const Rect>            words();
-    };
     // Everyone at work as the books have them: found again as one of them says something new, while where things are is
     // asked every frame.
     struct Known {
@@ -237,11 +237,7 @@ private:
         std::vector<AgentPresenceState> states;
     };
     const std::vector<AgentPresenceState>& known() const;
-    void paint_still(PaintContext& ctx, const AgentPresenceState& now, std::vector<Rect>& taken, Page& page, double& again) const;  // `again`: when it is another
-    void paint_moving(PaintContext& ctx, const AgentPresenceState& now, Shown& shown, const ActsSeen& seen, std::vector<Rect>& taken, Page& page, double& again) const;
-    void paint_piece(PaintContext& ctx, const AgentPresenceState& now, Shown& shown, const PieceSeen& piece, std::vector<Rect>& taken) const;
-    void paint_words(PaintContext& ctx, const AgentPresenceState& now, Shown& shown, const PieceSeen& piece, std::vector<Rect>& taken, Page& page) const;
-    void paint_card(PaintContext& ctx, const AgentPresenceState& now, std::vector<Rect>& taken, std::size_t others, double time, double& again) const;
+    void paint_still(PaintContext& ctx, const AgentPresenceState& now, std::vector<Rect>& taken, double& again) const;  // `again`: when it is another
     // Drawn again at a time when nothing but time asks for it: a pointer that has rested long enough, an operation running.
     void again_at(double when) const;
 
@@ -249,7 +245,8 @@ private:
     mutable Known                        known_;
     mutable JournalRead                  journal_;
     mutable std::uint64_t                again_ = 0;  // the timer
-    mutable std::map<std::string, Shown> shown_;      // by participant
+    mutable std::optional<std::vector<Rect>> words_;  // the page's, of this frame
+    std::unique_ptr<PresenceMotion>      motion_;
     mutable meng::agent::Acts*           book_ = nullptr;
     mutable std::shared_ptr<void>        told_;
 };

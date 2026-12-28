@@ -1,7 +1,7 @@
-// openmui:host — the host `omui::run` shows a window with: on the desktop, SDL3's; and the terminal's (--terminal).
+// openmui:host — the host `omui::run` shows a window with: on the desktop, omui.host.desktop's; and the terminal's (--terminal).
 export module omui:host;
 
-export import omui.host.sdl3;
+export import omui.host.desktop;
 export import omui.host.terminal;
 
 // What `omui::run` carries here beside showing the application (src/app.cpp): headless runs (--headless, --serve,

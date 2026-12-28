@@ -109,6 +109,9 @@ struct ProtocolOptions {
     // With none, the first request opens a session for the Runtime binding.
     std::shared_ptr<const AgentSession> session;
     AgentRestrictions session_limits;
+    // Every request is this one's, by the word of whoever brought them (Endpoint::admit): one that names another is
+    // refused. None: each request says whose it is.
+    std::string bound_actor;
 };
 
 // A frame's worth of an agent's input, who gives it (the actions it

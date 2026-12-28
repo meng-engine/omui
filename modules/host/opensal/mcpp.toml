@@ -1,0 +1,51 @@
+# omui.host.opensal — a provider of surfaces (opensal) as omui.host.desktop's window system: windows, input, text and the
+# clipboard over a connection, with no library of any window system. An ok image has its windows by it, and a program
+# upon a desktop that speaks opensal.
+[package]
+namespace   = "omui.host"
+name        = "opensal"
+version     = "0.1.0"
+description = "opensal as omui's window system: windows, input, text and the clipboard over a connection, no system's library"
+license     = "Apache-2.0"
+repo        = "https://github.com/meng-engine/omui"
+
+[package.metadata.openmui]
+maturity = "preview"  # release plan §2.1: stable, preview or experimental (lint maturity)
+separate = "platform: windows and input through opensal, for programs that link no window system's library"
+reexports = ["omui.host.desktop"]  # what its interface re-exports (lint module-closure)
+kind = "host"
+agent = { part = "omui.agent" }
+
+[package.metadata.openmui.compose]
+provides = ["omui.host.desktop.windows", "omui.host.desktop.services"]
+
+[targets.openmui-host-opensal]
+kind = "lib"
+
+[build]
+sources = ["src/*.cppm", "src/*.cpp"]
+
+[dependencies]
+omui.host.desktop = { path = "../desktop" }
+omui.agent = { path = "../../agent" }  # who reads the program is brought to its endpoint
+omui.core = { path = "../../../." }
+mrender = { git = "https://github.com/meng-engine/mrender", rev = "f315a4844647579c7f6ac59a633bc9cc7ce58276" }
+mlibs.compose = { git = "https://github.com/meng-engine/mlibs", rev = "e05e0be3d5a55177f33a4b91c75a191fce3cbcfc" }
+mlibs.rhi = { git = "https://github.com/meng-engine/mlibs", rev = "e05e0be3d5a55177f33a4b91c75a191fce3cbcfc" }  # a device claims its windows (rhi::Target)
+mcpplibs.os       = "0.4.27"
+osal.client       = { git = "https://github.com/luban-os/osal.git", rev = "9d35fe1f081c84efc6066d310fdc8d20a00ab2f6" }
+openlifa.openas   = "0.2.8"
+openlifa.openhal  = "0.7.0"
+openhal.link      = { git = "https://github.com/luban-os/ohal.git", rev = "6fcd6271e9f01c89707b04a9262df8fdba08cfae" }
+openlifa.opensal  = "0.8.1"
+
+[test]
+programs = "directory"  # tests/opensal/: one program, each file run and filtered as before
+
+[dev-dependencies]
+omui.host.desktop.cts = { path = "../desktop/cts" }
+"mlibs.text" = { git = "https://github.com/meng-engine/mlibs", rev = "e05e0be3d5a55177f33a4b91c75a191fce3cbcfc" }
+mlibs.text.harfbuzz = { git = "https://github.com/meng-engine/mlibs", rev = "e05e0be3d5a55177f33a4b91c75a191fce3cbcfc" }  # the shaper its tests draw text with (mlibs.text's slot)
+osal.headless     = { git = "https://github.com/luban-os/osal.git", rev = "9d35fe1f081c84efc6066d310fdc8d20a00ab2f6" }
+osal.server       = { git = "https://github.com/luban-os/osal.git", rev = "9d35fe1f081c84efc6066d310fdc8d20a00ab2f6" }
+mcpplibs.mtest    = "0.11.7"

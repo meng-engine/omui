@@ -727,7 +727,7 @@ struct Runtime::Impl {
     [[nodiscard]] std::optional<std::size_t> text_offset_at(NodeId node, Point window) const;
     std::vector<NodeId>  pointer_watchers;            // drawn again as the system's pointer moves
     std::string          clipboard;
-    std::function<std::string()>            clipboard_read;
+    std::function<void(std::function<void(std::string)>)> clipboard_read;
     std::function<void(std::string_view)>   clipboard_write;
     std::function<bool(std::string_view)>   url_opener;
     bool                                    url_relative = false;  // the host resolves an address without a scheme

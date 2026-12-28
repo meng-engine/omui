@@ -1,0 +1,51 @@
+# omui.host.opensal.gpu — the GPU path of a window that is a surface of opensal: mrender.rhi.vulkan's device over mvulkan,
+# whose card is behind a provider, at omui.host.desktop's slot. No library of a window system or of a driver is linked, so an
+# ok image draws with the machine's card by it, as a native program does.
+[package]
+namespace   = "omui.host.opensal"
+name        = "gpu"
+version     = "0.1.0"
+description = "The GPU path of a window that is a surface of opensal: Vulkan by a driver of no platform"
+license     = "Apache-2.0"
+repo        = "https://github.com/meng-engine/omui"
+
+[package.metadata.openmui]
+maturity = "experimental"  # release plan §2.1: stable, preview or experimental (lint maturity)
+separate = "dependency: mvulkan and the GPU renderer, which a program drawn by the CPU leaves out"
+kind = "host"
+agent = { part = "omui.agent" }
+
+[package.metadata.openmui.compose]
+provides = ["omui.host.desktop.gpu"]
+root = true  # the windows its device claims are opensal's alone: with it goes that window system
+
+[targets.openmui-host-opensal-gpu]
+kind = "lib"
+
+[build]
+sources = ["src/*.cppm", "src/*.cpp"]
+
+[dependencies]
+omui.host.opensal = { path = ".." }
+omui.host.desktop = { path = "../../desktop" }
+mrender.rhi.vulkan = { git = "https://github.com/meng-engine/mrender", rev = "f315a4844647579c7f6ac59a633bc9cc7ce58276" }
+mlibs.compose = { git = "https://github.com/meng-engine/mlibs", rev = "e05e0be3d5a55177f33a4b91c75a191fce3cbcfc" }
+mlibs.rhi = { git = "https://github.com/meng-engine/mlibs", rev = "e05e0be3d5a55177f33a4b91c75a191fce3cbcfc" }
+mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "e05e0be3d5a55177f33a4b91c75a191fce3cbcfc" }  # mlibs.trace
+osal.vulkan       = { git = "https://github.com/luban-os/osal.git", rev = "9d35fe1f081c84efc6066d310fdc8d20a00ab2f6" }
+luban.mvulkan     = { git = "https://github.com/luban-os/mvulkan.git", rev = "25443f626901034570f5ec4354ab41fec6c12784" }
+
+[test]
+programs = "directory"
+
+[dev-dependencies]
+mcpplibs.mtest = "0.11.7"
+mcpplibs.os    = "0.4.27"
+mrender.cts = { git = "https://github.com/meng-engine/mrender", rev = "f315a4844647579c7f6ac59a633bc9cc7ce58276" }
+mlibs.rhi.cts = { git = "https://github.com/meng-engine/mlibs", rev = "e05e0be3d5a55177f33a4b91c75a191fce3cbcfc" }
+omui.agent = { path = "../../../agent" }
+"mlibs.text" = { git = "https://github.com/meng-engine/mlibs", rev = "e05e0be3d5a55177f33a4b91c75a191fce3cbcfc" }
+mlibs.text.harfbuzz = { git = "https://github.com/meng-engine/mlibs", rev = "e05e0be3d5a55177f33a4b91c75a191fce3cbcfc" }  # the shaper its tests draw text with (mlibs.text's slot)
+osal.headless  = { git = "https://github.com/luban-os/osal.git", rev = "9d35fe1f081c84efc6066d310fdc8d20a00ab2f6" }
+osal.server    = { git = "https://github.com/luban-os/osal.git", rev = "9d35fe1f081c84efc6066d310fdc8d20a00ab2f6" }
+openhal.link   = { git = "https://github.com/luban-os/ohal.git", rev = "6fcd6271e9f01c89707b04a9262df8fdba08cfae" }

@@ -11,6 +11,7 @@ import std;
 import mlibs.text.harfbuzz;
 import mcpplibs.os;
 import mcpplibs.mwrap.sdl3;
+import omui.host.desktop;
 import omui.host.sdl3;
 import omui.host.sdl3.gpu;  // the GPU path, installed as an application's SDK installs it
 import omui.ui.base;
@@ -357,6 +358,7 @@ struct Setting {
 };
 
 DesktopOptions options(const Setting& setting) {
+    host::sdl3::install();
     host::sdl3::gpu::install();  // the device, for the windows that ask for it
     DesktopOptions o;
     o.title = "openmui framed";

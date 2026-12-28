@@ -81,6 +81,7 @@ private:
     [[nodiscard]] Point text_origin(const Rect& content) const;
 
     mlibs::text::TextEditor editor_;
+    std::shared_ptr<char> there_ = std::make_shared<char>();  // while it is: what is pasted may come later
     mutable std::optional<mlibs::text::Paragraph> paragraph_;
     mutable std::string   paragraph_text_;
     mutable float         paragraph_width_ = -1;

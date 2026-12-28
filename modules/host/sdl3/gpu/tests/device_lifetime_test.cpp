@@ -13,6 +13,7 @@ import mlibs.text.harfbuzz;
 import mrender.vector;
 import mcpplibs.os;
 import omui.core;
+import omui.host.desktop;
 import omui.host.sdl3;
 import omui.host.sdl3.gpu;
 import mlibs.testing;
@@ -223,7 +224,7 @@ void install() {
         GpuService made = host::sdl3::gpu::service();
         made.name = "losing";
         made.begin = [](const GpuDeviceOptions& options) -> std::unique_ptr<GpuMaking> { return std::make_unique<Making>(host::sdl3::gpu::service().begin(options)); };
-        made.claim = [](rhi::Device& device, std::uint32_t window, bool vsync) {
+        made.claim = [](rhi::Device& device, rhi::Target window, bool vsync) {
             return host::sdl3::gpu::service().claim(as_hardware ? *static_cast<Hardware&>(device).to : device, window, vsync);
         };
         made.end = [](std::unique_ptr<rhi::Device> device, std::unique_ptr<GpuRenderer> renderer) {
@@ -247,6 +248,7 @@ void install() {
 }
 
 DesktopOptions options(std::string app) {
+    host::sdl3::install();
     agent::install();
     install();
     DesktopOptions o;

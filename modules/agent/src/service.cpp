@@ -14,6 +14,7 @@ Endpoint* make(Runtime& runtime, EndpointOptions options) { return new Endpoint(
 void destroy(Endpoint* endpoint) noexcept { delete endpoint; }
 std::expected<void, AgentFailure> start(Endpoint& endpoint) { return endpoint.start(); }
 void stop(Endpoint& endpoint) { endpoint.stop(); }
+void admit(Endpoint& endpoint, std::unique_ptr<Wire> wire, Caller caller) { endpoint.admit(std::move(wire), std::move(caller)); }
 std::size_t pump(Endpoint& endpoint) { return endpoint.pump(); }
 std::optional<AgentInput> take_input(Endpoint& endpoint) { return endpoint.take_input(); }
 std::size_t queued(const Endpoint& endpoint) { return endpoint.queued(); }
@@ -40,6 +41,7 @@ void install_endpoint() {
                                          .destroy = &destroy,
                                          .start = &start,
                                          .stop = &stop,
+                                         .admit = &admit,
                                          .pump = &pump,
                                          .take_input = &take_input,
                                          .queued = &queued,

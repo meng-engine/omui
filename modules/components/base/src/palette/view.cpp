@@ -21,6 +21,8 @@ constexpr float palette_w = 520;
 
 }  // namespace
 
+void register_catalog_palette() { register_type(component_type<CatalogPalette>()); }
+
 palette::CommandSet& CatalogPalette::commands() const { return palette::command_set(props.set.empty() ? "default" : props.set); }
 
 const palette::Keymap* CatalogPalette::keymap() const { return props.keymap.empty() ? nullptr : &palette::keymap(props.keymap); }

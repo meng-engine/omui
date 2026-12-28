@@ -27,8 +27,6 @@ rt.mount("main", omui::column({.padding = 16, .gap = 8}, {
 - `field` edits a typed value with the component suited to its type.
 - The gallery test pins every component in its states: the same bytes with GCC and LLVM on Linux, macOS and Windows.
 
-Participants are shown by one wording and one rule of colour, and each kind of act has a motion of its own:
-
-![each kind of act at eight moments](media/participant-acts.webp)
+Participants are shown by one wording and one rule of colour, each where they are, standing still. Their acts are shown as they are done in a program that provides the motions (`provide_presence_motion`): [workbench.view](https://github.com/meng-engine/workbench/tree/main/modules/view) has them.
 
 Each component: [docs/component-list.md](../../../docs/component-list.md); the rules they keep: [docs/components.md](../../../docs/components.md).

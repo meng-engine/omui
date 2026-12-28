@@ -1,4 +1,4 @@
-module omui.host.sdl3;
+module omui.host.desktop;
 
 import std;
 import omui.core;
@@ -6,7 +6,6 @@ import omui.view;
 import omui.semantic;
 import omui.agent;
 import omui.accessibility;
-import mcpplibs.mpal;
 import mrender.raster;
 import mrender.vector;
 import mrender.frame;
@@ -18,8 +17,7 @@ import mlibs.compose;
 import :gpu;
 import mrender.effect;
 import mcpplibs.os;
-import :platform;
-import :web;
+import :system;
 import mrender.text;
 
 namespace omui {  // names this file uses unqualified, from their owner
@@ -33,188 +31,23 @@ namespace omui {
 
 namespace {
 
-// A file choice as mpal asks the system for it.
-mcpplibs::mpal::Pick pick_of(const Runtime::FileChoice& choice) {
-    mcpplibs::mpal::Pick asked;
-    asked.kind = choice.kind == Runtime::FileChoice::Kind::save     ? mcpplibs::mpal::Pick::Kind::save
-                 : choice.kind == Runtime::FileChoice::Kind::folder ? mcpplibs::mpal::Pick::Kind::folder
-                                                                    : mcpplibs::mpal::Pick::Kind::open;
-    asked.title = choice.title;
-    asked.many = choice.many;
-    asked.start = choice.start;
-    asked.name = choice.name;
-    for (const Runtime::FileFilter& filter : choice.filters) {
-        mcpplibs::mpal::Filter made{.name = filter.name, .extensions = {}};
-        for (const auto part : std::views::split(std::string_view(filter.pattern), ';'))
-            if (const std::string_view extension(part.begin(), part.end()); !extension.empty() && extension != "*") made.extensions.emplace_back(extension);
-        asked.filters.push_back(std::move(made));
-    }
-    return asked;
-}
-
-// The system's notifications (mpal) and the person's answers: shown from the
-// interface's thread, heard on a thread of its own over a second connection
-// (a read waits there, never in a frame); a pressed notice's callback is run
-// there, and posts its verb to the interface.
-class NativeNotices {
-public:
-    // None where the system has no notification service.
-    static std::unique_ptr<NativeNotices> open() {
-        auto shower = mcpplibs::mpal::Notifier::open();
-        if (!shower) {
-            info("desktop: system notifications: {} (drawn instead)", shower.error().text);
-            return nullptr;
+// The system that has the windows; where none is installed, one that opens none and says how to have it.
+host::WindowSystem& system_windows() {
+    struct None final : host::WindowSystem {
+        std::expected<void, std::string> start(std::string_view) override { return std::unexpected(mlibs::compose::process().missing(host::windows_slot.info).message); }
+        std::expected<std::unique_ptr<host::SystemWindow>, std::string> open(const host::Opening&) override { return std::unexpected(start({}).error()); }
+        std::vector<host::Polled> poll(std::span<host::SystemWindow* const> windows, bool, std::optional<std::chrono::milliseconds>) override {
+            return std::vector<host::Polled>(windows.size());
         }
-        auto notices = std::make_unique<NativeNotices>();
-        notices->shower_.emplace(std::move(*shower));
-        notices->listener_ = std::jthread([raw = notices.get()](std::stop_token stop) { raw->hear(stop); });
-        return notices;
-    }
-
-    bool show(std::string_view application, const Runtime::Notice& notice, std::function<void()> pressed) {
-        mcpplibs::mpal::Notification shown{.application = std::string(application), .title = notice.title, .body = notice.body};
-        // "default": the notice itself, clicked.
-        if (!notice.verb.empty()) shown.actions = {{"default", notice.title}};
-        auto id = shower_->show(shown);
-        if (!id) return false;
-        if (!notice.verb.empty()) {
-            const std::scoped_lock lock(mutex_);
-            pressed_[*id] = std::move(pressed);
-        }
-        return true;
-    }
-
-private:
-    // Waits for answers as long as the host lives (no wakeups while none comes, C1): stopping it wakes the wait.
-    void hear(std::stop_token stop) {
-        auto listener = mcpplibs::mpal::Notifier::listen();
-        if (!listener) return;
-        const std::stop_callback woken(stop, [&listener] { listener->stop(); });
-        while (!stop.stop_requested()) {
-            auto answer = listener->next(std::chrono::hours(24));
-            if (!answer) return;  // the bus gone
-            if (!*answer) continue;
-            std::function<void()> pressed;
-            {
-                const std::scoped_lock lock(mutex_);
-                const auto found = pressed_.find((*answer)->id);
-                if (found == pressed_.end()) continue;  // not one of ours
-                if ((*answer)->kind == mcpplibs::mpal::Answer::Kind::chosen) pressed = found->second;
-                else pressed_.erase(found);
-            }
-            if (pressed) pressed();  // (posted: the queue wakes the loop)
-        }
-    }
-
-    std::optional<mcpplibs::mpal::Notifier>                    shower_;
-    std::mutex                                       mutex_;
-    std::map<std::uint32_t, std::function<void()>>   pressed_;
-    std::jthread                                     listener_;  // last: stopped first
-};
-
-// The person's appearance and motion as the system says them (mpal: Linux's desktop portal), read on a thread of its
-// own from the host's start — beside the fonts, the runtime and the window, off the first frame's path — and listened
-// to there while the window lives: one wait, no wakeups while nothing changes. A change wakes the loop, which takes it
-// between frames. None where mpal has no backend (Windows and macOS: SDL says the appearance there).
-class SystemPreferences {
-public:
-    static std::unique_ptr<SystemPreferences> start(std::function<void()> wake) {
-        if constexpr (mcpplibs::os::is_linux) {
-            auto preferences = std::make_unique<SystemPreferences>();
-            preferences->state_->wake = std::move(wake);
-            preferences->listener_ = std::thread([state = preferences->state_] { listen(state); });
-            return preferences;
-        }
-        return nullptr;
-    }
-
-    // The first reading, waited for at most `wait`; none when it has not come (taken later, when it does) or could
-    // not be read.
-    std::optional<mcpplibs::mpal::Preferences> first(std::chrono::milliseconds wait) {
-        std::unique_lock lock(state_->mutex);
-        if (!state_->read.wait_for(lock, wait, [&] { return state_->done; })) {
-            state_->late = true;
-            return std::nullopt;
-        }
-        state_->fresh = false;
-        return state_->latest;
-    }
-
-    // What the system said since it was last taken (none: nothing new).
-    std::optional<mcpplibs::mpal::Preferences> take() {
-        if (!state_->fresh.load(std::memory_order_acquire)) return std::nullopt;
-        const std::scoped_lock lock(state_->mutex);
-        state_->fresh = false;
-        return state_->latest;
-    }
-
-    ~SystemPreferences() {
-        bool done = false;
-        {
-            const std::scoped_lock lock(state_->mutex);
-            state_->stopping = true;
-            state_->wake = nullptr;
-            if (state_->watch) state_->watch->stop();
-            done = state_->done;
-        }
-        // Still reaching the bus (its connection, its reading): it ends by itself once it has, holding its own state.
-        if (done) listener_.join();
-        else listener_.detach();
-    }
-
-private:
-    struct State {
-        std::mutex                                 mutex;
-        std::condition_variable                    read;
-        bool                                       done = false;  // the first reading came, or could not be read
-        bool                                       late = false;  // it came after the window opened: the loop is woken
-        bool                                       stopping = false;
-        std::optional<mcpplibs::mpal::Preferences> latest;
-        std::atomic<bool>                          fresh{false};  // `latest` not taken yet
-        std::function<void()>                      wake;
-        mcpplibs::mpal::PreferenceWatch*           watch = nullptr;  // while it listens: stopped from the host
+        bool input_waiting() override { return false; }
+        void wake() override {}
+        void read_clipboard(std::function<void(std::string)> take) override { take({}); }
+        void set_clipboard(std::string_view) override {}
     };
-
-    static void listen(const std::shared_ptr<State>& state) {
-        auto watch = mcpplibs::mpal::PreferenceWatch::open();
-        std::function<void()> wake;
-        {
-            const std::scoped_lock lock(state->mutex);
-            state->done = true;
-            if (state->stopping) return;
-            if (watch) {
-                state->latest = watch->now();
-                state->fresh = true;
-                state->watch = &*watch;
-                if (state->late) wake = state->wake;
-            } else {
-                debug("desktop: the system's appearance is not read ({}): light, full motion", watch.error().text);
-            }
-        }
-        state->read.notify_all();
-        if (!watch) return;
-        if (wake) wake();
-        while (true) {
-            auto changed = watch->next(std::chrono::hours(24));
-            {
-                const std::scoped_lock lock(state->mutex);
-                if (state->stopping || !changed) {
-                    if (!changed && !state->stopping) debug("desktop: the system's appearance is no longer heard ({})", changed.error().text);
-                    state->watch = nullptr;
-                    return;
-                }
-                if (!*changed) continue;
-                state->latest = **changed;
-                state->fresh = true;
-                wake = state->wake;
-            }
-            if (wake) wake();
-        }
-    }
-
-    std::shared_ptr<State> state_ = std::make_shared<State>();
-    std::thread            listener_;
-};
+    static None none;
+    host::WindowSystem* const installed = host::window_system();
+    return installed ? *installed : none;
+}
 
 }  // namespace
 
@@ -226,13 +59,12 @@ struct Desktop::Impl {
     std::vector<std::unique_ptr<DesktopWindow>>    windows;  // in the order they were opened; the first is the main window, kept to the end
     WindowId                                       next_id = 1;
     std::function<void(DesktopWindow&)>            window_closed;
-    // The system's appearance and motion as it says them (follow_system): SDL's (Windows, macOS) and the desktop portal's
-    // (Linux, through mpal), applied to each window's runtime as each changes.
-    std::unique_ptr<SystemPreferences>             system_preferences;
-    std::optional<bool>                            sdl_dark;  // SDL's reading of the system's appearance
-    mcpplibs::mpal::Preferences                    portal;    // the portal's
-    // The system's notifications, opened when the first is shown (none: drawn instead).
-    std::optional<std::unique_ptr<NativeNotices>>  notices;
+    // The system's appearance and motion as it says them (follow_system), with its windows or by its services, applied to
+    // each window's runtime as each changes.
+    std::unique_ptr<host::SystemServices>          services;  // none where the program was built without
+    std::unique_ptr<host::AppearanceWatch>         appearance;
+    std::optional<bool>                            window_dark;  // as the system with the windows says it
+    host::Appearance                               preferred;    // as the services say it
     bool                                           quitting = false;
     int                                            exit_code = 0;
 
@@ -253,15 +85,18 @@ struct Desktop::Impl {
 
 namespace {
 
-// Whether a device can draw a see-through window here (SDL is brought up to say which system this is).
-bool device_sees_through(const DesktopOptions& o) { return platform::start(o.video_driver).has_value() && platform::claims_see_through(); }
+// The GPU path, where the program has one and the windows here take a device's pictures.
+const GpuService* gpu_service() { return system_windows().takes_device() ? mlibs::compose::process().get(gpu_slot) : nullptr; }
+
+// Whether a device can draw a see-through window here (the system is brought up to say it).
+bool device_sees_through(const DesktopOptions& o) { return system_windows().start(o.video_driver).has_value() && system_windows().claims_see_through(); }
 
 // Whether the window is made see-through: a frame of the interface's own with corners and a shadow (Linux; macOS and
 // Windows keep the system's edge). Where a device may draw, the window is opaque and square unless the program asks for
 // the corners, and then only where the device can draw them: the frame's look never takes the device away (D-187).
 bool see_through(const DesktopOptions& o) {
     if (o.frame != DesktopOptions::Frame::framework) return false;
-    if (o.renderer == DesktopOptions::Renderer::cpu || !mlibs::compose::process().get(gpu_slot))
+    if (o.renderer == DesktopOptions::Renderer::cpu || !gpu_service())
         return o.renderer != DesktopOptions::Renderer::gpu;
     return o.transparent_frame && device_sees_through(o);
 }
@@ -269,7 +104,7 @@ bool see_through(const DesktopOptions& o) {
 // Whether a device may come to draw this window: the program has the GPU path (or insists on it) and the window takes one.
 bool may_draw_on_device(const DesktopOptions& o) {
     if (o.renderer == DesktopOptions::Renderer::gpu) return true;
-    return o.renderer != DesktopOptions::Renderer::cpu && mlibs::compose::process().get(gpu_slot);
+    return o.renderer != DesktopOptions::Renderer::cpu && gpu_service();
 }
 
 }  // namespace
@@ -294,9 +129,9 @@ struct DesktopWindow::Impl final : WindowHost {
     std::unique_ptr<accessibility::Mirror>   mirror;
     std::unique_ptr<accessibility::Adapter>  access;
     std::array<float, 8>                     access_bounds{};  // the window's place last told it (frame, content)
-    platform::WindowPtr                      window;
+    std::unique_ptr<host::SystemWindow>      window;
     // Web pages in the system's own view over the window (D-141; macOS's WKWebView), gone before it.
-    std::unique_ptr<web::Pages, void (*)(web::Pages*)> web_pages{nullptr, [](web::Pages*) {}};
+    std::unique_ptr<host::WebPages>          web_pages;
     mrender::CpuFrame                         composed;  // the frame's entry (mrender.frame): the host composes nothing itself
     mrender::DamageTracker                    damage;     // what the next list changes
     mrender::raster::Surface                          frame;
@@ -350,12 +185,12 @@ struct DesktopWindow::Impl final : WindowHost {
     // What the program asked of motion, before the system's (the host reads the system's: follow_system).
     bool                                     program_reduce_motion = false;
 
-    // The system's reading in the runtime: a dark appearance where SDL or the portal says so (SDL first: the
-    // system's own interface), else light; less motion where the program asked for it or the portal says so (where
-    // the portal says nothing of motion, the program's choice stands untouched).
+    // The system's reading in the runtime: a dark appearance where its windows or its services say so (the
+    // windows' first), else light; less motion where the program asked for it or the services say so (where they say
+    // nothing of motion, the program's choice stands untouched).
     void prefer() {
-        const bool dark = host->sdl_dark ? *host->sdl_dark : host->portal.dark.value_or(false);
-        const bool reduce = host->portal.reduce_motion ? program_reduce_motion || *host->portal.reduce_motion : runtime->reduce_motion();
+        const bool dark = host->window_dark ? *host->window_dark : host->preferred.dark.value_or(false);
+        const bool reduce = host->preferred.reduce_motion ? program_reduce_motion || *host->preferred.reduce_motion : runtime->reduce_motion();
         if (dark != runtime->dark_preferred() || reduce != runtime->reduce_motion())
             debug("desktop: the system prefers a {} appearance{}", dark ? "dark" : "light", reduce ? ", and less motion" : "");
         runtime->set_dark_preferred(dark);
@@ -365,64 +200,69 @@ struct DesktopWindow::Impl final : WindowHost {
     // The window as a window (D-75): who draws its frame, and its close.
     bool                                     framework = false;
     bool                                     close_requested = false;
-    bool                                     holds_sdl = false;  // it brought SDL up for its device: held until it ends
+    bool                                     holds_system = false;  // it brought the system up for its device: held until it ends
     std::optional<std::chrono::steady_clock::time_point> closed_at;  // closed, dissolving until then
 
     bool framework_drawn() const noexcept override { return framework; }
-    bool controls_at_start() const noexcept override { return mcpplibs::os::is_macos; }
-    bool system_edge() const noexcept override { return mcpplibs::os::is_macos || mcpplibs::os::is_windows; }
-    bool show_menu(Point at) override { return window && platform::window_menu(*window, at); }
+    bool controls_at_start() const noexcept override { return system_windows().habits().controls_at_start; }
+    bool system_edge() const noexcept override { return system_windows().habits().edge; }
+    bool show_menu(Point at) override { return window && window->menu(at); }
     void set_shadow_reach(float reach) override {
-        if (window) platform::shadow_reach(*window, reach);
+        if (window) window->shadow_reach(reach);
     }
     void set_maximize_button(Rect at) override {
-        if (window) platform::maximize_button(*window, at);
+        if (window) window->maximize_button(at);
     }
     void minimize() override {
-        if (window) platform::minimize(*window);
+        if (window) window->minimize();
     }
     void toggle_maximize() override {
-        if (window) platform::toggle_maximize(*window);
+        if (window) window->toggle_maximize();
     }
     void set_fullscreen(bool on) override {
-        if (window) platform::set_fullscreen(*window, on);
+        if (window) window->set_fullscreen(on);
     }
     void request_close() override {
         close_requested = true;
-        platform::wake();
+        system_windows().wake();
     }
-    bool pass_through(bool on) override { return window && platform::pass_through(*window, on); }
+    bool pass_through(bool on) override { return window && window->pass_through(on); }
     bool set_framework_drawn(bool on) override {
         if (!window) return false;
         if (on == framework) return true;
         framework = on;
-        platform::set_framed(*window, !on);
+        window->set_framed(!on);
         hit_test();
         window_state();
         return true;
     }
 
     // The system asks what lies under a point of a frameless window.
+    bool told_parts = false;  // it is told the parts of the window after each frame
     void hit_test() {
         if (!window) return;
         if (!framework) {
-            (void)platform::set_hit_test(*window, {});
+            (void)window->set_hit_test({});
+            told_parts = false;
+            (void)window->set_parts({});
             return;
         }
-        if (!platform::set_hit_test(*window, [this](Point p) { return window_area_at(*runtime, p, runtime->size()); }))
+        told_parts = window->set_parts(window_parts(*runtime, runtime->size()));
+        if (told_parts) return;
+        if (!window->set_hit_test([this](Point p) { return window_area_at(*runtime, p, runtime->size()); }))
             debug("this system does not ask a frameless window what lies under the pointer: it cannot be moved or resized by its frame");
     }
 
     // What the system says of the window, for the interface.
     void window_state() {
         if (!window) return;
-        ui_window->set_transparent(framework && platform::transparent(*window));
-        ui_window->set_state(platform::state(*window));
+        ui_window->set_transparent(framework && window->transparent());
+        ui_window->set_state(window->state());
         tile_state();
     }
 
     void tile_state() {
-        if (window) ui_window->set_tiled(framework && platform::tiled(*window));
+        if (window) ui_window->set_tiled(framework && window->tiled());
     }
 
     // Closed at once, and gone when the dissolve ends: input from now on is
@@ -430,7 +270,7 @@ struct DesktopWindow::Impl final : WindowHost {
     // can send it there), and the agent's requests see a closing window.
     // Until the first frame (`DesktopOptions::launch_picture`): what the window showed last, else its theme's ground.
     void show_launch() {
-        if (gpu || !platform::take_framebuffer(*window)) return;
+        if (gpu || !window->take_framebuffer()) return;
         const mlibs::trace::Span span("start.launch_picture", "host");
         const float scale = runtime->scale();
         const int width = static_cast<int>(std::lround(runtime->size().width * scale)), height = static_cast<int>(std::lround(runtime->size().height * scale));
@@ -438,13 +278,13 @@ struct DesktopWindow::Impl final : WindowHost {
         if (!options.launch_picture.empty())
             if (const auto kept = mcpplibs::os::fs::read(options.launch_picture))
                 if (const auto picture = mrender::raster::unpacked(*kept); picture && picture->width() == width && picture->height() == height)
-                    return platform::present(*window, *picture);
+                    return window->present(*picture);
         // A see-through window shows nothing until its first frame: what it leaves clear is not the theme's ground.
-        if (framework && platform::transparent(*window)) return;
+        if (framework && window->transparent()) return;
         const Color ground = runtime->theme().color("background", options.background);
         mrender::raster::Surface empty(width, height);
         empty.clear(mrender::raster::premultiply(ground));
-        platform::present(*window, empty);
+        window->present(empty);
     }
     void keep_launch() {
         if (options.launch_picture.empty() || frames_shown == 0) return;
@@ -476,13 +316,15 @@ struct DesktopWindow::Impl final : WindowHost {
         if (options.renderer == R::cpu) return {};
         // The GPU path is a provider's (gpu_slot): a program built without it draws with the CPU, as on a machine
         // with no GPU — unless the GPU was insisted on, which is refused saying how to have it.
-        const GpuService* service = mlibs::compose::process().get(gpu_slot);
+        const GpuService* service = gpu_service();
         if (!service) {
-            if (options.renderer == R::gpu) return std::unexpected(ViewFailure{ViewError::device_failed, mlibs::compose::process().missing(gpu_slot.info).message});
+            if (options.renderer == R::gpu)
+                return std::unexpected(ViewFailure{ViewError::device_failed, mlibs::compose::process().get(gpu_slot) ? std::string("the windows here take no device's pictures: the CPU draws them")
+                                                                                                                     : mlibs::compose::process().missing(gpu_slot.info).message});
             return {};
         }
         GpuDeviceOptions o;
-        o.window = platform::window_id(*window);
+        o.window = window->device_target();
         o.vsync = options.vsync;
         o.vulkan_library = options.vulkan_library;
         o.hardware_only = options.renderer == R::automatic;
@@ -519,7 +361,7 @@ struct DesktopWindow::Impl final : WindowHost {
     // screen is the CPU's frame of the same list, the same picture by the one contract (D-184): nothing is drawn again
     // until the list changes. No device, a software one (the CPU renderer is faster), or a window the device cannot
     // claim: the CPU goes on drawing, as it would have without a GPU.
-    // The claim holds the loop: SDL syncs the window with its manager and the driver makes the swapchain (75 ms on an
+    // The claim holds the loop: SDL_GPU syncs the window with its manager and the driver makes the swapchain (75 ms on an
     // RTX 4080 under X11). So it is taken at rest — the loop asleep, no input come and nothing moved for half a second:
     // a hand between two presses, a page filling in, is no rest — or, where something keeps moving, a second after the
     // device is ready: one pause in place of CPU frames that go on.
@@ -531,7 +373,7 @@ struct DesktopWindow::Impl final : WindowHost {
         if (!rested && (at_rest || now - *ready_at < std::chrono::seconds(1))) return;
         taking_over = false;
         mlibs::trace::Span span("takeover", "host");
-        const GpuService* service = mlibs::compose::process().get(gpu_slot);
+        const GpuService* service = gpu_service();
         auto made = making->get();
         std::unique_ptr<GpuRenderer> early = made ? making->renderer() : nullptr;
         making.reset();
@@ -542,7 +384,7 @@ struct DesktopWindow::Impl final : WindowHost {
         const auto let_go = [&] { early.reset(); };  // the renderer before its device
         if ((*made)->caps().software) return let_go();  // automatic: the CPU renderer is faster
         std::optional<mlibs::trace::Span> claiming{std::in_place, "takeover.claim", "host"};
-        if (auto claimed = service->claim(**made, platform::window_id(*window), options.vsync); !claimed) {
+        if (auto claimed = service->claim(**made, window->device_target(), options.vsync); !claimed) {
             info("the GPU device does not take the window ({}): the CPU draws", claimed.error().message);
             return let_go();
         }
@@ -552,7 +394,7 @@ struct DesktopWindow::Impl final : WindowHost {
             warn("the GPU renderer: {}; the CPU draws", r.error().message);
             return;
         }
-        platform::release_framebuffer(*window);
+        window->release_framebuffer();
         device = std::move(*made);
         gpu = std::move(*r);
         // What is on screen — the CPU's frame of the list — becomes the device's frame texture: captures read it there,
@@ -645,7 +487,7 @@ struct DesktopWindow::Impl final : WindowHost {
         if (device && device->live() > 0) {
             // Ended as a rested window's is: it says what is left, and keeps the device — without the window, whose changes
             // would be told by its address, the next window's perhaps.
-            if (const GpuService* service = mlibs::compose::process().get(gpu_slot)) endings.push_back(service->end(std::move(device), nullptr));
+            if (const GpuService* service = gpu_service()) endings.push_back(service->end(std::move(device), nullptr));
             else static_cast<void>(device.release());
         }
         device.reset();
@@ -669,7 +511,7 @@ struct DesktopWindow::Impl final : WindowHost {
         handed_back = false;
         cpu_on_screen = false;
         ready_at.reset();
-        if (cpu_first && platform::take_framebuffer(*window)) {
+        if (cpu_first && window->take_framebuffer()) {
             damage = mrender::DamageTracker();
             taking_over = device_needed = again;
             runtime->set_on_device(false);
@@ -705,7 +547,7 @@ struct DesktopWindow::Impl final : WindowHost {
     // GP5: whether the window may hand its device back once it has rested (DesktopOptions::device_rest says which may).
     [[nodiscard]] bool may_release() {
         return options.device_rest > 0 && cpu_first && gpu && !taking_over && !closed_at && shown != kept_for && window &&
-               !platform::transparent(*window) && !runtime->has_device_pictures();
+               !window->transparent() && !runtime->has_device_pictures();
     }
 
     // GP5: the device handed back, the window left as it is. The CPU draws the list once first, as its frames after the
@@ -717,14 +559,14 @@ struct DesktopWindow::Impl final : WindowHost {
     // device itself is destroyed on a thread of its own, and only the window's letting go stays on this one.
     void release_at_rest(double display_hz) {
         stirred = std::chrono::steady_clock::now();  // whatever follows, not asked again before another rest
-        const GpuService* service = mlibs::compose::process().get(gpu_slot);
+        const GpuService* service = gpu_service();
         const mrender::DisplayList& list = runtime->display_list();
         if (!service || mrender::frame_key(list, runtime->images()) != shown) return;  // not yet what is on screen
         const float scale = runtime->scale();
         const int width = static_cast<int>(std::lround(runtime->size().width * scale));
         const int height = static_cast<int>(std::lround(runtime->size().height * scale));
         constexpr int slice = 128;  // rows: a few ms of the CPU's drawing, the device's reading or the framebuffer's sending
-        const auto waiting = [this] { return platform::input_waiting() || runtime->queue().approximate_size() > 0; };
+        const auto waiting = [this] { return system_windows().input_waiting() || runtime->queue().approximate_size() > 0; };
         const auto bands = [height](auto&& each) {
             for (int top = 0; top < height; top += slice)
                 if (!each(mrender::RowSpan{top, std::min(height, top + slice)})) return false;
@@ -779,7 +621,7 @@ struct DesktopWindow::Impl final : WindowHost {
             shown_pictures.release(*device);
             endings.push_back(service->end(std::move(device), std::move(gpu)));
         }
-        if (!platform::take_framebuffer(*window)) {
+        if (!window->take_framebuffer()) {
             warn("the window's framebuffer cannot be had again: the GPU device is made again");
             shown = 0;
             if (const auto made = open_gpu(); !made) error("no GPU device for the window: {}", made.error());
@@ -790,7 +632,7 @@ struct DesktopWindow::Impl final : WindowHost {
         // The same picture the window has: what input interrupts is sent with the next turn.
         resend = !bands([&](mrender::RowSpan band) {
             mlibs::trace::Span part("device.release.present", "host");
-            platform::present_band(*window, frame, band);
+            window->present_band(frame, band);
             return band.bottom == height || !waiting();
         });
         runtime->set_renderer("cpu");  // the interface draws what it drew: lists stay lists, the machine's tier stays
@@ -807,7 +649,7 @@ struct DesktopWindow::Impl final : WindowHost {
         debug("desktop: the window handed its GPU device back after {:.1f} s at rest", rest);
     }
 
-    // The devices that have ended: SDL's video given back here, and what a component left made on one said.
+    // The devices that have ended: the video they held given back here, and what a component left made on one said.
     void finish_endings(bool all) {
         std::erase_if(endings, [&](const std::unique_ptr<GpuEnding>& ending) {
             if (!all && !ending->done()) return false;
@@ -862,7 +704,7 @@ struct DesktopWindow::Impl final : WindowHost {
             return;
         }
         if (h == shown && frame.width() == w && frame.height() == hgt) {
-            if (std::exchange(resend, false)) platform::present(*window, frame);
+            if (std::exchange(resend, false)) window->present(frame);
             return;
         }
         resend = false;
@@ -878,7 +720,7 @@ struct DesktopWindow::Impl final : WindowHost {
             mlibs::trace::Span span("present", "host");
             // The bands that changed, which is all the window's own framebuffer is sent (UI10: a small change costs
             // the CPU little, however large the window); every row the first time and after a resize.
-            platform::present(*window, frame, damage.full() ? std::nullopt : std::optional(changed_rows));
+            window->present(frame, damage.full() ? std::nullopt : std::optional(changed_rows));
         }
         shown = h;
         ++frames_shown;
@@ -979,11 +821,11 @@ struct DesktopWindow::Impl final : WindowHost {
         access.reset();
         mirror.reset();
         drop_device();  // before the window it claimed
-        finish_endings(true);  // before SDL is let go
+        finish_endings(true);  // before the system is let go
         window.reset();
-        // SDL brought up for a device: its hold given back (and SDL let go when no window and no other host keeps it).
-        if (holds_sdl) platform::release();
-        holds_sdl = false;
+        // The system brought up for a device: its hold given back (and let go when no window and no other host keeps it).
+        if (holds_system) system_windows().release();
+        holds_system = false;
     }
 };
 
@@ -1001,23 +843,23 @@ DesktopWindow* Desktop::Impl::make_window(DesktopOptions given, std::string name
     d.modal = modal;
     d.options = std::move(given);
     d.ui_window = windows.empty() ? &omui::window() : (d.own_ui_window = std::make_unique<omui::Window>()).get();
-    // When the GPU may draw, SDL is brought up here and the device is made on a thread of its own. A window that
+    // When the GPU may draw, the system is brought up here and the device is made on a thread of its own. A window that
     // waits for it (the GPU insisted on, effects, a window with no framebuffer of its own) begins it at once, so the
     // driver's start overlaps the fonts, the runtime and the window (RC3.6). A window whose first frames the CPU draws
     // (UI9) begins it once the first frame is shown: the driver's start — its libraries read and loaded, the device
-    // made — is then wholly off the first frame's path, cold or warm. Where SDL cannot start, the window's opening
+    // made — is then wholly off the first frame's path, cold or warm. Where it cannot start, the window's opening
     // says so. The start's parts as spans (a run's --profile): where a cold start's time goes before the first frame.
     std::optional<mlibs::trace::Span> sdl{std::in_place, "start.sdl", "host"};
-    if (const GpuService* service = mlibs::compose::process().get(gpu_slot);
-        service && may_draw_on_device(d.options) && platform::start(d.options.video_driver)) {
+    if (const GpuService* service = gpu_service();
+        service && may_draw_on_device(d.options) && system_windows().start(d.options.video_driver)) {
         d.device_options.vulkan_library = d.options.vulkan_library;
         d.device_options.hardware_only = d.options.renderer == DesktopOptions::Renderer::automatic;
         d.device_options.video_driver = d.options.video_driver;
-        d.device_options.made = [] { platform::wake(); };  // a loop asleep with the CPU's frame on screen takes the device (UI9)
-        platform::hold();  // no other host's end, and no last window closing, quits SDL under this making
-        d.holds_sdl = true;
+        d.device_options.made = [] { system_windows().wake(); };  // a loop asleep with the CPU's frame on screen takes the device (UI9)
+        system_windows().hold();  // no other host's end, and no last window closing, ends the system under this making
+        d.holds_system = true;
         d.cpu_first = d.options.renderer == DesktopOptions::Renderer::automatic && d.options.effects.empty() && d.options.render_driver.empty() &&
-                      platform::own_framebuffer();
+                      system_windows().own_framebuffer();
         if (!d.cpu_first) d.making = service->begin(d.device_options);
     }
     sdl.reset();
@@ -1053,20 +895,19 @@ Desktop::Desktop(DesktopOptions options) : impl_(std::make_unique<Impl>()) {
     h.options = options;
     install_drawing();  // what its renderers draw, where the program installed none (as the headless host does)
     // The system's appearance read from now, beside everything that follows (the window opening takes it).
-    if (h.options.follow_system) h.system_preferences = SystemPreferences::start([] { platform::wake(); });
+    if (const host::SystemService* service = mlibs::compose::process().get(host::services_slot)) h.services = service->open();
+    if (h.options.follow_system && h.services) h.appearance = h.services->appearance([] { system_windows().wake(); });
     // The interface answers as the platform it runs on does (D6): Command for shortcuts, a scroll's
     // edges, when a right button asks for a context menu.
-    if constexpr (mcpplibs::os::is_macos) set_platform(Platform::macos);
-    else if constexpr (mcpplibs::os::is_windows) set_platform(Platform::windows);
-    else set_platform(Platform::freedesktop);
+    set_platform(system_windows().habits().platform);
     (void)h.make_window(std::move(options), {}, std::nullopt, false);
 }
 
 Desktop::~Desktop() {
-    impl_->system_preferences.reset();  // no longer listened to: nothing wakes the loop from there
+    impl_->appearance.reset();  // no longer listened to: nothing wakes the loop from there
     // Children before their parents, the first window last.
     while (!impl_->windows.empty()) impl_->windows.pop_back();
-    platform::stop();
+    system_windows().stop();
 }
 
 DesktopWindow& Desktop::main() noexcept { return *impl_->windows.front(); }
@@ -1198,7 +1039,7 @@ void Desktop::quit(int code) {
     impl_->exit_code = code;
 }
 
-void Desktop::wake() { platform::wake(); }
+void Desktop::wake() { system_windows().wake(); }
 
 int Desktop::run() {
     while (step(true)) {}
@@ -1239,7 +1080,7 @@ std::expected<void, ViewFailure> DesktopWindow::open() {
     const bool cpu_first = try_gpu && d.cpu_first;
     d.framework = d.options.frame == DesktopOptions::Frame::framework;
     const bool clear = see_through(d.options);
-    platform::WindowOptions wo{.title = d.options.title,
+    host::Opening wo{.title = d.options.title,
                                .size = d.options.size,
                                .position = d.options.position,
                                .resizable = d.options.resizable,
@@ -1266,7 +1107,7 @@ std::expected<void, ViewFailure> DesktopWindow::open() {
     // Where the interface draws nothing, a see-through window shows what is behind it.
     if (clear) d.options.background = Color::transparent();
     std::optional<mlibs::trace::Span> opening{std::in_place, "start.window", "host"};
-    auto w = platform::open(wo);
+    auto w = system_windows().open(wo);
     opening.reset();
     if (!w) return std::unexpected(ViewFailure{ViewError::window_failed, w.error()});
     d.window = std::move(*w);
@@ -1278,14 +1119,14 @@ std::expected<void, ViewFailure> DesktopWindow::open() {
             d.window.reset();
             mlibs::trace::Span reopened("start.window.cpu", "host");
             wo.gpu = false;
-            auto again = platform::open(wo);
+            auto again = system_windows().open(wo);
             if (!again) return std::unexpected(ViewFailure{ViewError::window_failed, again.error()});
             d.window = std::move(*again);
         }
     }
     if (!d.options.effects.empty()) {
         // Effects are the GPU path's: a program built without it loads none, and says so once.
-        if (const GpuService* service = mlibs::compose::process().get(gpu_slot)) {
+        if (const GpuService* service = gpu_service()) {
             d.effects = service->effects(d.device.get(), d.options.effect_data);
             for (const std::string& line : d.effects->load(d.options.effects)) warn("{}", line);
         } else {
@@ -1293,16 +1134,16 @@ std::expected<void, ViewFailure> DesktopWindow::open() {
         }
         if (d.effects && !d.gpu) warn("effects in {} are drawn by the GPU renderer; the CPU renderer draws their layers without them", mcpplibs::os::fs::utf8(d.options.effects));
     }
-    d.runtime->resize(platform::logical_size(*d.window), platform::pixel_scale(*d.window));
-    // The person's appearance and motion as the system says them now — SDL's once its video is up, the portal's read
+    d.runtime->resize(d.window->logical_size(), d.window->pixel_scale());
+    // The person's appearance and motion as the system says them now — with its windows once it is up, by its services read
     // since the host began (waited for a little at most: a portal being started is taken when it answers) — before
     // the application prepares its theme and the first frame is drawn.
     if (d.options.follow_system) {
         d.program_reduce_motion = d.runtime->reduce_motion();
-        d.host->sdl_dark = platform::system_dark();
-        if (d.host->system_preferences) {
+        d.host->window_dark = system_windows().dark();
+        if (d.host->appearance) {
             mlibs::trace::Span waited("start.preferences", "host");  // the reading's wait, if it had not come yet
-            if (auto read = d.host->system_preferences->first(std::chrono::milliseconds(100))) d.host->portal = *read;
+            if (auto read = d.host->appearance->first(std::chrono::milliseconds(100))) d.host->preferred = *read;
         }
         d.prefer();
     }
@@ -1311,49 +1152,40 @@ std::expected<void, ViewFailure> DesktopWindow::open() {
     d.stirred = std::chrono::steady_clock::now();
     d.tell_renderer();
     d.runtime->set_governor(true);
-    d.runtime->queue().on_post([] { platform::wake(); });  // what another thread brings is taken now, not when something else moves
+    d.runtime->queue().on_post([] { system_windows().wake(); });  // what another thread brings is taken now, not when something else moves
     // The window's operations are verbs (window.*), its state the interface's to read.
     d.ui_window->attach(&d, d.runtime->verbs());
     d.window_state();
     d.hit_test();
-    d.runtime->set_clipboard([] { return platform::clipboard(); }, [](std::string_view t) { platform::set_clipboard(t); });
-    d.runtime->set_pointer_lock([](bool held) { return platform::lock_pointer(held); });
-    d.runtime->set_url_opener([](std::string_view url) { return platform::open_url(url); });
-    d.runtime->set_file_offer([](const Runtime::OfferedFile& file) { return platform::save_download(file.name, file.bytes); });
+    d.runtime->set_clipboard([](std::function<void(std::string)> take) { system_windows().read_clipboard(std::move(take)); }, [](std::string_view t) { system_windows().set_clipboard(t); });
+    d.runtime->set_pointer_lock([](bool held) { return system_windows().lock_pointer(held); });
+    d.runtime->set_url_opener([](std::string_view url) { return system_windows().open_url(url); });
+    d.runtime->set_file_offer([](const Runtime::OfferedFile& file) { return system_windows().save_download(file.name, file.bytes); });
     // The system's file chooser and tray (W7: the SDK's System draws what is missing).
     d.runtime->set_native_surfaces({.choose_files = [&d](const Runtime::FileChoice& choice, Runtime::FilesChosen chosen) {
-                                        // The system's chooser through mpal where it is here (Linux's desktop portal),
-                                        // the person answering on a thread of its own; else SDL's.
-                                        if (mcpplibs::mpal::can_pick()) {
-                                            std::thread([asked = pick_of(choice), chosen = std::move(chosen)] {
-                                                auto picked = mcpplibs::mpal::pick(asked);
-                                                if (!picked) warn("desktop: choosing files: {}", picked.error().text);
-                                                chosen(picked ? std::move(*picked) : std::vector<std::filesystem::path>{});  // (posted: the queue wakes the loop)
-                                            }).detach();
-                                            return true;
-                                        }
-                                        return d.window && platform::choose_files(*d.window, choice, std::move(chosen));
+                                        // The system's chooser, by its services where they have one, else by its windows.
+                                        if (d.host->services && d.host->services->choose_files(choice, chosen)) return true;
+                                        return d.window && d.window->choose_files(choice, std::move(chosen));
                                     },
-                                    // The system's notification (mpal); the person pressing it runs its verb.
+                                    // The system's notification; the person pressing it runs its verb.
                                     .notify = [&d](const Runtime::Notice& notice, std::function<void()> pressed) {
-                                        if (!d.host->notices) d.host->notices = NativeNotices::open();
-                                        return *d.host->notices && (*d.host->notices)->show(d.options.title, notice, std::move(pressed));
+                                        return d.host->services && d.host->services->notify(d.options.title, notice, std::move(pressed));
                                     },
                                     .tray = [](const std::vector<Runtime::MenuEntry>& entries, std::string_view tooltip,
-                                               std::function<void(std::string_view)> chosen) { return platform::tray(entries, tooltip, std::move(chosen)); }});
+                                               std::function<void(std::string_view)> chosen) { return system_windows().tray(entries, tooltip, std::move(chosen)); }});
     // Web pages in the system's own view (D-141), where it has one: macOS's WKWebView.
-    if constexpr (mcpplibs::os::is_macos) {
-        if (d.window) d.web_pages = web::open_pages(platform::native_window(*d.window));
+    if (d.window) {
+        d.web_pages = d.window->web_pages();
         if (d.web_pages) {
             Runtime::NativeSurfaces surfaces = d.runtime->native_surfaces();
             surfaces.web_open = [&d](std::string_view url, std::function<void(const WebPage&)> changed) {
-                return web::open(*d.web_pages, url, std::move(changed));
+                return d.web_pages->open(url, std::move(changed));
             };
-            surfaces.web_place = [&d](std::uint64_t page, Rect bounds, bool shown) { web::place(*d.web_pages, page, bounds, shown, d.runtime->size().height); };
+            surfaces.web_place = [&d](std::uint64_t page, Rect bounds, bool shown) { d.web_pages->place(page, bounds, shown, d.runtime->size().height); };
             surfaces.web_command = [&d](std::uint64_t page, std::string_view what, std::string_view argument) {
-                return web::command(*d.web_pages, page, what, argument);
+                return d.web_pages->command(page, what, argument);
             };
-            surfaces.web_close = [&d](std::uint64_t page) { web::close(*d.web_pages, page); };
+            surfaces.web_close = [&d](std::uint64_t page) { d.web_pages->close(page); };
             d.runtime->set_native_surfaces(std::move(surfaces));
         }
     }
@@ -1421,18 +1253,21 @@ std::expected<void, ViewFailure> DesktopWindow::open() {
             }
             return windows;
         };
-        eo.wake = [] { platform::wake(); };
+        eo.wake = [] { system_windows().wake(); };
         d.endpoint = agent::Served(*surface, *d.runtime, std::move(eo));
-        if (auto r = d.endpoint.start(); !r) {
-            warn("the agent endpoint did not start: {}", r.error());
+        const auto started = d.endpoint.start();
+        // A system that brings who reads the program needs no endpoint that listens.
+        const bool read = d.window->read_by(agent::interface_name, [&d](agent::Caller caller, std::unique_ptr<agent::Wire> wire) { d.endpoint.admit(std::move(wire), std::move(caller)); });
+        if (!started && !read) {
+            warn("the agent endpoint did not start: {}", started.error());
             d.endpoint.reset();
         }
     }
     // Assistive technology's adapter, attached before the window is shown.
     if (d.options.accessibility && accessibility::available()) {
         d.mirror = std::make_unique<accessibility::Mirror>(*d.runtime, accessibility::MirrorOptions{.name = d.options.title});
-        d.mirror->set_wake([] { platform::wake(); });
-        auto adapter = accessibility::Adapter::attach(*d.mirror, platform::native_window(*d.window), {.scale = d.runtime->scale()});
+        d.mirror->set_wake([] { system_windows().wake(); });
+        auto adapter = accessibility::Adapter::attach(*d.mirror, d.window->native(), {.scale = d.runtime->scale()});
         if (adapter) {
             d.access = std::move(*adapter);
         } else {
@@ -1441,8 +1276,8 @@ std::expected<void, ViewFailure> DesktopWindow::open() {
         }
     }
     // The server's ground before the window is shown, where nothing of it is to be seen through.
-    if (!platform::transparent(*d.window)) platform::set_ground(*d.window, d.runtime->theme().color("background", Color::white()));
-    platform::show(*d.window);
+    if (!d.window->transparent()) d.window->set_ground(d.runtime->theme().color("background", Color::white()));
+    d.window->show();
     d.show_launch();
     return {};
 }
@@ -1453,7 +1288,7 @@ WindowId DesktopWindow::id() const noexcept { return impl_->id; }
 const std::string& DesktopWindow::name() const noexcept { return impl_->name; }
 std::optional<WindowId> DesktopWindow::parent() const noexcept { return impl_->parent; }
 bool DesktopWindow::modal() const noexcept { return impl_->modal; }
-bool DesktopWindow::focused() const noexcept { return impl_->window && platform::has_keyboard_focus(*impl_->window); }
+bool DesktopWindow::focused() const noexcept { return impl_->window && impl_->window->has_keyboard_focus(); }
 bool DesktopWindow::is_open() const noexcept { return impl_->window != nullptr && !impl_->ended; }
 Runtime& DesktopWindow::runtime() noexcept { return *impl_->runtime; }
 semantic::Tree& DesktopWindow::tree() noexcept { return *impl_->tree; }
@@ -1474,19 +1309,19 @@ NodeId DesktopWindow::mount(std::string_view slot, View view) {
 
 void DesktopWindow::close() {
     impl_->close_requested = true;
-    platform::wake();
+    system_windows().wake();
 }
 
 bool DesktopWindow::closing() const noexcept { return impl_->closed_at.has_value(); }
 
 void DesktopWindow::synthesize(std::span<const InputEvent> events) {
-    if (impl_->window) platform::synthesize(*impl_->window, events);
+    if (impl_->window) impl_->window->synthesize(events);
 }
 
 std::expected<mrender::raster::Surface, ViewFailure> DesktopWindow::window_pixels() {
     if (!impl_->window) return std::unexpected(ViewFailure{ViewError::not_open});
     if (impl_->gpu) return impl_->pixels();  // the frame the swapchain was given, exactly
-    auto read = platform::read_back(*impl_->window);
+    auto read = impl_->window->read_back();
     if (!read) return std::unexpected(ViewFailure{ViewError::capture_failed, std::move(read.error())});
     return std::move(*read);
 }
@@ -1507,7 +1342,7 @@ struct Plan {
 Plan plan_of(DesktopWindow::Impl& d, bool wait) {
     // (A stream's 60 on a 120 Hz panel: half the frames, and the display may follow down.)
     Plan plan;
-    plan.display = d.window ? platform::refresh_hz(*d.window) : 0;
+    plan.display = d.window ? d.window->refresh_hz() : 0;
     plan.interval = frame_interval(d.demand, plan.display);
     const double display = plan.display;
     std::optional<std::chrono::milliseconds> timeout;
@@ -1529,7 +1364,7 @@ Plan plan_of(DesktopWindow::Impl& d, bool wait) {
         const double period = display > 0 ? 1.0 / display : 1.0 / 60;
         const auto due = d.last_frame + std::chrono::duration<double>(interval);
         const auto now = std::chrono::steady_clock::now();
-        const bool held = d.showed && d.options.vsync && platform::held_to_refresh(*d.window);
+        const bool held = d.showed && d.options.vsync && d.window->held_to_refresh();
         if ((interval > period * 1.5 || !held) && due > now) {
             sleep = true;
             timeout = std::chrono::milliseconds(static_cast<std::int64_t>(std::ceil(std::chrono::duration<double, std::milli>(due - now).count())));
@@ -1562,7 +1397,7 @@ Plan plan_of(DesktopWindow::Impl& d, bool wait) {
 }
 
 // One window's turn once its events came: what the person and its agent gave, the frame, and showing it.
-void turn(DesktopWindow::Impl& d, platform::Polled& polled, bool was_idle, const Plan& plan, bool always) {
+void turn(DesktopWindow::Impl& d, host::Polled& polled, bool was_idle, const Plan& plan, bool always) {
     const double display = plan.display;
     const WindowScope scope(*d.ui_window);  // what the frame builds and reads of its window is this one's
     d.take_over(was_idle && polled.events.empty());  // the device, when it became ready meanwhile (UI9)
@@ -1609,8 +1444,7 @@ void turn(DesktopWindow::Impl& d, platform::Polled& polled, bool was_idle, const
     d.finish_endings(false);
     d.reload_effects();
     // What the system's web views show now, told where it changed (posted to the runtime).
-    if constexpr (mcpplibs::os::is_macos)
-        if (d.web_pages) web::poll(*d.web_pages);
+    if (d.web_pages) d.web_pages->poll();
     FrameInput in;
     in.events = std::move(polled.events);
     // Evaluated where it will be seen: the next refresh (D-70).
@@ -1641,7 +1475,7 @@ void turn(DesktopWindow::Impl& d, platform::Polled& polled, bool was_idle, const
         d.access->set_scale(d.runtime->scale());
         // Where the window is on the screen, told when it moved: a node's place on the screen is the window's plus its
         // own (AT-SPI's screen coordinates; the window at 0,0 otherwise, RM2).
-        if (const auto placed = platform::screen_bounds(*d.window)) {
+        if (const auto placed = d.window->screen_bounds()) {
             const auto& [frame, content] = *placed;
             const std::array<float, 8> now{frame.x, frame.y, frame.width, frame.height, content.x, content.y, content.width, content.height};
             if (now != d.access_bounds) {
@@ -1665,8 +1499,8 @@ void turn(DesktopWindow::Impl& d, platform::Polled& polled, bool was_idle, const
     }
     // What the server shows where no frame has reached: the theme's ground, kept as the theme is (TB8). A see-through
     // window's once its first frame is there (nothing shows before it).
-    if (d.frames_shown > 0 || !platform::transparent(*d.window))
-        platform::set_ground(*d.window, d.runtime->theme().color("background", Color::white()));
+    if (d.frames_shown > 0 || !d.window->transparent())
+        d.window->set_ground(d.runtime->theme().color("background", Color::white()));
     if (out.failure.empty()) d.show();
     d.showed = d.frames_shown != before;
     // Changes shown one soon after another are motion (a caret's blink and a clock's seconds are not).
@@ -1680,8 +1514,9 @@ void turn(DesktopWindow::Impl& d, platform::Polled& polled, bool was_idle, const
     // A frame shown: when, and what it cost from taking the input to presenting it (D-59).
     if (d.frames_shown != before)
         d.runtime->frame_shown({d.runtime->clock().now(), std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count(), std::exchange(d.device_ms, -1)});
-    platform::text_input(*d.window, d.runtime->text_input_rect());
-    platform::cursor(*d.window, d.runtime->cursor());
+    d.window->text_input(d.runtime->text_input_rect());
+    d.window->cursor(d.runtime->cursor());
+    if (d.told_parts && d.showed) (void)d.window->set_parts(window_parts(*d.runtime, d.runtime->size()));
     d.idle = !out.animating && out.demand.idle() && !d.closed_at;
     // What this frame settled for an agent is answered now: the loop may sleep next, and nothing else would look.
     if (d.endpoint) d.endpoint.answer();
@@ -1691,7 +1526,7 @@ void turn(DesktopWindow::Impl& d, platform::Polled& polled, bool was_idle, const
     if (d.taking_over && !d.making && d.frames_shown > 0) {
         if (d.frames_shown != before && !d.gpu) d.weigh_cpu_frame(!was_idle || (d.handed_back && quick), display);
         if (d.device_needed || (d.options.device_when == DesktopOptions::DeviceWhen::first_frame && !d.handed_back))
-            if (const GpuService* service = mlibs::compose::process().get(gpu_slot)) {
+            if (const GpuService* service = gpu_service()) {
                 mlibs::trace::Span begun("device.begin", "host");
                 d.making = service->begin(d.device_options);
                 if (d.handed_back) {
@@ -1724,7 +1559,7 @@ bool Desktop::step(bool wait) {
     if (h.quitting) return false;
     // The loop sleeps when every window can, until the earliest of what they wait for.
     std::vector<Plan> plans;
-    std::vector<platform::Window*> natives;
+    std::vector<host::SystemWindow*> natives;
     std::vector<bool> was_idle;
     bool sleep = wait;
     std::optional<std::chrono::milliseconds> timeout;
@@ -1735,20 +1570,20 @@ bool Desktop::step(bool wait) {
         if (!plans.back().sleep) sleep = false;
         else if (plans.back().timeout) timeout = timeout ? std::min(*timeout, *plans.back().timeout) : *plans.back().timeout;
         // Gamepads once the application takes their input (an idle window polls no devices).
-        if (d->runtime->gamepads_wanted()) platform::start_gamepads();
+        if (d->runtime->gamepads_wanted()) system_windows().start_gamepads();
     }
     // Every window's events, each for the window it is for (the focused window's keys, the pointer's window's motion).
-    std::vector<platform::Polled> polled = platform::poll(natives, sleep, timeout);
-    // The system's appearance changed (SDL told it, or the portal's listener woke the loop): every runtime has it now.
+    std::vector<host::Polled> polled = system_windows().poll(natives, sleep, timeout);
+    // The system's appearance changed (told with the windows' events, or its services woke the loop): every runtime has it now.
     if (h.options.follow_system) {
         bool changed = false;
-        if (std::ranges::any_of(polled, &platform::Polled::appearance)) {
-            h.sdl_dark = platform::system_dark();
+        if (std::ranges::any_of(polled, &host::Polled::appearance)) {
+            h.window_dark = system_windows().dark();
             changed = true;
         }
-        if (h.system_preferences)
-            if (auto read = h.system_preferences->take()) {
-                h.portal = *read;
+        if (h.appearance)
+            if (auto read = h.appearance->take()) {
+                h.preferred = *read;
                 changed = true;
             }
         if (changed)
@@ -1757,7 +1592,7 @@ bool Desktop::step(bool wait) {
     for (std::size_t i = 0; i < live.size(); ++i) turn(*live[i], polled[i], was_idle[i], plans[i], !wait || live.size() == 1);
     // Each window whose new size has its frame on screen says so to the window manager, which waits for it (TB8).
     for (DesktopWindow::Impl* d : live)
-        if (d->window) platform::answer_resize(*d->window);
+        if (d->window) d->window->answer_resize();
     // A window that closed takes its children with it, and is let go: the application is told first (to dock what it showed).
     for (const auto& w : h.windows)
         if (w->impl_->ended || w->impl_->closed_at)
@@ -1778,6 +1613,6 @@ bool Desktop::step(bool wait) {
     return !h.quitting;
 }
 
-std::vector<std::string> preferred_locales() { return platform::preferred_locales(); }
+std::vector<std::string> preferred_locales() { return system_windows().preferred_locales(); }
 
 }  // namespace omui

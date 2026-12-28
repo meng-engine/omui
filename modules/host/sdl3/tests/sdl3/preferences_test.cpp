@@ -7,6 +7,7 @@ import mlibs.text.harfbuzz;
 import mcpplibs.os;
 import mcpplibs.mpal;
 import mlibs.trace;
+import omui.host.desktop;
 import omui.host.sdl3;
 import mcpplibs.mtest;
 
@@ -15,6 +16,12 @@ using namespace omui;
 namespace dbus = mcpplibs::mpal::dbus;
 
 namespace {
+
+// SDL's windows and the system's services, as an application's SDK installs them.
+void compose() {
+    host::sdl3::install();
+    host::install_system_services();
+}
 
 using dbus::Value;
 
@@ -128,6 +135,7 @@ mlibs::text::FontCollection& fonts() {
 // The copy: a window following the system, the application's theme following the preference; what the runtime has
 // once it is open, and once it has been woken by a change (or by the watchdog, 10 s on).
 child preferring_window{"preferring-window", [](std::vector<std::string>) {
+    compose();
     DesktopOptions o;
     o.title = "openmui preferences";
     o.size = {120, 80};
@@ -238,6 +246,7 @@ static UTest cases{"host.sdl3.preferences", [] {
             std::from_chars(at->data() + comma + 1, at->data() + at->size(), place[1]).ec != std::errc{})
             skip(std::format("OMUI_REAL_WINDOW_AT is x,y, not {}", *at));
         const auto said = mcpplibs::mpal::preferences();
+        compose();
         DesktopOptions o;
         o.title = "openmui preferences (real display)";
         o.size = {240, 160};

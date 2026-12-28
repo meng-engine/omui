@@ -1,0 +1,54 @@
+# omui.host.desktop — openmui in windows, whatever system has them: the loop that sleeps until an event, a timer or an
+# agent's request; the frames, drawn by the GPU renderer or the CPU's; several windows, each with a runtime, a device
+# and an agent endpoint; effect files loaded and reloaded while a program runs. The windows, the input and the
+# clipboard are a provider's at the slot `omui.host.desktop.windows` (omui.host.sdl3); the notifications, the choice of
+# files and the person's appearance one's at `omui.host.desktop.services` (mpal: the feature `services`).
+[package]
+namespace   = "omui.host"
+name        = "desktop"
+version     = "0.1.0"
+description = "openmui's desktop host: the frame loop, windows, devices, accessibility and agent endpoint, over any window system"
+license     = "Apache-2.0"
+repo        = "https://github.com/meng-engine/omui"
+
+[package.metadata.openmui]
+maturity = "stable"  # release plan §2.1: stable, preview or experimental (lint maturity)
+separate = "dependency: the frame loop without a window system's libraries, which a program for another system leaves out"
+lower = ["mlibs.compose"]  # lower-labelled parts it uses, each marked in its README
+reexports = ["omui.accessibility", "omui.agent", "omui.core", "mrender.effect", "mrender"]  # what its interface re-exports (lint module-closure)
+kind = "host"
+agent = { part = "omui.agent" }
+
+[package.metadata.openmui.compose]
+slots = ["omui.host.desktop.windows", "omui.host.desktop.services", "omui.host.desktop.gpu"]  # src/system.cppm, src/gpu.cppm
+provides = ["omui.host.desktop.services"]  # mpal's, with the feature `services`
+
+[targets.openmui-host-desktop]
+kind = "lib"
+
+[build]
+sources = ["src/*.cppm", "src/*.cpp"]
+
+[features]
+# The system's services by mpal (install_system_services): a program for a system mpal does not know leaves them out.
+services = { sources = ["src/services/*.cpp"] }
+
+[feature-deps.services]
+mcpplibs.mpal = { git = "https://github.com/meng-engine/mpal", rev = "d8306d3e513336ea3ec5de7c466d9303f64dae25" }
+
+[dependencies]
+"mrender.text" = { git = "https://github.com/meng-engine/mrender", rev = "f315a4844647579c7f6ac59a633bc9cc7ce58276" }
+omui.core = { path = "../../../." }
+omui.agent = { path = "../../agent" }
+omui.accessibility = { path = "../../accessibility" }
+mrender = { git = "https://github.com/meng-engine/mrender", rev = "f315a4844647579c7f6ac59a633bc9cc7ce58276" }
+# The frame's entry: the host hands its layers to the renderer, which composes (D-162).
+"mrender.frame" = { git = "https://github.com/meng-engine/mrender", rev = "f315a4844647579c7f6ac59a633bc9cc7ce58276" }
+mlibs.text = { git = "https://github.com/meng-engine/mlibs", rev = "e05e0be3d5a55177f33a4b91c75a191fce3cbcfc" }
+mlibs.image = { git = "https://github.com/meng-engine/mlibs", rev = "e05e0be3d5a55177f33a4b91c75a191fce3cbcfc" }
+mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "e05e0be3d5a55177f33a4b91c75a191fce3cbcfc" }
+# The device's interface; the SDL_GPU backend and the renderer on it are a provider's (omui.host.sdl3.gpu, at gpu_slot).
+mlibs.rhi = { git = "https://github.com/meng-engine/mlibs", rev = "e05e0be3d5a55177f33a4b91c75a191fce3cbcfc" }
+mlibs.compose = { git = "https://github.com/meng-engine/mlibs", rev = "e05e0be3d5a55177f33a4b91c75a191fce3cbcfc" }
+"mrender.effect" = { git = "https://github.com/meng-engine/mrender", rev = "f315a4844647579c7f6ac59a633bc9cc7ce58276" }
+mcpplibs.os      = "0.4.27"

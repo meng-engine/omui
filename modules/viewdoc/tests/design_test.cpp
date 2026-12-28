@@ -375,6 +375,20 @@ UTest cases{"omui.viewdoc.design", [] {
         expect(!wrong.has_value() && wrong.error().contains("narrow") && wrong.error().contains("signals")) << (wrong ? "" : wrong.error());
     };
 
+    "samples several fixtures share are a file they import: within the project, and what changes in it is seen"_test = [] {
+        Desk desk(small_directory("shared"));
+        std::filesystem::create_directories(desk.directory / "tests" / "data");
+        write(desk.directory / "tests" / "data" / "sizes.ts", "export const wide = 120;\n");
+        const std::string_view text = "import { defineFixture } from \"omui/viewdoc\";\nimport { wide } from \"../tests/data/sizes.ts\";\nexport default defineFixture({ width: wide, height: 60 });\n";
+        write(desk.directory / "fixtures" / "small.shared.fixture.xdef.ts", text);
+        expect(drawn(desk.views, "small@shared").width == 120);
+        write(desk.directory / "tests" / "data" / "sizes.ts", "export const wide = 140;\n");
+        expect(drawn(desk.views, "small@shared").width == 140);
+        write(desk.directory / "fixtures" / "small.outside.fixture.xdef.ts", "import { wide } from \"../../sizes.ts\";\n" + std::string(text.substr(text.find("export"))));
+        const auto outside = desk.views.preview({.at = "small@outside", .asset = {}, .format = {}, .let_go = {}});
+        expect(!outside.has_value() && outside.error().contains("its own files inside its directory")) << (outside ? "" : outside.error());
+    };
+
     "the list a window draws: glyphs as their outlines, the same size as the picture"_test = [] {
         Desk desk(small_directory("list"));
         const auto shown = desk.views.drawing("small@default,full", 0);

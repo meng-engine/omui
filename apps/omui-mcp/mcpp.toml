@@ -33,12 +33,12 @@ sources = ["src/*.cppm", "src/*.cpp"]
 mcpplibs.cmdline = { version = "0.7.0", features = ["agent-skills"] }
 omui.core = { path = "../../.", default-features = false }
 omui.agent = { path = "../../modules/agent" }
-mcpplibs.os   = "0.4.24"
+mcpplibs.os   = "0.4.27"
 
 [dev-dependencies]
 mcpplibs.mtest = "0.11.7"
-meng.agent = { git = "https://github.com/meng-engine/magent", rev = "fc4beaa7320455708790226341f14af848b422e3" }  # a subject beside the window
+meng.agent = { git = "https://github.com/meng-engine/magent", rev = "d0e256c88a3e2c2d3e8d884adfdee6a5f926d88a" }  # a subject beside the window
 openlifa.openas = "0.2.8"
-mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "be0aa312b283c04688712839196469b274e3573e" }
+mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "e05e0be3d5a55177f33a4b91c75a191fce3cbcfc" }
 omui.host.headless = { path = "../../modules/host/headless" }
 omui.ui.base = { path = "../../modules/components/base" }

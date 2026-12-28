@@ -941,7 +941,7 @@ namespace omui {
     virtual void performed(NodeId node, std::string_view action, const Value& args, std::vector<Inverse> inverse) = 0;
     virtual void changed_outside_history(NodeId);
     virtual void text_input(NodeId node, std::optional<Rect> caret) = 0;
-    [[nodiscard]] virtual std::string clipboard_text() = 0;
+    virtual void read_clipboard(std::function<void(std::string)> take) = 0;
     virtual void set_clipboard_text(std::string_view text) = 0;
     [[nodiscard]] virtual std::span<const ActionEntry> action_journal() const noexcept;
     [[nodiscard]] virtual NodeId undoes(std::uint64_t entry) const;
@@ -1046,6 +1046,11 @@ namespace omui {
     NodeState state;
   };
   enum class WindowArea : std::uint8_t { client, drag, resize_top_left, resize_top, resize_top_right, resize_right, resize_bottom_right, resize_bottom, resize_bottom_left, resize_left, };
+  struct WindowPart {
+    WindowArea area = WindowArea::client;
+    Rect rect;
+    friend bool operator==(const WindowPart&, const WindowPart&) = default;
+  };
   struct ComponentType {
     std::string_view name;
     const spec::ContractInfo* contract = nullptr;
@@ -1067,7 +1072,7 @@ namespace omui {
     void (*paint)(const void*, PaintContext&) = nullptr;
     void (*paint_over)(const void*, PaintContext&) = nullptr;
     std::size_t (*effect_shapes)(const void*, Size, Rect content, std::span<mrender::EffectShape> out) = nullptr;
-    std::optional<WindowArea> (*window_area)(const void*, Point local, Size) = nullptr;
+    std::vector<WindowPart> (*window_parts)(const void*, Size) = nullptr;
     bool (*hits)(const void*, Point local, Size) = nullptr;
     bool (*hits_first)(const void*, Point local, Size) = nullptr;
     Value (*shown_at)(const void*, Point local, Size) = nullptr;
@@ -2124,7 +2129,7 @@ namespace omui {
     void performed(NodeId node, std::string_view action, const Value& args, std::vector<Inverse> inverse) override;
     void changed_outside_history(NodeId node) override;
     void text_input(NodeId node, std::optional<Rect> caret) override;
-    [[nodiscard]] std::string clipboard_text() override;
+    void read_clipboard(std::function<void(std::string)> take) override;
     void set_clipboard_text(std::string_view text) override;
     hanim::Engine& engine() override;
     std::uint64_t after(seconds delay, std::function<void()> fn) override;
@@ -2133,7 +2138,7 @@ namespace omui {
     void cancel(std::uint64_t timer) override;
     [[nodiscard]] std::optional<Rect> text_input_rect() const noexcept;
     [[nodiscard]] std::string_view cursor() const;
-    void set_clipboard(std::function<std::string()> read, std::function<void(std::string_view)> write);
+    void set_clipboard(std::function<void(std::function<void(std::string)> take)> read, std::function<void(std::string_view)> write);
     void set_pointer_lock(std::function<bool(bool held)> host);
     bool lock_pointer(NodeId node) override;
     void unlock_pointer() override;
@@ -2510,5 +2515,7 @@ namespace omui {
     WindowScope& operator=(const WindowScope&) = delete;
   };
   [[nodiscard]] WindowArea window_area_at(const Runtime& rt, Point p, Size size, float margin = 6);
+  [[nodiscard]] std::vector<WindowPart> window_parts(const Runtime& rt, Size size, float margin = 6);
+  [[nodiscard]] std::vector<WindowPart> window_edges(Size size, float reach, float corner);
   [[nodiscard]] bool window_drags_at(const Services& services, Point p);
 }

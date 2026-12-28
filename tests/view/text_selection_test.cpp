@@ -82,7 +82,7 @@ static UTest cases{"view.text_selection", [] {
         expect(std::string("Hello brave new world").ends_with(selected.substr(0, selected.find('\n')))) << "the first text's part runs to its end";
         expect(std::string("omui draws every glyph").starts_with(selected.substr(selected.find('\n') + 1))) << "the second's from its start";
         page.rt.frame({std::nullopt, {key(Key::c, Modifier::ctrl)}});
-        expect(eq(page.rt.clipboard_text(), selected));
+        page.rt.read_clipboard([&](const std::string& copied) { expect(eq(copied, selected)); });
         // Drawn: the first text's pixels change where it is selected.
         expect(!page.rt.display_list().empty());
         // A press on nothing selectable: none selected.

@@ -1,4 +1,4 @@
-// Web pages in WKWebView (omui.host.sdl3:web), for macOS alone: the
+// Web pages in WKWebView (omui.host.sdl3:system's `open_web_pages`), for macOS alone: the
 // system's own web view, made and placed in the window's content view and
 // spoken to through mcpplibs.os's Objective-C runtime — no SDK header. What a
 // page is now (its address, title, loading, history) is read each turn of the
@@ -9,9 +9,10 @@ import std;
 import omui.core;
 import omui.view;
 import mcpplibs.os;
-import :web;
+import omui.host.desktop;
+import :system;
 
-namespace omui::web {
+namespace omui::host::sdl3 {
 
 namespace objc = mcpplibs::os::macos::objc;
 
@@ -32,27 +33,33 @@ std::string text_of(void* string) { return string ? objc::utf8(string) : std::st
 
 }  // namespace
 
-struct Pages {
-    objc::id                        window;
-    std::map<std::uint64_t, Page>   open;
-    std::uint64_t                   next = 1;
+class NativePages final : public WebPages {
+public:
+    explicit NativePages(void* window) : window_(objc::id::borrow(window)) {}
+    ~NativePages() override {
+        const objc::autorelease_pool pool;
+        for (auto& [number, page] : open_) objc::send(page.view, "removeFromSuperview");
+    }
+    std::uint64_t open(std::string_view url, std::function<void(const WebPage&)> changed) override;
+    void place(std::uint64_t page, Rect bounds, bool shown, float height) override;
+    bool command(std::uint64_t page, std::string_view what, std::string_view argument) override;
+    void close(std::uint64_t page) override;
+    void poll() override;
+
+private:
+    objc::id                      window_;
+    std::map<std::uint64_t, Page> open_;
+    std::uint64_t                 next_ = 1;
 };
 
-std::unique_ptr<Pages, void (*)(Pages*)> open_pages(void* system_window) {
-    std::unique_ptr<Pages, void (*)(Pages*)> none(nullptr, [](Pages* pages) { delete pages; });
-    if (!system_window || !objc::available() || !objc::load_framework("WebKit") || !objc::class_named("WKWebView")) return none;
-    auto made = std::unique_ptr<Pages, void (*)(Pages*)>(new Pages, [](Pages* pages) {
-        const objc::autorelease_pool pool;
-        for (auto& [number, page] : pages->open) objc::send(page.view, "removeFromSuperview");
-        delete pages;
-    });
-    made->window = objc::id::borrow(system_window);
-    return made;
+std::unique_ptr<WebPages> open_web_pages(void* system_window) {
+    if (!system_window || !objc::available() || !objc::load_framework("WebKit") || !objc::class_named("WKWebView")) return nullptr;
+    return std::make_unique<NativePages>(system_window);
 }
 
-std::uint64_t open(Pages& pages, std::string_view url, std::function<void(const WebPage&)> changed) {
+std::uint64_t NativePages::open(std::string_view url, std::function<void(const WebPage&)> changed) {
     const objc::autorelease_pool pool;
-    void* content = objc::send<void*>(pages.window, "contentView");
+    void* content = objc::send<void*>(window_, "contentView");
     if (!content) return 0;
     const objc::id configuration = objc::id::adopt(objc::send<void*>(objc::class_named("WKWebViewConfiguration"), "new"));
     void* allocated = objc::send<void*>(objc::class_named("WKWebView"), "alloc");
@@ -60,15 +67,15 @@ std::uint64_t open(Pages& pages, std::string_view url, std::function<void(const 
     if (!view) return 0;
     objc::send(view, "setHidden:", static_cast<signed char>(1));  // shown once placed
     objc::send(content, "addSubview:", view.raw());
-    const std::uint64_t number = pages.next++;
-    pages.open.emplace(number, Page{view, {.url = std::string(url)}, std::move(changed)});
-    (void)command(pages, number, "navigate", url);
+    const std::uint64_t number = next_++;
+    open_.emplace(number, Page{view, {.url = std::string(url)}, std::move(changed)});
+    (void)command(number, "navigate", url);
     return number;
 }
 
-void place(Pages& pages, std::uint64_t page, Rect bounds, bool shown, float height) {
-    const auto found = pages.open.find(page);
-    if (found == pages.open.end()) return;
+void NativePages::place(std::uint64_t page, Rect bounds, bool shown, float height) {
+    const auto found = open_.find(page);
+    if (found == open_.end()) return;
     const objc::autorelease_pool pool;
     // AppKit's content view counts from the bottom left (in points: the interface's logical pixels); the
     // interface from the top left. The window's height is the host's (no struct comes back from a message:
@@ -78,9 +85,9 @@ void place(Pages& pages, std::uint64_t page, Rect bounds, bool shown, float heig
     objc::send(found->second.view, "setHidden:", static_cast<signed char>(shown ? 0 : 1));
 }
 
-bool command(Pages& pages, std::uint64_t page, std::string_view what, std::string_view argument) {
-    const auto found = pages.open.find(page);
-    if (found == pages.open.end()) return false;
+bool NativePages::command(std::uint64_t page, std::string_view what, std::string_view argument) {
+    const auto found = open_.find(page);
+    if (found == open_.end()) return false;
     const objc::autorelease_pool pool;
     const objc::id& view = found->second.view;
     if (what == "navigate") {
@@ -95,17 +102,17 @@ bool command(Pages& pages, std::uint64_t page, std::string_view what, std::strin
     return false;
 }
 
-void close(Pages& pages, std::uint64_t page) {
-    const auto found = pages.open.find(page);
-    if (found == pages.open.end()) return;
+void NativePages::close(std::uint64_t page) {
+    const auto found = open_.find(page);
+    if (found == open_.end()) return;
     const objc::autorelease_pool pool;
     objc::send(found->second.view, "removeFromSuperview");
-    pages.open.erase(found);
+    open_.erase(found);
 }
 
-void poll(Pages& pages) {
+void NativePages::poll() {
     const objc::autorelease_pool pool;
-    for (auto& [number, page] : pages.open) {
+    for (auto& [number, page] : open_) {
         WebPage now;
         void* address = objc::send<void*>(page.view, "URL");
         now.url = address ? text_of(objc::send<void*>(address, "absoluteString")) : page.told.url;
@@ -121,4 +128,4 @@ void poll(Pages& pages) {
     }
 }
 
-}  // namespace omui::web
+}  // namespace omui::host::sdl3

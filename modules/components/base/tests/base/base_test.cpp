@@ -17,6 +17,13 @@ using namespace omui;
 
 namespace {
 
+// What is on the clipboard, where it is there at once.
+std::string copied(omui::Runtime& runtime) {
+    std::string text;
+    runtime.read_clipboard([&](std::string given) { text = std::move(given); });
+    return text;
+}
+
 // This test program draws pixels, so it is its own root (mlibs.compose): the morphs, pixel effects and picture reader a
 // window's program has, installed before any case runs — once, for every file of the directory (one program).
 [[maybe_unused]] const bool pixel_parts = [] {
@@ -300,7 +307,7 @@ static UTest cases{"ui.base", [] {
         expect(name.peek() == "Ada ") << "undo";
         key(h, Key::a, Modifiers(primary_modifier()));
         key(h, Key::c, Modifiers(primary_modifier()));
-        expect(h.runtime().clipboard_text() == "Ada ");
+        expect(copied(h.runtime()) == "Ada ");
         key(h, Key::end);
         key(h, Key::v, Modifiers(primary_modifier()));
         expect(name.peek() == "Ada Ada ") << name.peek();
@@ -488,7 +495,7 @@ static UTest cases{"ui.base", [] {
         key(h, Key::a, Modifiers(primary_modifier()));
         h.runtime().set_clipboard_text("before");
         key(h, Key::c, Modifiers(primary_modifier()));
-        expect(h.runtime().clipboard_text() == "before") << "nor copied";
+        expect(copied(h.runtime()) == "before") << "nor copied";
         expect(h.click("main/code"));
         h.type("123456");
         expect(sem(h, "main/code").value == Value("1234")) << "max_length counts graphemes";

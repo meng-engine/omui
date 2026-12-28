@@ -1,4 +1,4 @@
-// SDL3 for omui.host.sdl3:platform. The one unit that uses SDL (imported
+// SDL3 as omui.host.desktop's window system. The one unit that uses SDL (imported
 // as a module, mcpplibs.mwrap.sdl3; its macros as constants): everything
 // leaves as openmui's own types.
 module omui.host.sdl3;
@@ -10,16 +10,18 @@ import mrender.raster;
 import mrender.vector;
 import omui.view;
 import mcpplibs.os;
-import :platform;
+import mlibs.rhi;
+import omui.host.desktop;
+import :system;
 using namespace mcpplibs::mwrap::sdl3::macros;
 
-namespace omui::platform {
+namespace omui::host::sdl3 {
 
 namespace {
 
 // SDL is initialised while any window is open.
 int            windows_open = 0;
-int            holders = 0;  // hosts holding SDL for a device being made (platform::hold)
+int            holders = 0;  // hosts holding SDL for a device being made (SdlSystem::hold)
 std::uint32_t  wake_event = 0;
 bool           gamepads_started = false;
 std::atomic<bool> sdl_ready{false};
@@ -172,59 +174,99 @@ Pads pads;
 
 }  // namespace
 
-struct Window {
-    SDL_Window*             window = nullptr;
-    SDL_Renderer*           renderer = nullptr;
-    SDL_Texture*            texture = nullptr;
-    int                     tw = 0, th = 0;
-    bool                    framebuffer = false;  // frames copied into the window's surface (no renderer)
-    bool                    shown = false;        // a frame is there (read back from it)
-    SDL_Surface*            surface = nullptr;    // the framebuffer the frame shown last went into
-    std::vector<SDL_Rect>   bands;                // the bands sent last
-    std::unordered_map<std::string, SDL_Cursor*> cursors;
-    std::string             shape = "default";
-    bool                    typing = false;
-    std::deque<std::string> synthesized_text;  // text of synthesized events, alive until polled
-    std::vector<InputEvent> synthesized_pads;  // gamepad events as given, delivered at the next poll
-    std::function<WindowArea(Point)> hit;      // a frameless window's parts (set_hit_test)
-    WindowArea              pointed = WindowArea::client;  // what `hit` said last, and where (logical pixels)
-    Point                   pointed_at{};
+struct SdlWindow final : SystemWindow {
+    SdlWindow() = default;
+    ~SdlWindow() override;
+
+    WindowState state() override;
+    Size logical_size() override;
+    float pixel_scale() override;
+    double refresh_hz() override;
+    bool has_keyboard_focus() override;
+    std::optional<std::pair<Rect, Rect>> screen_bounds() override;
+    bool transparent() override;
+    bool tiled() override;
+    void show() override;
+    void minimize() override;
+    void toggle_maximize() override;
+    void set_fullscreen(bool on) override;
+    void set_framed(bool framed) override;
+    bool menu(Point at) override;
+    void shadow_reach(float reach) override;
+    void maximize_button(Rect at) override;
+    bool set_hit_test(std::function<WindowArea(Point)> hit) override;
+    bool pass_through(bool on) override;
+    void set_ground(Color ground) override;
+    void answer_resize() override;
+    void text_input(std::optional<Rect> caret) override;
+    void cursor(std::string_view shape) override;
+    bool choose_files(const Runtime::FileChoice& choice, Runtime::FilesChosen chosen) override;
+    bool held_to_refresh() override;
+    void present(const mrender::raster::Surface& frame, std::optional<std::span<const mrender::RowSpan>> rows) override;
+    void present_band(const mrender::raster::Surface& frame, mrender::RowSpan band) override;
+    void release_framebuffer() override;
+    bool take_framebuffer() override;
+    std::expected<mrender::raster::Surface, std::string> read_back() override;
+    mlibs::rhi::Target device_target() override;
+    void* native() override;
+    std::unique_ptr<WebPages> web_pages() override;
+    void synthesize(std::span<const InputEvent> events) override;
+
+    SDL_Window*             window_ = nullptr;
+    SDL_Renderer*           renderer_ = nullptr;
+    SDL_Texture*            texture_ = nullptr;
+    int                     tw_ = 0, th_ = 0;
+    bool                    framebuffer_ = false;  // frames copied into the window's surface (no renderer)
+    bool                    shown_ = false;        // a frame is there (read back from it)
+    SDL_Surface*            surface_ = nullptr;    // the framebuffer the frame shown last went into
+    std::vector<SDL_Rect>   bands_;                // the bands sent last
+    std::unordered_map<std::string, SDL_Cursor*> cursors_;
+    std::string             shape_ = "default";
+    bool                    typing_ = false;
+    std::deque<std::string> synthesized_text_;  // text of synthesized events, alive until polled
+    std::vector<InputEvent> synthesized_pads_;  // gamepad events as given, delivered at the next poll
+    std::function<WindowArea(Point)> hit_;      // a frameless window's parts (set_hit_test)
+    WindowArea              pointed_ = WindowArea::client;  // what `hit` said last, and where (logical pixels)
+    Point                   pointed_at_{};
     // X11: the last two presses the server told, the newer last, and when the one last answered was (its milliseconds).
-    std::array<std::optional<system::Press>, 2> presses{};
-    unsigned long           answered = 0;
-    std::uint32_t           reach = 0;         // the shadow's reach told to the window manager, pixels
-    bool                    alpha = false;     // X11: made with a visual that has an alpha channel
-    system::X11             x11{};             // X11: the window's display and id
-    std::uint64_t           counter = 0;       // ... its resize handshake's counter (platform.cppm)
-    std::int64_t            asked = 0;         // ... the number the manager said, until the window has its new size
-    std::int64_t            due = 0;           // ... the new size is there: the frame to be drawn answers it
-    std::int64_t            answering = 0;     // ... taken with the turn's events, set once its frame is shown
-    std::uint32_t           ground = 0;        // ... what the server shows where no frame is (0: nothing said)
+    std::array<std::optional<system::Press>, 2> presses_{};
+    unsigned long           answered_ = 0;
+    std::uint32_t           reach_ = 0;         // the shadow's reach told to the window manager, pixels
+    bool                    alpha_ = false;     // X11: made with a visual that has an alpha channel
+    system::X11             x11_{};             // X11: the window's display and id
+    std::uint64_t           counter_ = 0;       // ... its resize handshake's counter (system.cppm)
+    std::int64_t            asked_ = 0;         // ... the number the manager said, until the window has its new size
+    std::int64_t            due_ = 0;           // ... the new size is there: the frame to be drawn answers it
+    std::int64_t            answering_ = 0;     // ... taken with the turn's events, set once its frame is shown
+    std::uint32_t           ground_ = 0;        // ... what the server shows where no frame is (0: nothing said)
 
     // Window coordinates → logical pixels.
     [[nodiscard]] float to_logical() const {
-        const float density = SDL_GetWindowPixelDensity(window);
-        const float scale = SDL_GetWindowDisplayScale(window);
+        const float density = SDL_GetWindowPixelDensity(window_);
+        const float scale = SDL_GetWindowDisplayScale(window_);
         return scale > 0 ? density / scale : 1.0f;
     }
 };
 
 namespace {
 
+// This system's windows are all its own.
+SdlWindow& own(SystemWindow& window) { return static_cast<SdlWindow&>(window); }
+
 // The windows that answer the X11 resize handshake: what SDL's event hook reads for each (on the thread that pumps).
-std::vector<Window*> listening;
+std::vector<SdlWindow*> listening;
 
 bool x11_events(void*, XEvent* event) {
-    for (Window* w : listening) {
+    for (SdlWindow* w : listening) {
         // One press may be told twice — by the mouse and by its device, the one held back while the window manager looks at
         // it — however far apart the two arrive: it is told by when it was made.
-        if (const auto press = system::press_news(w->x11, event); press && (!w->presses[1] || w->presses[1]->at != press->at))
-            w->presses = {w->presses[1], press};
-        const system::ResizeNews news = system::resize_news(w->x11, event);
-        if (news.asked) w->asked = *news.asked;
-        if (news.configured && w->asked) {
-            w->due = std::exchange(w->asked, 0);
-            wake();  // a size that changes nothing sends no event of SDL's
+        if (const auto press = system::press_news(w->x11_, event); press && (!w->presses_[1] || w->presses_[1]->at != press->at))
+            w->presses_ = {w->presses_[1], press};
+        const system::ResizeNews news = system::resize_news(w->x11_, event);
+        if (news.asked) w->asked_ = *news.asked;
+        if (news.configured && w->asked_) {
+            w->due_ = std::exchange(w->asked_, 0);
+            sdl().wake();  // a size that changes nothing sends no event of SDL's
         }
     }
     return true;  // SDL reads it too
@@ -232,19 +274,28 @@ bool x11_events(void*, XEvent* event) {
 
 }  // namespace
 
-void WindowDeleter::operator()(Window* w) const noexcept {
-    if (!w) return;
-    if (std::erase(listening, w) > 0) system::resize_forget(w->x11, w->counter);
-    for (auto& [name, c] : w->cursors) SDL_DestroyCursor(c);
-    if (w->texture) SDL_DestroyTexture(w->texture);
-    if (w->renderer) SDL_DestroyRenderer(w->renderer);
-    if (w->window) SDL_DestroyWindow(w->window);
-    delete w;
+SdlWindow::~SdlWindow() {
+    if (std::erase(listening, this) > 0) system::resize_forget(x11_, counter_);
+    for (auto& [name, made] : cursors_) SDL_DestroyCursor(made);
+    if (texture_) SDL_DestroyTexture(texture_);
+    if (renderer_) SDL_DestroyRenderer(renderer_);
+    if (window_) SDL_DestroyWindow(window_);
     --windows_open;
-    stop();
+    sdl().stop();
 }
 
-std::expected<void, std::string> start(std::string_view video_driver) {
+SdlSystem& sdl() {
+    static SdlSystem system;
+    return system;
+}
+
+WindowHabits SdlSystem::habits() const noexcept {
+    if constexpr (mcpplibs::os::is_macos) return {.platform = Platform::macos, .controls_at_start = true, .edge = true};
+    if constexpr (mcpplibs::os::is_windows) return {.platform = Platform::windows, .edge = true};
+    return {};
+}
+
+std::expected<void, std::string> SdlSystem::start(std::string_view video_driver) {
     if (sdl_ready) return {};
     // A driver the program names wins over SDL_VIDEO_DRIVER in the
     // environment (CI's offscreen): macOS's GPU windows need cocoa's
@@ -262,22 +313,22 @@ std::expected<void, std::string> start(std::string_view video_driver) {
 
 // Gamepads, hot-plugged, through SDL's mapping database: started when the application takes their input; the pads
 // already connected come as added events. A machine without the subsystem (or without permission) simply has none.
-void start_gamepads() {
+void SdlSystem::start_gamepads() {
     if (!sdl_ready || gamepads_started) return;
     gamepads_started = true;
     (void)SDL_InitSubSystem(SDL_INIT_GAMEPAD);
 }
 
-void hold() { ++holders; }
+void SdlSystem::hold() { ++holders; }
 
-void release() {
+void SdlSystem::release() {
     if (holders > 0) --holders;
     stop();
 }
 
 // What this host brought up of SDL is given back, no more: others in the program hold parts of it by SDL's own count (a
 // device made beside the window's holds its video, and the driver's library with it), and SDL ends with the last of them.
-void stop() {
+void SdlSystem::stop() {
     if (!sdl_ready || windows_open != 0 || holders != 0) return;
     pads.close_all();
     if (gamepads_started) SDL_QuitSubSystem(SDL_INIT_GAMEPAD);
@@ -299,21 +350,21 @@ std::string_view video_driver() {
 
 }  // namespace
 
-bool claims_see_through() { return video_driver() == "x11"; }
+bool SdlSystem::claims_see_through() { return video_driver() == "x11"; }
 
-bool own_framebuffer() { return sdl_ready && std::ranges::contains(framebuffer_drivers, video_driver()); }
+bool SdlSystem::own_framebuffer() { return sdl_ready && std::ranges::contains(framebuffer_drivers, video_driver()); }
 
-void release_framebuffer(Window& w) {
-    if (!w.framebuffer) return;
-    (void)SDL_DestroyWindowSurface(w.window);
-    w.surface = nullptr;
-    w.framebuffer = false;
-    w.shown = false;  // nothing to read back from it any more
+void SdlWindow::release_framebuffer() {
+    if (!framebuffer_) return;
+    (void)SDL_DestroyWindowSurface(window_);
+    surface_ = nullptr;
+    framebuffer_ = false;
+    shown_ = false;  // nothing to read back from it any more
 }
 
-bool take_framebuffer(Window& w) {
-    if (!w.framebuffer) w.framebuffer = !w.renderer && own_framebuffer();
-    return w.framebuffer;
+bool SdlWindow::take_framebuffer() {
+    if (!framebuffer_) framebuffer_ = !renderer_ && sdl().own_framebuffer();
+    return framebuffer_;
 }
 
 namespace {
@@ -326,14 +377,14 @@ constexpr const char* holding = "omui.holds_a_frame";
 // behind it (X11's: shared memory) has the size the window had when it was made: where the two differ, sending the whole
 // window asks the server for more than the image holds (BadValue from MIT-SHM, which ends the program), so it is made
 // again. A surface made anew holds no frame: nothing of it has been shown.
-SDL_Surface* window_surface(Window& w) {
-    SDL_Surface* surface = SDL_GetWindowSurface(w.window);
+SDL_Surface* window_surface(SdlWindow& w) {
+    SDL_Surface* surface = SDL_GetWindowSurface(w.window_);
     int width = 0, height = 0;
-    if (surface && SDL_GetWindowSizeInPixels(w.window, &width, &height) && (surface->w != width || surface->h != height)) {
-        (void)SDL_DestroyWindowSurface(w.window);
-        surface = SDL_GetWindowSurface(w.window);
+    if (surface && SDL_GetWindowSizeInPixels(w.window_, &width, &height) && (surface->w != width || surface->h != height)) {
+        (void)SDL_DestroyWindowSurface(w.window_);
+        surface = SDL_GetWindowSurface(w.window_);
     }
-    if (surface && !SDL_GetBooleanProperty(SDL_GetSurfaceProperties(surface), holding, false)) w.shown = false;
+    if (surface && !SDL_GetBooleanProperty(SDL_GetSurfaceProperties(surface), holding, false)) w.shown_ = false;
     return surface;
 }
 
@@ -446,10 +497,10 @@ bool select_root_motion(SDL_Window* window, bool locked) {
 
 }  // namespace
 
-std::expected<WindowPtr, std::string> open(const WindowOptions& o) {
+std::expected<std::unique_ptr<SystemWindow>, std::string> SdlSystem::open(const Opening& o) {
     if (auto started = start(o.video_driver); !started) return std::unexpected(started.error());
     ++windows_open;
-    WindowPtr w(new Window);
+    auto w = std::make_unique<SdlWindow>();
     SDL_WindowFlags flags = SDL_WINDOW_HIGH_PIXEL_DENSITY;
     if (o.resizable) flags |= SDL_WINDOW_RESIZABLE;
     if (o.framework && video_driver() != "cocoa") flags |= SDL_WINDOW_BORDERLESS;
@@ -486,36 +537,36 @@ std::expected<WindowPtr, std::string> open(const WindowOptions& o) {
     // itself for OpenGL windows alone. The compositor blends what is drawn there, premultiplied, whoever draws it.
     const std::optional<unsigned long> alpha = o.framework && o.see_through && video == "x11" ? system::alpha_visual() : std::nullopt;
     if (alpha) SDL_SetHint(SDL_HINT_VIDEO_X11_WINDOW_VISUALID, std::to_string(*alpha).c_str());
-    w->window = SDL_CreateWindowWithProperties(props);
+    w->window_ = SDL_CreateWindowWithProperties(props);
     if (alpha) SDL_ResetHint(SDL_HINT_VIDEO_X11_WINDOW_VISUALID);
-    w->alpha = alpha.has_value();
+    w->alpha_ = alpha.has_value();
     SDL_DestroyProperties(props);
-    if (!w->window) return std::unexpected(std::format("SDL_CreateWindow: {}", SDL_GetError()));
+    if (!w->window_) return std::unexpected(std::format("SDL_CreateWindow: {}", SDL_GetError()));
     // The size asked for is logical (DesktopOptions::size). Where window coordinates are the screen's pixels (X11,
     // Windows) a display scaled up takes as many more of them.
-    if (const float density = SDL_GetWindowPixelDensity(w->window); density > 0) {
-        if (const float per = SDL_GetWindowDisplayScale(w->window) / density; per > 1.001f)
-            SDL_SetWindowSize(w->window, static_cast<int>(std::lround(o.size.width * per)), static_cast<int>(std::lround(o.size.height * per)));
+    if (const float density = SDL_GetWindowPixelDensity(w->window_); density > 0) {
+        if (const float per = SDL_GetWindowDisplayScale(w->window_) / density; per > 1.001f)
+            SDL_SetWindowSize(w->window_, static_cast<int>(std::lround(o.size.width * per)), static_cast<int>(std::lround(o.size.height * per)));
     }
     // A child, and modal: the system keeps it with its parent (SDL's window parents), and the parent takes no input.
-    if (o.parent && o.parent->window) {
-        if (!SDL_SetWindowParent(w->window, o.parent->window)) mlibs::log::warn("the window's parent: {}", SDL_GetError());
-        else if (o.modal && !SDL_SetWindowModal(w->window, true)) mlibs::log::warn("a modal window: {}", SDL_GetError());
+    if (SdlWindow* const parent = static_cast<SdlWindow*>(o.parent); parent) {
+        if (!SDL_SetWindowParent(w->window_, parent->window_)) mlibs::log::warn("the window's parent: {}", SDL_GetError());
+        else if (o.modal && !SDL_SetWindowModal(w->window_, true)) mlibs::log::warn("a modal window: {}", SDL_GetError());
     }
-    if (o.framework) system_edge(w->window);
+    if (o.framework) system_edge(w->window_);
     if (video_driver() == "x11") {
-        w->x11 = x11_of(w->window);
-        system::name_window(w->x11, o.title);
-        w->counter = system::resize_counter(w->x11);
+        w->x11_ = x11_of(w->window_);
+        system::name_window(w->x11_, o.title);
+        w->counter_ = system::resize_counter(w->x11_);
         listening.push_back(w.get());
         SDL_SetX11EventHook(&x11_events, nullptr);
     }
     if (quiet) {
-        ask_no_keyboard(w->window);
-        if (!o.hidden) SDL_ShowWindow(w->window);
+        ask_no_keyboard(w->window_);
+        if (!o.hidden) SDL_ShowWindow(w->window_);
     }
     // The pointer's movement elsewhere on the desktop not sent to this program (red 158).
-    if (!root_quieted) root_quieted = select_root_motion(w->window, false);
+    if (!root_quieted) root_quieted = select_root_motion(w->window_, false);
     // A software renderer draws into the window's framebuffer, which SDL by
     // default backs with an accelerated renderer — loading the GPU drivers
     // (EGL, GL, Vulkan) for a window that asked for none. Kept in memory where
@@ -528,31 +579,31 @@ std::expected<WindowPtr, std::string> open(const WindowOptions& o) {
     }
     if (o.gpu) return w;  // the GPU device claims it and presents
     if (framebuffer) {
-        w->framebuffer = true;  // presents into its surface
+        w->framebuffer_ = true;  // presents into its surface
         return w;
     }
-    w->renderer = SDL_CreateRenderer(w->window, o.render_driver.empty() ? nullptr : o.render_driver.c_str());
-    if (!w->renderer) return std::unexpected(std::format("SDL_CreateRenderer: {}", SDL_GetError()));
-    if (o.vsync) SDL_SetRenderVSync(w->renderer, 1);
+    w->renderer_ = SDL_CreateRenderer(w->window_, o.render_driver.empty() ? nullptr : o.render_driver.c_str());
+    if (!w->renderer_) return std::unexpected(std::format("SDL_CreateRenderer: {}", SDL_GetError()));
+    if (o.vsync) SDL_SetRenderVSync(w->renderer_, 1);
     return w;
 }
 
 // ── the window as a window (D-75) ──
 
-WindowState state(Window& w) {
-    const SDL_WindowFlags f = SDL_GetWindowFlags(w.window);
+WindowState SdlWindow::state() {
+    const SDL_WindowFlags f = SDL_GetWindowFlags(window_);
     if (f & SDL_WINDOW_FULLSCREEN) return WindowState::fullscreen;
     if (f & SDL_WINDOW_MINIMIZED) return WindowState::minimized;
     if (f & SDL_WINDOW_MAXIMIZED) return WindowState::maximized;
     return WindowState::normal;
 }
 
-void minimize(Window& w) { SDL_MinimizeWindow(w.window); }
+void SdlWindow::minimize() { SDL_MinimizeWindow(window_); }
 
-void show(Window& w) { SDL_ShowWindow(w.window); }
+void SdlWindow::show() { SDL_ShowWindow(window_); }
 
-void* native_window(Window& w) {
-    const SDL_PropertiesID props = SDL_GetWindowProperties(w.window);
+void* SdlWindow::native() {
+    const SDL_PropertiesID props = SDL_GetWindowProperties(window_);
     const char* name = SDL_GetCurrentVideoDriver();
     const std::string_view driver = name ? name : "";
     if (driver == "windows") return SDL_GetPointerProperty(props, SDL_PROP_WINDOW_WIN32_HWND_POINTER, nullptr);
@@ -560,75 +611,75 @@ void* native_window(Window& w) {
     return nullptr;
 }
 
-void toggle_maximize(Window& w) {
-    if (SDL_GetWindowFlags(w.window) & SDL_WINDOW_MAXIMIZED) SDL_RestoreWindow(w.window);
-    else SDL_MaximizeWindow(w.window);
+void SdlWindow::toggle_maximize() {
+    if (SDL_GetWindowFlags(window_) & SDL_WINDOW_MAXIMIZED) SDL_RestoreWindow(window_);
+    else SDL_MaximizeWindow(window_);
 }
 
-void set_fullscreen(Window& w, bool on) { SDL_SetWindowFullscreen(w.window, on); }
+void SdlWindow::set_fullscreen(bool on) { SDL_SetWindowFullscreen(window_, on); }
 
-void set_framed(Window& w, bool framed) {
-    if (video_driver() == "cocoa") system::cocoa_frame(nswindow_of(w.window), !framed);
-    else SDL_SetWindowBordered(w.window, framed);
-    if (framed) (void)set_hit_test(w, {});
-    else if (video_driver() == "windows") system::keep_shadow(hwnd_of(w.window));
+void SdlWindow::set_framed(bool framed) {
+    if (video_driver() == "cocoa") system::cocoa_frame(nswindow_of(window_), !framed);
+    else SDL_SetWindowBordered(window_, framed);
+    if (framed) (void)set_hit_test({});
+    else if (video_driver() == "windows") system::keep_shadow(hwnd_of(window_));
 }
 
-bool transparent(Window& w) {
-    if (video_driver() == "x11") return w.alpha && system::composited(x11_of(w.window));
-    return (SDL_GetWindowFlags(w.window) & SDL_WINDOW_TRANSPARENT) != 0;
+bool SdlWindow::transparent() {
+    if (video_driver() == "x11") return alpha_ && system::composited(x11_of(window_));
+    return (SDL_GetWindowFlags(window_) & SDL_WINDOW_TRANSPARENT) != 0;
 }
 
-bool tiled(Window& w) {
-    if (video_driver() == "x11") return system::tiled(x11_of(w.window));
-    if (video_driver() == "windows") return system::arranged(hwnd_of(w.window));
+bool SdlWindow::tiled() {
+    if (video_driver() == "x11") return system::tiled(x11_of(window_));
+    if (video_driver() == "windows") return system::arranged(hwnd_of(window_));
     return false;
 }
 
-bool window_menu(Window& w, Point at) {
-    const float k = w.to_logical();
-    return SDL_ShowWindowSystemMenu(w.window, static_cast<int>(std::lround(at.x / k)), static_cast<int>(std::lround(at.y / k)));
+bool SdlWindow::menu(Point at) {
+    const float k = to_logical();
+    return SDL_ShowWindowSystemMenu(window_, static_cast<int>(std::lround(at.x / k)), static_cast<int>(std::lround(at.y / k)));
 }
 
-void shadow_reach(Window& w, float reach) {
+void SdlWindow::shadow_reach(float reach) {
     if (video_driver() != "x11") return;
-    const auto pixels = static_cast<std::uint32_t>(std::lround(std::max(0.0f, reach) * pixel_scale(w)));
-    if (pixels == w.reach) return;
-    w.reach = pixels;
-    system::frame_extents(x11_of(w.window), pixels);
+    const auto pixels = static_cast<std::uint32_t>(std::lround(std::max(0.0f, reach) * pixel_scale()));
+    if (pixels == reach_) return;
+    reach_ = pixels;
+    system::frame_extents(x11_of(window_), pixels);
 }
 
-void answer_resize(Window& w) {
-    if (w.answering) system::resize_answer(w.x11, w.counter, std::exchange(w.answering, 0));
+void SdlWindow::answer_resize() {
+    if (answering_) system::resize_answer(x11_, counter_, std::exchange(answering_, 0));
 }
 
-void set_ground(Window& w, Color ground) {
+void SdlWindow::set_ground(Color ground) {
     if (video_driver() != "x11") return;
     const auto byte = [](float v) { return static_cast<std::uint32_t>(std::lround(std::clamp(v, 0.0f, 1.0f) * 255.0f)); };
     const std::uint32_t argb = 0xff000000u | (byte(ground.r) << 16) | (byte(ground.g) << 8) | byte(ground.b);
-    if (argb == w.ground) return;
-    w.ground = argb;
-    system::ground(w.x11, argb);
+    if (argb == ground_) return;
+    ground_ = argb;
+    system::ground(x11_, argb);
 }
 
-void maximize_button(Window& w, Rect at) {
+void SdlWindow::maximize_button(Rect at) {
     if (video_driver() != "windows") return;
-    const float k = w.to_logical();
+    const float k = to_logical();
     const auto pixel = [k](float v) { return static_cast<int>(std::lround(v / k)); };
     const bool none = at.width <= 0 || at.height <= 0;
-    system::maximize_button(hwnd_of(w.window), none ? std::array<int, 4>{}
+    system::maximize_button(hwnd_of(window_), none ? std::array<int, 4>{}
                                                     : std::array<int, 4>{pixel(at.x), pixel(at.y), pixel(at.x + at.width), pixel(at.y + at.height)});
 }
 
 namespace {
 
 SDL_HitTestResult hit_area(SDL_Window*, const SDL_Point* area, void* data) {
-    Window& w = *static_cast<Window*>(data);
-    if (!w.hit) return SDL_HITTEST_NORMAL;
+    SdlWindow& w = *static_cast<SdlWindow*>(data);
+    if (!w.hit_) return SDL_HITTEST_NORMAL;
     const float k = w.to_logical();
-    w.pointed_at = {static_cast<float>(area->x) * k, static_cast<float>(area->y) * k};
-    w.pointed = w.hit(w.pointed_at);
-    switch (w.pointed) {
+    w.pointed_at_ = {static_cast<float>(area->x) * k, static_cast<float>(area->y) * k};
+    w.pointed_ = w.hit_(w.pointed_at_);
+    switch (w.pointed_) {
         case WindowArea::drag: return SDL_HITTEST_DRAGGABLE;
         case WindowArea::resize_top_left: return SDL_HITTEST_RESIZE_TOPLEFT;
         case WindowArea::resize_top: return SDL_HITTEST_RESIZE_TOP;
@@ -645,16 +696,16 @@ SDL_HitTestResult hit_area(SDL_Window*, const SDL_Point* area, void* data) {
 
 }  // namespace
 
-bool set_hit_test(Window& w, std::function<WindowArea(Point)> hit) {
-    w.hit = std::move(hit);
-    return SDL_SetWindowHitTest(w.window, w.hit ? &hit_area : nullptr, &w);
+bool SdlWindow::set_hit_test(std::function<WindowArea(Point)> hit) {
+    hit_ = std::move(hit);
+    return SDL_SetWindowHitTest(window_, hit_ ? &hit_area : nullptr, this);
 }
 
 // Input to what lies beneath: what each system calls it, through its own
 // libraries, loaded when needed (no system header is included here).
-bool pass_through(Window& w, bool on) {
+bool SdlWindow::pass_through(bool on) {
     namespace library = mcpplibs::os::library;
-    const SDL_PropertiesID props = SDL_GetWindowProperties(w.window);
+    const SDL_PropertiesID props = SDL_GetWindowProperties(window_);
     const char* name = SDL_GetCurrentVideoDriver();
     const std::string_view driver = name ? name : "";
     if (driver == "windows") {
@@ -707,7 +758,7 @@ bool pass_through(Window& w, bool on) {
     return false;  // Wayland has no way for a client to say it (SDL's protocols), offscreen nothing beneath
 }
 
-std::vector<std::string> preferred_locales() {
+std::vector<std::string> SdlSystem::preferred_locales() {
     std::vector<std::string> out;
     int count = 0;
     SDL_Locale** locales = SDL_GetPreferredLocales(&count);
@@ -720,7 +771,7 @@ std::vector<std::string> preferred_locales() {
     return out;
 }
 
-std::optional<bool> system_dark() {
+std::optional<bool> SdlSystem::dark() {
     if (!sdl_ready) return std::nullopt;
     switch (SDL_GetSystemTheme()) {
         case SDL_SYSTEM_THEME_DARK: return true;
@@ -729,32 +780,37 @@ std::optional<bool> system_dark() {
     }
 }
 
-double refresh_hz(Window& w) {
-    const SDL_DisplayID display = SDL_GetDisplayForWindow(w.window);
+double SdlWindow::refresh_hz() {
+    const SDL_DisplayID display = SDL_GetDisplayForWindow(window_);
     const SDL_DisplayMode* mode = display ? SDL_GetCurrentDisplayMode(display) : nullptr;
     return mode && mode->refresh_rate > 0 ? static_cast<double>(mode->refresh_rate) : 0.0;
 }
 
-bool held_to_refresh(Window& w) { return !w.framebuffer; }
+std::unique_ptr<WebPages> SdlWindow::web_pages() {
+    if constexpr (mcpplibs::os::is_macos) return open_web_pages(native());
+    return nullptr;
+}
 
-bool has_keyboard_focus(Window& w) { return SDL_GetKeyboardFocus() == w.window; }
+bool SdlWindow::held_to_refresh() { return !framebuffer_; }
 
-std::uint32_t window_id(Window& w) { return static_cast<std::uint32_t>(SDL_GetWindowID(w.window)); }
+bool SdlWindow::has_keyboard_focus() { return SDL_GetKeyboardFocus() == window_; }
 
-Size logical_size(Window& w) {
+mlibs::rhi::Target SdlWindow::device_target() { return {SDL_GetWindowID(window_)}; }
+
+Size SdlWindow::logical_size() {
     int pw = 0, ph = 0;
-    SDL_GetWindowSizeInPixels(w.window, &pw, &ph);
-    const float s = pixel_scale(w);
+    SDL_GetWindowSizeInPixels(window_, &pw, &ph);
+    const float s = pixel_scale();
     return {static_cast<float>(pw) / s, static_cast<float>(ph) / s};
 }
 
-std::optional<std::pair<Rect, Rect>> screen_bounds(Window& w) {
+std::optional<std::pair<Rect, Rect>> SdlWindow::screen_bounds() {
     int x = 0, y = 0, width = 0, height = 0;
-    if (!SDL_GetWindowPosition(w.window, &x, &y) || !SDL_GetWindowSize(w.window, &width, &height)) return std::nullopt;
+    if (!SDL_GetWindowPosition(window_, &x, &y) || !SDL_GetWindowSize(window_, &width, &height)) return std::nullopt;
     int top = 0, left = 0, bottom = 0, right = 0;
-    if (!SDL_GetWindowBordersSize(w.window, &top, &left, &bottom, &right)) top = left = bottom = right = 0;  // none told
+    if (!SDL_GetWindowBordersSize(window_, &top, &left, &bottom, &right)) top = left = bottom = right = 0;  // none told
     // SDL's window coordinates are the screen's in its pixels where the system has them (X11): logical, as the rest.
-    const float k = SDL_GetWindowPixelDensity(w.window) / pixel_scale(w);
+    const float k = SDL_GetWindowPixelDensity(window_) / pixel_scale();
     const auto logical = [k](int at, int across, int before, int after) {
         return std::pair{static_cast<float>(at - before) * k, static_cast<float>(across + before + after) * k};
     };
@@ -764,8 +820,8 @@ std::optional<std::pair<Rect, Rect>> screen_bounds(Window& w) {
                      Rect{static_cast<float>(x) * k, static_cast<float>(y) * k, static_cast<float>(width) * k, static_cast<float>(height) * k}};
 }
 
-float pixel_scale(Window& w) {
-    const float s = SDL_GetWindowDisplayScale(w.window);
+float SdlWindow::pixel_scale() {
+    const float s = SDL_GetWindowDisplayScale(window_);
     return s > 0 ? s : 1.0f;
 }
 
@@ -776,7 +832,7 @@ Point                    dropped_at;
 namespace {
 
 // One of SDL's events as openmui's, for the window it is for (`out` is that window's).
-void translate(Window& w, Polled& out, const SDL_Event& e) {
+void translate(SdlWindow& w, Polled& out, const SDL_Event& e) {
     const float k = w.to_logical();
     auto point = [&](float x, float y) { return Point{x * k, y * k}; };
     switch (e.type) {
@@ -788,14 +844,14 @@ void translate(Window& w, Polled& out, const SDL_Event& e) {
         case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
         case SDL_EVENT_WINDOW_DISPLAY_SCALE_CHANGED:
         case SDL_EVENT_WINDOW_RESIZED:
-            out.events.push_back(ResizeEvent{logical_size(w), pixel_scale(w)});
+            out.events.push_back(ResizeEvent{w.logical_size(), w.pixel_scale()});
             break;
         case SDL_EVENT_WINDOW_MAXIMIZED:
         case SDL_EVENT_WINDOW_MINIMIZED:
         case SDL_EVENT_WINDOW_RESTORED:
         case SDL_EVENT_WINDOW_ENTER_FULLSCREEN:
         case SDL_EVENT_WINDOW_LEAVE_FULLSCREEN:
-            out.state = state(w);
+            out.state = w.state();
             out.shown = *out.state != WindowState::minimized;
             break;
         // Seen or not: hidden or covered whole, and shown again (a minimized window is said above).
@@ -805,7 +861,7 @@ void translate(Window& w, Polled& out, const SDL_Event& e) {
         case SDL_EVENT_SYSTEM_THEME_CHANGED: out.appearance = true; break;
         case SDL_EVENT_WINDOW_EXPOSED:
             // What the server lost of the window (no compositor keeps it): the frame shown, sent again whole.
-            if (w.framebuffer && w.shown && window_surface(w) && w.shown) (void)SDL_UpdateWindowSurface(w.window);
+            if (w.framebuffer_ && w.shown_ && window_surface(w) && w.shown_) (void)SDL_UpdateWindowSurface(w.window_);
             out.shown = true;  // part of it can be seen again (after being covered whole)
             break;
         case SDL_EVENT_WINDOW_FOCUS_GAINED: out.events.push_back(FocusEvent{true}); break;
@@ -813,23 +869,23 @@ void translate(Window& w, Polled& out, const SDL_Event& e) {
         // X11: SDL takes a press on a part that moves the window for the window manager and tells only that there was one,
         // so two of them close together and soon are the interface's double click (Windows and macOS do it themselves).
         case SDL_EVENT_WINDOW_HIT_TEST: {
-            if (video_driver() != "x11" || w.pointed != WindowArea::drag) break;
-            const auto& [before, press] = w.presses;
-            if (!press || press->at == w.answered) break;  // the same press told again
-            w.answered = press->at;
+            if (video_driver() != "x11" || w.pointed_ != WindowArea::drag) break;
+            const auto& [before, press] = w.presses_;
+            if (!press || press->at == w.answered_) break;  // the same press told again
+            w.answered_ = press->at;
             const char* hint = SDL_GetHint(SDL_HINT_MOUSE_DOUBLE_CLICK_TIME);
             unsigned long within = 500;
             if (hint) (void)std::from_chars(hint, hint + std::string_view(hint).size(), within);
             if (!before || press->at - before->at > within || std::abs(press->x - before->x) > 8 || std::abs(press->y - before->y) > 8) break;
             // (The one before was on the bar too, not on something of it that has gone since or stands beside.)
-            if (const float k = w.to_logical(); w.hit && w.hit({static_cast<float>(before->x) * k, static_cast<float>(before->y) * k}) != WindowArea::drag) break;
-            w.presses[0].reset(), w.presses[1] = system::Press{press->at, -1e6, -1e6};  // a third press soon after begins anew
+            if (const float k = w.to_logical(); w.hit_ && w.hit_({static_cast<float>(before->x) * k, static_cast<float>(before->y) * k}) != WindowArea::drag) break;
+            w.presses_[0].reset(), w.presses_[1] = system::Press{press->at, -1e6, -1e6};  // a third press soon after begins anew
             // SDL asked for a move by this press too. The manager holding it while the window changes size keeps the
             // pointer past the release and takes the next press (mutter): the move is called off first.
-            system::cancel_move(x11_of(w.window));
+            system::cancel_move(x11_of(w.window_));
             PointerEvent p;
             p.kind = PointerKind::down;
-            p.position = w.pointed_at;
+            p.position = w.pointed_at_;
             p.button = MouseButton::left;
             p.buttons = 1;
             p.clicks = 2;
@@ -864,7 +920,10 @@ void translate(Window& w, Polled& out, const SDL_Event& e) {
             p.kind = e.button.down ? PointerKind::down : PointerKind::up;
             p.position = point(e.button.x, e.button.y);
             p.button = button_of(e.button.button);
+            // What was held as this happened: the state SDL has now may be of a release that waits behind this press.
+            const std::uint32_t own = p.button == MouseButton::none ? 0 : 1u << (std::to_underlying(p.button) - 1);
             p.buttons = buttons_of(SDL_GetMouseState(nullptr, nullptr));
+            p.buttons = e.button.down ? p.buttons | own : p.buttons & ~own;
             p.clicks = e.button.clicks;
             p.mods = mods_of(SDL_GetModState());
             out.events.push_back(p);
@@ -892,7 +951,7 @@ void translate(Window& w, Polled& out, const SDL_Event& e) {
                    : e.type == SDL_EVENT_FINGER_UP ? PointerKind::up
                    : e.type == SDL_EVENT_FINGER_CANCELED ? PointerKind::cancel
                                                          : PointerKind::move;
-            const Size s = logical_size(w);
+            const Size s = w.logical_size();
             p.position = {e.tfinger.x * s.width, e.tfinger.y * s.height};
             p.pointer = static_cast<std::uint32_t>(e.tfinger.fingerID);
             p.pressure = e.tfinger.pressure;
@@ -985,7 +1044,7 @@ void translate(Window& w, Polled& out, const SDL_Event& e) {
 
 }  // namespace
 
-std::vector<Polled> poll(std::span<Window* const> windows, bool wait, std::optional<std::chrono::milliseconds> timeout) {
+std::vector<Polled> SdlSystem::poll(std::span<SystemWindow* const> windows, bool wait, std::optional<std::chrono::milliseconds> timeout) {
     std::vector<Polled> out(windows.size());
     SDL_Event e;
     bool have = false;
@@ -1000,82 +1059,82 @@ std::vector<Polled> poll(std::span<Window* const> windows, bool wait, std::optio
     // the first, and the program's quit to all of them.
     const auto index_of = [&](const SDL_Window* sdl) -> std::optional<std::size_t> {
         for (std::size_t i = 0; i < windows.size(); ++i)
-            if (windows[i]->window == sdl) return i;
+            if (own(*windows[i]).window_ == sdl) return i;
         return std::nullopt;
     };
     while (have) {
         if (e.type == SDL_EVENT_QUIT) {
-            for (std::size_t i = 0; i < windows.size(); ++i) translate(*windows[i], out[i], e);
+            for (std::size_t i = 0; i < windows.size(); ++i) translate(own(*windows[i]), out[i], e);
         } else if (!windows.empty()) {
             std::optional<std::size_t> target = index_of(SDL_GetWindowFromEvent(&e));
             if (!target) target = index_of(SDL_GetKeyboardFocus());
-            translate(*windows[target.value_or(0)], out[target.value_or(0)], e);
+            translate(own(*windows[target.value_or(0)]), out[target.value_or(0)], e);
         }
         have = SDL_PollEvent(&e);
     }
     for (std::size_t i = 0; i < windows.size(); ++i) {
-        Window& w = *windows[i];
-        if (w.due) w.answering = std::exchange(w.due, 0);
-        w.synthesized_text.clear();
-        if (!w.synthesized_pads.empty()) {
-            out[i].events.insert(out[i].events.end(), w.synthesized_pads.begin(), w.synthesized_pads.end());
-            w.synthesized_pads.clear();
+        SdlWindow& w = own(*windows[i]);
+        if (w.due_) w.answering_ = std::exchange(w.due_, 0);
+        w.synthesized_text_.clear();
+        if (!w.synthesized_pads_.empty()) {
+            out[i].events.insert(out[i].events.end(), w.synthesized_pads_.begin(), w.synthesized_pads_.end());
+            w.synthesized_pads_.clear();
         }
     }
     return out;
 }
 
-void present(Window& w, const mrender::raster::Surface& frame, std::optional<std::span<const mrender::RowSpan>> rows) {
+void SdlWindow::present(const mrender::raster::Surface& frame, std::optional<std::span<const mrender::RowSpan>> rows) {
     if (frame.width() <= 0 || frame.height() <= 0) return;
-    if (w.framebuffer) {
+    if (framebuffer_) {
         // The frame's bytes (R, G, B, A) as the window's surface keeps its pixels (X11's: B, G, R, x), then shown — the
         // changed bands only, where the surface still holds the frame before (the same one, of the same size).
-        SDL_Surface* surface = window_surface(w);
+        SDL_Surface* surface = window_surface(*this);
         if (!surface) return;
         const int width = std::min(surface->w, frame.width()), height = std::min(surface->h, frame.height());
-        const bool whole = !rows || !w.shown || surface != w.surface || surface->w != frame.width() || surface->h != frame.height();
+        const bool whole = !rows || !shown_ || surface != surface_ || surface->w != frame.width() || surface->h != frame.height();
         const bool locked = SDL_MUSTLOCK(surface) && SDL_LockSurface(surface);
         const auto convert = [&](int top, int bottom) {
             (void)SDL_ConvertPixels(width, bottom - top, SDL_PIXELFORMAT_RGBA32, frame.row(top), frame.width() * 4, surface->format,
                                     static_cast<std::uint8_t*>(surface->pixels) + static_cast<std::ptrdiff_t>(top) * surface->pitch, surface->pitch);
         };
-        w.bands.clear();
+        bands_.clear();
         if (whole) convert(0, height);
         else
             for (const mrender::RowSpan band : *rows) {
                 const int top = std::clamp(band.top, 0, height), bottom = std::clamp(band.bottom, top, height);
                 if (bottom <= top) continue;
                 convert(top, bottom);
-                w.bands.push_back(SDL_Rect{0, top, width, bottom - top});
+                bands_.push_back(SDL_Rect{0, top, width, bottom - top});
             }
         if (locked) SDL_UnlockSurface(surface);
-        if (whole) (void)SDL_UpdateWindowSurface(w.window);
-        else if (!w.bands.empty()) (void)SDL_UpdateWindowSurfaceRects(w.window, w.bands.data(), static_cast<int>(w.bands.size()));
-        w.surface = surface;
-        w.shown = true;
+        if (whole) (void)SDL_UpdateWindowSurface(window_);
+        else if (!bands_.empty()) (void)SDL_UpdateWindowSurfaceRects(window_, bands_.data(), static_cast<int>(bands_.size()));
+        surface_ = surface;
+        shown_ = true;
         SDL_SetBooleanProperty(SDL_GetSurfaceProperties(surface), holding, true);
         return;
     }
-    if (!w.renderer) return;
-    if (!w.texture || w.tw != frame.width() || w.th != frame.height()) {
-        if (w.texture) SDL_DestroyTexture(w.texture);
+    if (!renderer_) return;
+    if (!texture_ || tw_ != frame.width() || th_ != frame.height()) {
+        if (texture_) SDL_DestroyTexture(texture_);
         // RGBA32 is R, G, B, A in memory on every platform: the surface's bytes.
-        w.texture = SDL_CreateTexture(w.renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STREAMING, frame.width(), frame.height());
-        if (!w.texture) return;
-        SDL_SetTextureBlendMode(w.texture, SDL_BLENDMODE_NONE);
-        SDL_SetTextureScaleMode(w.texture, SDL_SCALEMODE_NEAREST);
-        w.tw = frame.width();
-        w.th = frame.height();
+        texture_ = SDL_CreateTexture(renderer_, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STREAMING, frame.width(), frame.height());
+        if (!texture_) return;
+        SDL_SetTextureBlendMode(texture_, SDL_BLENDMODE_NONE);
+        SDL_SetTextureScaleMode(texture_, SDL_SCALEMODE_NEAREST);
+        tw_ = frame.width();
+        th_ = frame.height();
     }
-    SDL_UpdateTexture(w.texture, nullptr, frame.row(0), frame.width() * 4);
-    SDL_RenderClear(w.renderer);
-    SDL_RenderTexture(w.renderer, w.texture, nullptr, nullptr);
-    SDL_RenderPresent(w.renderer);
+    SDL_UpdateTexture(texture_, nullptr, frame.row(0), frame.width() * 4);
+    SDL_RenderClear(renderer_);
+    SDL_RenderTexture(renderer_, texture_, nullptr, nullptr);
+    SDL_RenderPresent(renderer_);
 }
 
-void present_band(Window& w, const mrender::raster::Surface& frame, mrender::RowSpan band) {
-    if (!w.framebuffer) return;
-    SDL_Surface* surface = window_surface(w);
+void SdlWindow::present_band(const mrender::raster::Surface& frame, mrender::RowSpan band) {
+    if (!framebuffer_) return;
+    SDL_Surface* surface = window_surface(*this);
     if (!surface) return;
     const int width = std::min(surface->w, frame.width()), height = std::min(surface->h, frame.height());
     const int top = std::clamp(band.top, 0, height), bottom = std::clamp(band.bottom, top, height);
@@ -1085,35 +1144,35 @@ void present_band(Window& w, const mrender::raster::Surface& frame, mrender::Row
                             static_cast<std::uint8_t*>(surface->pixels) + static_cast<std::ptrdiff_t>(top) * surface->pitch, surface->pitch);
     if (locked) SDL_UnlockSurface(surface);
     const SDL_Rect sent{0, top, width, bottom - top};
-    (void)SDL_UpdateWindowSurfaceRects(w.window, &sent, 1);
-    w.shown = bottom == height && surface->w == frame.width() && surface->h == frame.height();
-    if (!w.shown) return;
-    w.surface = surface;
+    (void)SDL_UpdateWindowSurfaceRects(window_, &sent, 1);
+    shown_ = bottom == height && surface->w == frame.width() && surface->h == frame.height();
+    if (!shown_) return;
+    surface_ = surface;
     SDL_SetBooleanProperty(SDL_GetSurfaceProperties(surface), holding, true);
 }
 
-bool input_waiting() {
+bool SdlSystem::input_waiting() {
     SDL_PumpEvents();
     return SDL_HasEvents(SDL_EVENT_FIRST, SDL_EVENT_LAST);
 }
 
-void text_input(Window& w, std::optional<Rect> caret) {
+void SdlWindow::text_input(std::optional<Rect> caret) {
     if (!caret) {
-        if (w.typing) SDL_StopTextInput(w.window);
-        w.typing = false;
+        if (typing_) SDL_StopTextInput(window_);
+        typing_ = false;
         return;
     }
-    const float k = w.to_logical();
+    const float k = to_logical();
     SDL_Rect r{static_cast<int>(caret->x / k), static_cast<int>(caret->y / k), std::max(1, static_cast<int>(caret->width / k)),
                std::max(1, static_cast<int>(caret->height / k))};
-    SDL_SetTextInputArea(w.window, &r, 0);
-    if (!w.typing) SDL_StartTextInput(w.window);
-    w.typing = true;
+    SDL_SetTextInputArea(window_, &r, 0);
+    if (!typing_) SDL_StartTextInput(window_);
+    typing_ = true;
 }
 
-void cursor(Window& w, std::string_view shape) {
-    if (shape == w.shape) return;
-    w.shape = std::string(shape);
+void SdlWindow::cursor(std::string_view shape) {
+    if (shape == shape_) return;
+    shape_ = std::string(shape);
     SDL_SystemCursor id = SDL_SYSTEM_CURSOR_DEFAULT;
     if (shape == "text") id = SDL_SYSTEM_CURSOR_TEXT;
     else if (shape == "pointer") id = SDL_SYSTEM_CURSOR_POINTER;
@@ -1123,25 +1182,25 @@ void cursor(Window& w, std::string_view shape) {
     else if (shape == "ns_resize") id = SDL_SYSTEM_CURSOR_NS_RESIZE;
     else if (shape == "crosshair") id = SDL_SYSTEM_CURSOR_CROSSHAIR;
     else if (shape == "wait") id = SDL_SYSTEM_CURSOR_WAIT;
-    auto it = w.cursors.find(w.shape);
-    if (it == w.cursors.end()) it = w.cursors.emplace(w.shape, SDL_CreateSystemCursor(id)).first;
+    auto it = cursors_.find(shape_);
+    if (it == cursors_.end()) it = cursors_.emplace(shape_, SDL_CreateSystemCursor(id)).first;
     if (it->second) SDL_SetCursor(it->second);
 }
 
-std::string clipboard() {
+void SdlSystem::read_clipboard(std::function<void(std::string)> take) {
     char* t = SDL_GetClipboardText();
     std::string out = t ? t : "";
     SDL_free(t);
-    return out;
+    take(std::move(out));
 }
 
-void set_clipboard(std::string_view text) { SDL_SetClipboardText(std::string(text).c_str()); }
+void SdlSystem::set_clipboard(std::string_view text) { SDL_SetClipboardText(std::string(text).c_str()); }
 
-bool open_url(std::string_view url) { return SDL_OpenURL(std::string(url).c_str()); }
+bool SdlSystem::open_url(std::string_view url) { return SDL_OpenURL(std::string(url).c_str()); }
 
 // The pointer kept to the window that has the keyboard (SDL's relative mode: hidden, held in place, reporting
 // only how far the hand moved), or let go. Whether SDL did.
-bool lock_pointer(bool held) {
+bool SdlSystem::lock_pointer(bool held) {
     SDL_Window* window = SDL_GetKeyboardFocus();
     if (!window) window = SDL_GetMouseFocus();
     if (!window) return false;
@@ -1187,8 +1246,8 @@ void tray_chosen(void* userdata, SDL_TrayEntry*) {
 
 }  // namespace
 
-bool choose_files(Window& w, const Runtime::FileChoice& choice, Runtime::FilesChosen chosen) {
-    if (!w.window) return false;
+bool SdlWindow::choose_files(const Runtime::FileChoice& choice, Runtime::FilesChosen chosen) {
+    if (!window_) return false;
     auto choosing = std::make_unique<Choosing>();
     choosing->chosen = std::move(chosen);
     for (const Runtime::FileFilter& filter : choice.filters) {
@@ -1205,14 +1264,14 @@ bool choose_files(Window& w, const Runtime::FileChoice& choice, Runtime::FilesCh
     const int count = static_cast<int>(choosing->filters.size());
     Choosing* given = choosing.release();  // the answer frees it
     switch (choice.kind) {
-    case Runtime::FileChoice::Kind::open: SDL_ShowOpenFileDialog(&answered, given, w.window, filters, count, where, choice.many); break;
-    case Runtime::FileChoice::Kind::save: SDL_ShowSaveFileDialog(&answered, given, w.window, filters, count, where); break;
-    case Runtime::FileChoice::Kind::folder: SDL_ShowOpenFolderDialog(&answered, given, w.window, where, false); break;
+    case Runtime::FileChoice::Kind::open: SDL_ShowOpenFileDialog(&answered, given, window_, filters, count, where, choice.many); break;
+    case Runtime::FileChoice::Kind::save: SDL_ShowSaveFileDialog(&answered, given, window_, filters, count, where); break;
+    case Runtime::FileChoice::Kind::folder: SDL_ShowOpenFolderDialog(&answered, given, window_, where, false); break;
     }
     return true;
 }
 
-bool tray(const std::vector<Runtime::MenuEntry>& entries, std::string_view tooltip, std::function<void(std::string_view verb)> chosen) {
+bool SdlSystem::tray(const std::vector<Runtime::MenuEntry>& entries, std::string_view tooltip, std::function<void(std::string_view verb)> chosen) {
     if (the_tray.tray) {
         SDL_DestroyTray(the_tray.tray);
         the_tray = {};
@@ -1232,7 +1291,7 @@ bool tray(const std::vector<Runtime::MenuEntry>& entries, std::string_view toolt
     return true;
 }
 
-bool save_download(std::string_view name, std::string_view bytes) {
+bool SdlSystem::save_download(std::string_view name, std::string_view bytes) {
     const char* folder = SDL_GetUserFolder(SDL_FOLDER_DOWNLOADS);
     if (!folder) folder = SDL_GetUserFolder(SDL_FOLDER_HOME);
     if (!folder) return false;
@@ -1246,16 +1305,16 @@ bool save_download(std::string_view name, std::string_view bytes) {
     return static_cast<bool>(out);
 }
 
-void wake() {
+void SdlSystem::wake() {
     if (!sdl_ready) return;
     SDL_Event e{};
     e.type = wake_event;
     SDL_PushEvent(&e);
 }
 
-void synthesize(Window& w, std::span<const InputEvent> events) {
-    const float k = w.to_logical();
-    const SDL_WindowID id = SDL_GetWindowID(w.window);
+void SdlWindow::synthesize(std::span<const InputEvent> events) {
+    const float k = to_logical();
+    const SDL_WindowID id = SDL_GetWindowID(window_);
     for (const InputEvent& ev : events) {
         SDL_Event e{};
         bool push = true;
@@ -1297,16 +1356,16 @@ void synthesize(Window& w, std::span<const InputEvent> events) {
                     e.key.down = x.kind == KeyKind::down;
                     e.key.repeat = x.repeat;
                 } else if constexpr (std::same_as<T, TextEvent>) {
-                    w.synthesized_text.push_back(x.text);
+                    synthesized_text_.push_back(x.text);
                     e.type = SDL_EVENT_TEXT_INPUT;
                     e.text.windowID = id;
-                    e.text.text = w.synthesized_text.back().c_str();
+                    e.text.text = synthesized_text_.back().c_str();
                 } else if constexpr (std::same_as<T, CloseRequestEvent>) {
                     e.type = SDL_EVENT_WINDOW_CLOSE_REQUESTED;
                     e.window.windowID = id;
                 } else if constexpr (std::same_as<T, GamepadEvent>) {
                     // No device of SDL's: delivered at the next poll as given; the wake makes a sleeping loop poll.
-                    w.synthesized_pads.push_back(x);
+                    synthesized_pads_.push_back(x);
                     e.type = wake_event;
                 } else {
                     push = false;
@@ -1317,11 +1376,11 @@ void synthesize(Window& w, std::span<const InputEvent> events) {
     }
 }
 
-std::expected<mrender::raster::Surface, std::string> read_back(Window& w) {
-    if (w.framebuffer) {
+std::expected<mrender::raster::Surface, std::string> SdlWindow::read_back() {
+    if (framebuffer_) {
         // The window's surface keeps the frame shown last: its pixels back as R, G, B, A.
-        SDL_Surface* surface = w.shown ? window_surface(w) : nullptr;
-        if (!w.shown) surface = nullptr;  // made anew since: blank
+        SDL_Surface* surface = shown_ ? window_surface(*this) : nullptr;
+        if (!shown_) surface = nullptr;  // made anew since: blank
         if (!surface) return std::unexpected("nothing shown yet");
         mrender::raster::Surface out(surface->w, surface->h);
         const bool locked = SDL_MUSTLOCK(surface) && SDL_LockSurface(surface);
@@ -1331,12 +1390,12 @@ std::expected<mrender::raster::Surface, std::string> read_back(Window& w) {
         if (!converted) return std::unexpected(std::format("SDL_ConvertPixels: {}", SDL_GetError()));
         return out;
     }
-    if (!w.renderer || !w.texture) return std::unexpected("nothing shown yet");
+    if (!renderer_ || !texture_) return std::unexpected("nothing shown yet");
     // Draw the last frame again and read it before presenting (a presented
     // back buffer may be gone).
-    SDL_RenderClear(w.renderer);
-    SDL_RenderTexture(w.renderer, w.texture, nullptr, nullptr);
-    SDL_Surface* s = SDL_RenderReadPixels(w.renderer, nullptr);
+    SDL_RenderClear(renderer_);
+    SDL_RenderTexture(renderer_, texture_, nullptr, nullptr);
+    SDL_Surface* s = SDL_RenderReadPixels(renderer_, nullptr);
     if (!s) return std::unexpected(std::format("SDL_RenderReadPixels: {}", SDL_GetError()));
     SDL_Surface* rgba = SDL_ConvertSurface(s, SDL_PIXELFORMAT_RGBA32);
     SDL_DestroySurface(s);
@@ -1349,4 +1408,4 @@ std::expected<mrender::raster::Surface, std::string> read_back(Window& w) {
     return out;
 }
 
-}  // namespace omui::platform
+}  // namespace omui::host::sdl3

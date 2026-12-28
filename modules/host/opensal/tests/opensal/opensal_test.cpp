@@ -1,0 +1,229 @@
+// omui.host.opensal: the window system's slot held by its suite, against osal's own provider with displays in memory and a
+// person's hands upon them; and an application upon it, from its view to what a person sees.
+import std;
+import mcpplibs.mtest;
+import mlibs.text;
+import mlibs.text.harfbuzz;
+import omui.agent;
+import omui.host.desktop;
+import omui.host.desktop.cts;
+import omui.host.opensal;
+import osal.headless;
+import osal.server;
+import opensal.surface;
+import openhal.link;
+
+using namespace mcpplibs::mtest;
+using namespace omui;
+using namespace std::chrono_literals;
+
+namespace {
+
+// A person at displays in memory, for one conversation; the next has another.
+struct Person {
+    std::unique_ptr<osal::Headless> at;
+    std::uint32_t                   density = 120;
+    std::jthread                    serves;
+    std::shared_ptr<openhal::link::End> conversation;
+    std::shared_ptr<osal::Readers>      readers = std::make_shared<osal::Readers>();
+
+    std::expected<openhal::link::Provider, std::string> meets() {
+        auto ends = openhal::link::End::pair();
+        if (!ends) return std::unexpected(ends.error());
+        if (serves.joinable()) serves.join();
+        at = std::make_unique<osal::Headless>(osal::Headless::Options{.density = density});
+        conversation = ends->second;
+        serves = std::jthread([end = std::move(ends->second), stage = at->stage(), brings = readers]() mutable { (void)osal::serve(std::move(end), std::move(stage), {.confined = {}, .parts = {}, .readers = std::move(brings)}); });
+        return openhal::link::Provider{std::move(ends->first), nullptr};
+    }
+    // What shows the windows is gone, as one that crashed.
+    void ends() { conversation->shut(); }
+    // A window by its title, once it is there.
+    std::uint32_t number(std::string_view title) const {
+        for (int i = 0; i < 500; ++i, std::this_thread::sleep_for(10ms))
+            for (const auto& window : at->windows())
+                if (window.title == title) return window.surface;
+        return 0;
+    }
+};
+Person& person() {
+    static Person one;
+    return one;
+}
+
+host::WindowSystem& system() {
+    host::opensal::install();
+    host::opensal::shown_by([] { return person().meets(); });
+    return *host::window_system();
+}
+
+// The person's number of each of the suite's windows.
+std::map<const host::SystemWindow*, std::uint32_t>& numbers() {
+    static std::map<const host::SystemWindow*, std::uint32_t> all;
+    return all;
+}
+std::uint32_t of(const host::SystemWindow& window) { return numbers()[&window]; }
+
+std::string chord(Key key, Modifiers mods) {
+    std::string all;
+    if (mods.has(Modifier::ctrl)) all += "Ctrl+";
+    if (mods.has(Modifier::alt)) all += "Alt+";
+    if (mods.has(Modifier::shift)) all += "Shift+";
+    const std::string named(name(key));
+    return all + (key >= Key::a && key <= Key::z ? std::string(1, static_cast<char>('a' + (std::to_underlying(key) - std::to_underlying(Key::a)))) : key == Key::digit1 ? "1" : named);
+}
+
+mrender::raster::Surface surface_of(const openhal::display::Seen& seen) {
+    mrender::raster::Surface out(static_cast<int>(seen.width), static_cast<int>(seen.height));
+    std::ranges::transform(seen.pixels, out.pixels().begin(), [](std::uint32_t p) {
+        return mrender::raster::Rgba8{static_cast<std::uint8_t>(p >> 16), static_cast<std::uint8_t>(p >> 8), static_cast<std::uint8_t>(p), static_cast<std::uint8_t>(p >> 24)};
+    });
+    return out;
+}
+
+host::cts::Probe hands_at(std::uint32_t density) {
+    using host::SystemWindow;
+    host::cts::Hands hands{
+        .points = [](SystemWindow& w, Point p) { person().at->points(of(w), p.x, p.y); },
+        .presses = [](SystemWindow& w, MouseButton b, bool down) { person().at->presses(of(w), b == MouseButton::right ? 0x111 : 0x110, down); },
+        .turns = [](SystemWindow& w, int down) { person().at->turns(of(w), 70, 50, 0, down); },
+        .strikes = [](SystemWindow& w, Key k, Modifiers m, bool down) { if (down) person().at->strikes(of(w), chord(k, m)); },
+        .writes = [](SystemWindow& w, std::string_view text) { person().at->writes(of(w), text); },
+        .resizes = [](SystemWindow& w, Size size) { person().at->resizes(of(w), static_cast<std::uint32_t>(size.width), static_cast<std::uint32_t>(size.height)); },
+        .closes = [](SystemWindow& w) { person().at->closes(of(w)); },
+        .copies = [](std::string_view text) { person().at->copies(text); },
+        .pastes = []() -> std::string {
+            for (int i = 0; i < 300; ++i, std::this_thread::sleep_for(10ms))
+                if (auto text = person().at->pastes(); text && *text != "theirs") return *text;
+            return {};
+        },
+        .sees = [](SystemWindow& w) -> std::optional<mrender::raster::Surface> {
+            const auto seen = person().at->sees(of(w));
+            return seen && seen->frames ? std::optional(surface_of(*seen)) : std::nullopt;
+        }};
+    return {.system = [density]() -> host::WindowSystem& { return numbers().clear(), person().density = density, system(); }, .hands = std::move(hands),
+            .opened = [](SystemWindow& w) { numbers()[&w] = std::ranges::max(person().at->windows(), {}, &osal::Headless::Window::surface).surface; }};
+}
+
+mlibs::text::FontCollection& fonts() {
+    static mlibs::text::FontCollection all = [] {
+        mlibs::text::FontCollection made{mlibs::text::harfbuzz::shaper()};
+        (void)made.add_defaults();
+        return made;
+    }();
+    return all;
+}
+
+}  // namespace
+
+static UTest cases{"host.opensal", [] {
+    host::cts::declare(hands_at(120), {.subject = "omui.host.opensal", .required = {"points", "sees", "strikes", "others", "arranges"}});
+    host::cts::declare(hands_at(180), {.subject = "omui.host.opensal at 1.5"});
+
+    "an application upon it: what its view draws is what a person sees, and what a person does is told to the view"_test = [] {
+        person().density = 120;
+        (void)system();
+        agent::install();
+        DesktopOptions options;
+        options.title = "An application";
+        options.size = {240, 160};
+        options.fonts = &fonts();
+        options.app = "opensal-test";
+        options.agent = false, options.accessibility = false, options.follow_system = false;
+        Desktop desktop(options);
+        const auto opened = desktop.open();
+        expect(fatal(opened.has_value())) << (opened ? "" : opened.error().text());
+        auto colour = signal(std::string("#ff0000"));
+        desktop.mount("main", column({.padding = 20}, {box({.id = "swatch", .width = 40, .height = 40, .background = Prop<Fill>(Source{std::nullopt, [colour] { return Value(colour.get()); }, {}})})}));
+        const auto number = person().number("An application");
+        const auto sees = [&](int x, int y) {
+            const auto seen = person().at->sees(number);
+            return seen && seen->frames ? seen->pixels[static_cast<std::size_t>(y) * seen->width + static_cast<std::size_t>(x)] : 0u;
+        };
+        const auto until = [&](auto is_so) {
+            for (int i = 0; i < 500 && !is_so(); ++i) (void)desktop.step(false), std::this_thread::sleep_for(5ms);
+            return is_so();
+        };
+        expect(until([&] { return sees(40, 40) == 0xffff0000 && sees(5, 5) == 0xffffffff; })) << std::format("{:x} {:x}", sees(40, 40), sees(5, 5));
+        colour.set("#0000ff");
+        expect(until([&] { return sees(40, 40) == 0xff0000ff; })) << "and a change of it";
+        person().at->resizes(number, 300, 200);
+        expect(until([&] { return desktop.runtime().size().width == 300 && sees(290, 190) == 0xffffffff; })) << "of the size a person gave it";
+        person().at->closes(number);
+        expect(until([&] { return !desktop.step(false); })) << "closed by a person, it ends";
+    };
+
+    "who may read the program is brought to it: what it means, as far as they may go, in their own name"_test = [] {
+        person().density = 120;
+        (void)system();
+        agent::install();
+        DesktopOptions options;
+        options.title = "It is read";
+        options.size = {200, 120};
+        options.fonts = &fonts();
+        options.app = "opensal-read";
+        options.accessibility = false, options.follow_system = false;
+        const auto directory = std::filesystem::temp_directory_path() / std::format("omui-opensal-read-{}", std::random_device{}());
+        options.agent_directory = directory;
+        Desktop desktop(options);
+        expect(fatal(desktop.open().has_value()));
+        desktop.mount("main", column({}, {text({.text = "a word"})}));
+        const auto until = [&](auto is_so) {
+            for (int i = 0; i < 1000 && !is_so(); ++i) (void)desktop.step(false), std::this_thread::sleep_for(5ms);
+            return is_so();
+        };
+        expect(fatal(until([&] { return person().readers->speaks().protocol == "openmui.tree@0.1"; })));
+        auto brought = person().readers->bring("agent:ada", opensal::surface::May::read);
+        expect(fatal(brought.has_value())) << (brought ? "" : brought.error());
+        // A request and its records, up to the result.
+        std::string heard;
+        const auto asks = [&](std::string_view line) {
+            heard.clear();
+            std::atomic<bool> done = false;
+            (void)(*brought)->send(std::as_bytes(std::span(line)));
+            std::jthread hears([&] {
+                while (!heard.contains("\"result\""))
+                    if (const auto part = (*brought)->receive()) heard.append(reinterpret_cast<const char*>(part->bytes.data()), part->bytes.size());
+                    else break;
+                done = true;
+            });
+            (void)until([&] { return done.load(); });
+            if (!done) (*brought)->shut();
+            return done.load();
+        };
+        expect(asks("{\"op\":\"snapshot\"}\n") && heard.contains("a word")) << heard;
+        expect(asks("{\"op\":\"input\",\"events\":[{\"type\":\"text\",\"text\":\"x\"}]}\n") && heard.contains("refused")) << "more than they may: " << heard;
+        expect(asks("{\"op\":\"snapshot\",\"actor\":\"person:kun\"}\n") && heard.contains("agent:ada's")) << "in another's name: " << heard;
+        std::error_code error;
+        std::filesystem::remove_all(directory, error);
+    };
+
+    "a provider that is gone and comes again has the window back, as it was; one that ended the program with a reason has not"_test = [] {
+        person().density = 120;
+        (void)system();
+        DesktopOptions options;
+        options.title = "It stays";
+        options.size = {200, 120};
+        options.fonts = &fonts();
+        options.app = "opensal-returns";
+        options.agent = false, options.accessibility = false, options.follow_system = false;
+        Desktop desktop(options);
+        expect(fatal(desktop.open().has_value()));
+        desktop.mount("main", column({.padding = 0}, {box({.id = "all", .width = 200, .height = 120, .background = "#ff0000"})}));
+        const auto seen = [&] {
+            for (const auto& window : person().at->windows())
+                if (window.title == "It stays")
+                    if (const auto picture = person().at->sees(window.surface); picture && picture->frames) return picture->pixels.front() == 0xffff0000;
+            return false;
+        };
+        const auto until = [&](auto is_so, int most = 1000) {
+            for (int i = 0; i < most && !is_so(); ++i) (void)desktop.step(false), std::this_thread::sleep_for(5ms);
+            return is_so();
+        };
+        expect(fatal(until(seen)));
+        const auto root = desktop.runtime().root();
+        person().ends();
+        expect(until(seen)) << "the window is there again, with its picture";
+        expect(desktop.runtime().root() == root && desktop.step(false)) << "and the program is the one it was";
+    };
+}};

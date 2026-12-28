@@ -3,6 +3,7 @@
 // its own and docks back with the address of its nodes unchanged. On SDL's offscreen video driver with the CPU renderer.
 import std;
 import mlibs.text.harfbuzz;
+import omui.host.desktop;
 import omui.host.sdl3;
 import omui.accessibility.bridge;  // the platform's service, installed as an application's SDK installs it
 import mlibs.compose;
@@ -25,6 +26,7 @@ mlibs::text::FontCollection& fonts() {
 }
 
 DesktopOptions offscreen(std::string app) {
+    host::sdl3::install();
     agent::install();
     DesktopOptions o;
     o.title = "openmui test";

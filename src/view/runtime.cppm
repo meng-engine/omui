@@ -1071,7 +1071,7 @@ public:
     void performed(NodeId node, std::string_view action, const Value& args, std::vector<Inverse> inverse) override;
     void changed_outside_history(NodeId node) override;
     void text_input(NodeId node, std::optional<Rect> caret) override;
-    [[nodiscard]] std::string clipboard_text() override;
+    void read_clipboard(std::function<void(std::string)> take) override;
     void set_clipboard_text(std::string_view text) override;
     hanim::Engine& engine() override;
     std::uint64_t after(seconds delay, std::function<void()> fn) override;
@@ -1085,8 +1085,8 @@ public:
     // type's, or its ancestors' ("default" when none asks).
     [[nodiscard]] std::string_view cursor() const;
     // Where the clipboard is (a host's system clipboard); without one the
-    // runtime keeps its own.
-    void set_clipboard(std::function<std::string()> read, std::function<void(std::string_view)> write);
+    // runtime keeps its own. `read` gives the text now or later, on the thread that runs the frames.
+    void set_clipboard(std::function<void(std::function<void(std::string)> take)> read, std::function<void(std::string_view)> write);
     // The host's pointer lock: asked to hold the pointer (true) or let it go; whether it did. A host that has
     // none sets nothing, and `lock_pointer` says no.
     void set_pointer_lock(std::function<bool(bool held)> host);

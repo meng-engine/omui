@@ -1359,14 +1359,17 @@ void Runtime::text_input(NodeId node, std::optional<Rect> caret) {
     in.text_input = *caret;
 }
 
-std::string Runtime::clipboard_text() { return impl_->clipboard_read ? impl_->clipboard_read() : impl_->clipboard; }
+void Runtime::read_clipboard(std::function<void(std::string)> take) {
+    if (impl_->clipboard_read) impl_->clipboard_read(std::move(take));
+    else take(impl_->clipboard);
+}
 
 void Runtime::set_clipboard_text(std::string_view text) {
     if (impl_->clipboard_write) impl_->clipboard_write(text);
     else impl_->clipboard = std::string(text);
 }
 
-void Runtime::set_clipboard(std::function<std::string()> read, std::function<void(std::string_view)> write) {
+void Runtime::set_clipboard(std::function<void(std::function<void(std::string)>)> read, std::function<void(std::string_view)> write) {
     impl_->clipboard_read = std::move(read);
     impl_->clipboard_write = std::move(write);
 }

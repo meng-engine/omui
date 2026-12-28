@@ -15,6 +15,6 @@ omui's packages above its root package `omui.core` ([src/](../src): the runtime,
 | [player](player) | `omui.player` and the designer slot's suite `player/cts` |
 | [sdk](sdk) | `omui.sdk`: the umbrella (`import omui;`) |
 | [components](components) | `omui.components.*`: the base components, Markdown, the canvas, and what editors are made of (curve, graph, manipulate, timeline, viewport) |
-| [host](host) | `omui.host.*`: headless, SDL3 and its GPU path, Web, terminal, Android |
+| [host](host) | `omui.host.*`: headless, desktop windows (on SDL3) and their GPU path, Web, terminal, Android |
 | [cts](cts) | `omui.cts`: the specification's level S |
 | [reflect](reflect) | `omui.reflect`: C++26 reflection (experimental) |

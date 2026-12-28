@@ -56,7 +56,7 @@ public:
 };
 
 // The window of the interface being run on this thread. A thread shows one interface, and `window()` is its window;
-// a host that shows several on one thread (omui.host.sdl3's windows: each has its own runtime) makes a `Window` for
+// a host that shows several on one thread (omui.host.desktop's windows: each has its own runtime) makes a `Window` for
 // each and runs each interface — its mounts, its frames, what its agent asks — under a `WindowScope`, so that what
 // the interface reads of its window (a frame component's state, `window.close`) is its own.
 class Window {
@@ -139,10 +139,15 @@ private:
 
 // What lies under `p` (logical pixels) of a window `size` big, from the
 // deepest node out: what can be operated is the interface's (a button in the
-// title bar); a frame component says what its parts are (window_area); a
+// title bar); a frame component says what its parts are (window_parts); a
 // node marked `window_area: "drag"` moves the window. Failing all of them, an
 // edge `margin` wide resizes a normal window.
 [[nodiscard]] WindowArea window_area_at(const Runtime& rt, Point p, Size size, float margin = 6);
+// The same for every point at once: the rectangles that are not the interface's, for a system that is told them and does
+// not ask (host::SystemWindow::set_parts). None shares a point with another.
+[[nodiscard]] std::vector<WindowPart> window_parts(const Runtime& rt, Size size, float margin = 6);
+// The edges of a box, `reach` wide, the corners `corner` along them.
+[[nodiscard]] std::vector<WindowPart> window_edges(Size size, float reach, float corner);
 // Whether a point of the interface moves its window: an empty part of its title bar, not what can be operated there nor
 // an edge that resizes.
 [[nodiscard]] bool window_drags_at(const Services& services, Point p);

@@ -12,6 +12,9 @@ import :catalog_palette_contract;
 
 export namespace omui {
 
+// `catalog_palette` for documents, which name components by their types.
+void register_catalog_palette();
+
 class CatalogPalette : public CatalogPaletteContract<CatalogPalette> {
 public:
     static constexpr bool overlay = true;

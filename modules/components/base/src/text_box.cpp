@@ -584,7 +584,10 @@ bool TextBox::key(const KeyEvent& e) {
             }
             case Key::v:
                 if (!editable) return true;
-                if (editor_.insert(services().clipboard_text())) edited();
+                // Where another program has it, it comes a moment later, and goes where the caret is then.
+                services().read_clipboard([this, still = std::weak_ptr(there_)](const std::string& text) {
+                    if (!still.expired() && editor_.insert(text)) edited();
+                });
                 return true;
             case Key::z:
                 if (editable && editor_.undo()) edited();

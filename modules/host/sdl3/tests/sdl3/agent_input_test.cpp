@@ -1,6 +1,7 @@
 // An agent's input on a window at rest is carried through by its own request: the host keeps frames going while it is
 // owed, then sleeps again. Counted in frames, not in time (a loaded machine only takes longer).
 import std;
+import omui.host.desktop;
 import omui.host.sdl3;
 import mlibs.testing;
 import mcpplibs.mtest;
@@ -43,6 +44,7 @@ std::unique_ptr<Desktop> resting(const std::filesystem::path& directory, std::st
     options.vsync = false;
     options.accessibility = false;
     options.renderer = DesktopOptions::Renderer::cpu;
+    host::sdl3::install();
     agent::install();
     auto host = std::make_unique<Desktop>(options);
     const auto opened = host->open();

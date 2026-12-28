@@ -3,6 +3,7 @@
 import std;
 import mlibs.text.harfbuzz;
 import mcpplibs.os;
+import omui.host.desktop;
 import omui.host.sdl3;
 import omui.devtools.x11;
 import mcpplibs.mtest;
@@ -18,6 +19,7 @@ static UTest cases{"devtools.window_title", [] {
         mlibs::text::FontCollection fonts{mlibs::text::harfbuzz::shaper()};
         (void)fonts.add_defaults();
         omui::agent::install();
+        omui::host::sdl3::install();
         omui::DesktopOptions options;
         options.title = "a title — 标题";
         options.size = {320, 200};
