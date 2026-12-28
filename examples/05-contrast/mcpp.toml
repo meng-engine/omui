@@ -38,7 +38,7 @@ sources = ["src/*.cppm", "src/*.cpp"]
 [dependencies]
 omui.entry.player = { path = "../../apps/omui-player" }
 omui.native = { path = "../../modules/native" }
-sunrisepeak.hanim = { git = "https://github.com/Sunrisepeak/hanim", rev = "61d2e5ba8469717e31e14bc9450e6355d5791d03", default-features = false }
+sunrisepeak.hanim = { git = "https://github.com/Sunrisepeak/hanim", rev = "e504a3bca4b41d7a6328c3f1e59d872fef649ae4", default-features = false }
 nlohmann.json        = "3.12.0"
 mlibs.math = { git = "https://github.com/meng-engine/mlibs", rev = "eb9f197adfa7bbe02324a17d43b82310ae8a35de" }  # the display's curve
 

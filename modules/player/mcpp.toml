@@ -29,7 +29,7 @@ omui.viewdoc = { path = "../viewdoc" }
 omui.abi = { path = "../abi" }
 omui.theme = { path = "../theme" }
 # A twin's picture as drawn (Twin::pixels): what a design step changed on screen.
-mrender = { git = "https://github.com/meng-engine/mrender", rev = "d94740b001ac184106c5ea34f21c6bd3bd5bd830", default-features = false }
+mrender = { git = "https://github.com/meng-engine/mrender", rev = "59ed3dc4ac58290485b7248117c1beeb541f285d", default-features = false }
 mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "eb9f197adfa7bbe02324a17d43b82310ae8a35de" }
 # The saved files' notice (fs::watcher): a reload looks only when the system says something changed.
 mcpplibs.os   = "0.4.27"

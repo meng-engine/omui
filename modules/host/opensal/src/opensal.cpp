@@ -332,7 +332,10 @@ private:
             for (int y = r.y; y < r.y + r.height; ++y)
                 std::copy_n(pixels_.begin() + static_cast<std::ptrdiff_t>(y) * width_ + r.x, r.width, canvas->row(static_cast<std::uint32_t>(y)) + r.x);
         };
-        for (const auto& r : canvas->stale) copies(r);
+        // What is owed anew holds of what was missed as well: it is not copied twice.
+        const auto within = [](const ::opensal::Rect& r, const ::opensal::Rect& of) { return r.x >= of.x && r.y >= of.y && r.x + r.width <= of.x + of.width && r.y + r.height <= of.y + of.height; };
+        for (const auto& r : canvas->stale)
+            if (std::ranges::none_of(owed_, [&](const auto& each) { return within(r, each); })) copies(r);
         for (const auto& r : owed_) copies(r);
         surface_->show(std::exchange(owed_, {}));
     }

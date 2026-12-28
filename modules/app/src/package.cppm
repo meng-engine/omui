@@ -34,6 +34,13 @@ struct Packed {
 // manifest and signed by `key`. Error: what its manifest lacks, or a file that cannot be read.
 [[nodiscard]] std::expected<Packed, std::string> pack(const std::filesystem::path& directory, const mlibs::crypto::SigningKey& key);
 
+// What a file offers, before it is installed: whose it is and what it is called, its signature and every file held to it; and
+// its bytes' digest, by which it is known to be the same one later.
+struct Offered {
+    std::string name, version, publisher, digest;
+};
+[[nodiscard]] std::expected<Offered, std::string> offered(std::string_view bundle);
+
 struct Installed {
     std::string           name, version, publisher;
     std::string           before;          // the version it took the place of, which is kept; empty: none was

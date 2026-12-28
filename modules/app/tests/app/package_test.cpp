@@ -48,6 +48,9 @@ static UTest cases{"omui.app.package", [] {
         const auto first = app::pack(tally(root, "0.1.0"), mine), next = app::pack(tally(root, "0.2.0"), mine), third = app::pack(tally(root, "0.3.0"), mine);
         expect(fatal(first && next && third)) << (first ? "" : first.error());
         expect(first->name == "tally" && first->version == "0.1.0" && first->files == 4u && first->publisher == mine.public_key().hex()) << first->files;
+        const auto what = app::offered(first->bytes), other = app::offered(next->bytes);
+        expect(what && what->name == "tally" && what->version == "0.1.0" && what->publisher == first->publisher && other && what->digest != other->digest) << "told before it is installed";
+        expect(!app::offered("no bundle"));
         app::Applications installed(root / "applications");
         expect(installed.all().empty());
         const auto placed = installed.install(first->bytes);
@@ -55,6 +58,7 @@ static UTest cases{"omui.app.package", [] {
         expect(placed->enabled && placed->before.empty() && !fs::exists(placed->directory / ".history"));
         expect(app::Alone::start(placed->directory).has_value()) << "it runs where it is installed";
         expect(!installed.install(first->bytes) && installed.install(first->bytes, {.replace = true}).has_value()) << "the same again is asked for";
+        expect(app::Alone::start(installed.find("tally")->directory).has_value() && std::ranges::distance(fs::directory_iterator(root / "applications")) == 2) << "and is there whole, with nothing left beside it";
         const auto newer = installed.install(next->bytes);
         expect(fatal(newer.has_value())) << (newer ? "" : newer.error());
         expect(newer->version == "0.2.0" && newer->before == "0.1.0" && installed.all().size() == 1u);
@@ -87,6 +91,23 @@ static UTest cases{"omui.app.package", [] {
         expect(!installed.install(theirs->bytes, {.publisher = mine.public_key().hex()})) << "asked of one publisher, signed by another";
         const auto told = installed.install(theirs->bytes, {.publisher = other.public_key().hex()});
         expect(told && told->publisher == other.public_key().hex()) << (told ? "" : told.error());
+    };
+
+    "one that cannot be put on record is not there; the one it was to replace is"_test = [] {
+        const auto root = fresh("unrecorded");
+        const auto mine = key(1);
+        const auto first = app::pack(tally(root, "0.1.0"), mine);
+        expect(fatal(first.has_value()));
+        app::Applications installed(root / "applications");
+        const auto placed = installed.install(first->bytes);
+        expect(fatal(placed.has_value()));
+        (void)os::fs::write_atomic(placed->directory / "mark", "the one there was");
+        // (A directory stands where the record is written.)
+        fs::remove(root / "applications" / "installed.json");
+        fs::create_directories(root / "applications" / "installed.json" / "kept");
+        expect(!installed.install(first->bytes, {.replace = true}) && fs::exists(placed->directory / "mark"));
+        fs::remove_all(root / "applications" / "tally");
+        expect(!installed.install(first->bytes) && !fs::exists(placed->directory));
     };
 
     "a record written by another hand names no directory but one of these"_test = [] {

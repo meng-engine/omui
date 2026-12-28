@@ -5,6 +5,7 @@ import std;
 import mcpplibs.os;
 import mlibs.crypto;
 import mlibs.delivery.bundle;
+import mlibs.hash;
 import mlibs.json;
 import mlibs.quote;
 
@@ -49,6 +50,13 @@ std::expected<Packed, std::string> pack(const std::filesystem::path& directory, 
     return Packed{.name = app->name, .version = version_text(app->version), .publisher = key.public_key().hex(),
                   .bytes = mlibs::delivery::write_bundle({.kind = std::string(package_kind), .name = app->name, .version = version_text(app->version), .files = std::move(*files), .publisher = {}}, key),
                   .files = count};
+}
+
+std::expected<Offered, std::string> offered(std::string_view bytes) {
+    auto bundle = mlibs::delivery::read_bundle(bytes);
+    if (!bundle) return std::unexpected(std::move(bundle.error()));
+    if (bundle->kind != package_kind || !dotted_name(bundle->name) || !parse_version(bundle->version)) return std::unexpected("it is no application");
+    return Offered{.name = std::move(bundle->name), .version = std::move(bundle->version), .publisher = std::move(bundle->publisher), .digest = mlibs::hash::sha256_hex(bytes)};
 }
 
 std::filesystem::path Applications::place(std::string_view name, std::string_view version) const { return directory_ / os::fs::from_utf8(name) / os::fs::from_utf8(version); }
@@ -131,9 +139,21 @@ std::expected<Installed, std::string> Applications::install(std::string_view byt
     const auto home = to.parent_path();
     std::filesystem::create_directories(system(home), error);
     if (std::filesystem::weakly_canonical(system(home), error).parent_path() != std::filesystem::weakly_canonical(system(directory_), error)) return refuses(std::format("{} is no directory of its own", os::fs::utf8(home)));
-    std::filesystem::remove_all(system(to), error);
+    // One of this version that is there is laid aside until this one is on record: it is there again where that fails.
+    const auto aside = directory_ / std::format(".{}-{}-was", bundle->name, bundle->version);
+    std::filesystem::remove_all(system(aside), error);
+    const auto fails = [&](std::string why) {
+        std::error_code ignored;
+        std::filesystem::remove_all(system(to), ignored);
+        if (std::filesystem::exists(system(aside), ignored)) std::filesystem::rename(system(aside), system(to), ignored);
+        return refuses(std::move(why));
+    };
+    if (std::filesystem::exists(system(to), error)) {
+        std::filesystem::rename(system(to), system(aside), error);
+        if (error) return refuses(std::format("{}: {}", os::fs::utf8(to), error.message()));
+    }
     std::filesystem::rename(system(apart), system(to), error);
-    if (error) return refuses(std::format("{}: {}", os::fs::utf8(to), error.message()));
+    if (error) return fails(std::format("{}: {}", os::fs::utf8(to), error.message()));
     Installed now{.name = bundle->name, .version = bundle->version, .publisher = bundle->publisher, .before = {}, .enabled = true, .directory = to};
     if (known != every.end()) {
         now.before = known->version == now.version ? known->before : known->version;
@@ -141,7 +161,8 @@ std::expected<Installed, std::string> Applications::install(std::string_view byt
     } else {
         every.push_back(now);
     }
-    if (const auto kept = record(every); !kept) return std::unexpected(kept.error());
+    if (const auto kept = record(every); !kept) return fails(kept.error());
+    std::filesystem::remove_all(system(aside), error);
     // Older ones than the one before are not kept.
     for (const auto& each : std::filesystem::directory_iterator(system(home), error))
         if (const auto version = os::fs::utf8(each.path().filename()); version != now.version && version != now.before) std::filesystem::remove_all(each.path(), error);

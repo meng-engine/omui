@@ -402,7 +402,7 @@ int takeover(const fs::path& root, const fs::path& directory, std::string_view p
         std::cout << std::format("  {} an agent's first request on a page just loaded{}: answered in {} ms, the agents' part fetched then and not before (exit {}, {})\n",
                                  truthy(at(row, "ok")) ? "ok  " : "FAIL", truthy(at(row, "hidden")) ? ", hidden" : "", number(at(row, "ms")), number(at(row, "exit")),
                                  text(at(row, "state")));
-    if (!answered_cold) return failed("an agent's first request on a page just loaded was not answered as it should be (target/takeover.report.xdef.json: `asked`)");
+    if (!answered_cold) return failed(std::format("an agent's first request on a page just loaded was not answered as it should be: {} (target/takeover.report.xdef.json: `asked`)", asked.dump()));
     if (!within) return failed("a word moved past the bound when the program took the page over (target/takeover.report.xdef.json)");
     if (!read) return failed("a phrase of the page's document is not found by the browser's find once the program has the page (target/takeover.report.xdef.json: `phrases.lost`)");
     if (operated != answered) return failed("a live example did not answer when its button was pressed (target/takeover.report.xdef.json)");

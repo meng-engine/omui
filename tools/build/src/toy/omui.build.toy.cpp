@@ -114,8 +114,7 @@ bool dist_toy(toy_options opt) {
         a.input(utf8(source).c_str());
     }
     if (!opt.part.first.empty()) {
-        // The whole program's symbol map and the first part's, each beside its program (--emit-symbol-map).
-        a.arg("--part-program").arg(("${mcpp.target_file:" + opt.target + "}").c_str());
+        // The first part's program, its symbol map beside it (--emit-symbol-map); the whole's is staged with it.
         a.arg("--part-first").arg(("${mcpp.target_file:" + opt.part.first + "}").c_str());
         if (!opt.part.asked.empty()) {
             a.arg("--part-asked").arg(("${mcpp.target_file:" + opt.part.asked + "}").c_str());

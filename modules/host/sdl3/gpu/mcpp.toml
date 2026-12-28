@@ -30,10 +30,10 @@ sources = ["src/*.cppm", "src/*.cpp"]
 omui.host.desktop = { path = "../../desktop" }
 mlibs.compose = { git = "https://github.com/meng-engine/mlibs", rev = "eb9f197adfa7bbe02324a17d43b82310ae8a35de" }
 mlibs.rhi = { git = "https://github.com/meng-engine/mlibs", rev = "eb9f197adfa7bbe02324a17d43b82310ae8a35de" }
-"mrender.rhi.sdl" = { git = "https://github.com/meng-engine/mrender", rev = "d94740b001ac184106c5ea34f21c6bd3bd5bd830" }
-"mrender.frame" = { git = "https://github.com/meng-engine/mrender", rev = "d94740b001ac184106c5ea34f21c6bd3bd5bd830" }
-mrender = { git = "https://github.com/meng-engine/mrender", rev = "d94740b001ac184106c5ea34f21c6bd3bd5bd830" }  # the formats its shaders are compiled to
-"mrender.effect" = { git = "https://github.com/meng-engine/mrender", rev = "d94740b001ac184106c5ea34f21c6bd3bd5bd830" }  # a program's effect files, which the GPU renderer draws
+"mrender.rhi.sdl" = { git = "https://github.com/meng-engine/mrender", rev = "59ed3dc4ac58290485b7248117c1beeb541f285d" }
+"mrender.frame" = { git = "https://github.com/meng-engine/mrender", rev = "59ed3dc4ac58290485b7248117c1beeb541f285d" }
+mrender = { git = "https://github.com/meng-engine/mrender", rev = "59ed3dc4ac58290485b7248117c1beeb541f285d" }  # the formats its shaders are compiled to
+"mrender.effect" = { git = "https://github.com/meng-engine/mrender", rev = "59ed3dc4ac58290485b7248117c1beeb541f285d" }  # a program's effect files, which the GPU renderer draws
 mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "eb9f197adfa7bbe02324a17d43b82310ae8a35de" }     # mlibs.trace: the renderer's making, a span of its own
 
 [dev-dependencies]
@@ -45,5 +45,5 @@ omui.ui.base = { path = "../../../components/base" }  # a button in the first fr
 mcpplibs.mwrap.sdl3 = "3.4.18.2"  # the framed window's drive reads the window SDL made
 mlibs.image = { git = "https://github.com/meng-engine/mlibs", rev = "eb9f197adfa7bbe02324a17d43b82310ae8a35de" }  # its pictures
 omui.ui.viewport = { path = "../../../components/viewport" }  # the 3D viewport on the device (OM4)
-mrender.mesh = { git = "https://github.com/meng-engine/mrender", rev = "d94740b001ac184106c5ea34f21c6bd3bd5bd830" }  # the reference the viewport's picture on the device is held to
+mrender.mesh = { git = "https://github.com/meng-engine/mrender", rev = "59ed3dc4ac58290485b7248117c1beeb541f285d" }  # the reference the viewport's picture on the device is held to
 mlibs.text = { git = "https://github.com/meng-engine/mlibs", rev = "eb9f197adfa7bbe02324a17d43b82310ae8a35de" }   # the hosts' fonts

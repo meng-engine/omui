@@ -28,7 +28,7 @@
 //   omui-gen cldr <cldr-json-dir> --locales en,zh,zh-Hant --version <x.y.z> --out <dir> [--check]
 //   omui-gen dist-toy <staged tree> --target <name> --out <dir> [--title T] [--fonts a,b|all] …
 //       a wasm32-emscripten program packaged for Bilibili Toy (openmui.gen.dist_toy;
-//       what `mcpp pack --pkg-format dist-toy` runs); with --part-program <whole> --part-first <program>
+//       what `mcpp pack --pkg-format dist-toy` runs); with --part-first <program>
 //       [--part-asked <program>] [--part-needs <selector>], in parts: the functions the first program has; what the
 //       second program adds to them (the agent surface), fetched when an agent first asks; and the rest — fetched
 //       only by a page whose document holds what the selector matches (a world's live examples)
@@ -631,8 +631,7 @@ mcpplibs::cmdline::App command_line() {
                         .option(Option("font-initial").takes_value().multiple().value_name("FONT=TEXT").help("a font's first screen's text"))
                         .option(Option("font-initial-text").takes_value().multiple().value_name("FONT=PATH,…").help("these files' characters added to a font's first screen's"))
                         .option(Option("font-on-demand").takes_value().multiple().value_name("FONT").help("a font with an initial cut whose full face waits until text asks for it"))
-                        .option(Option("part-program").takes_value().value_name("FILE").help("the program as built (its symbol map beside it): with --part-first, cut in two"))
-                        .option(Option("part-first").takes_value().value_name("FILE").help("a program of the package without the part (its symbol map beside it): its functions are the first part"))
+                        .option(Option("part-first").takes_value().value_name("FILE").help("a program of the package without the part (its symbol map beside it): the staged one, its map staged with it, is cut in two, and these functions are the first part"))
                         .option(Option("part-asked").takes_value().value_name("FILE").help("the first program with the agent surface: what it adds is a part fetched when an agent first asks"))
                         .option(Option("part-needs").takes_value().value_name("SELECTOR").help("what in a page's document needs the rest (fetched only there)"))
                         .option(static_html).option(lang).option(description).option(canonical).option(image).option(alternate))
