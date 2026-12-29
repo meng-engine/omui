@@ -45,7 +45,7 @@ programs = "directory"  # tests/gen/: one program, each file run and filtered as
 [dev-dependencies]
 "mlibs.text.harfbuzz" = { git = "https://github.com/meng-engine/mlibs", rev = "a41a60505eea6bf278fd30af7b561f7cfa485452" }  # the shaper its tests draw text with (mlibs.text's slot)
 mcpplibs.mtest = "0.11.7"
-mrender.text = { git = "https://github.com/meng-engine/mrender", rev = "41e3aed923f55c2457119d08d7e07359292ada9f" }
+mrender.text = { git = "https://github.com/meng-engine/mrender", rev = "9d15c93013ed8f3c2926e28b9f4944fe5c60e814" }
 mlibs.text = { git = "https://github.com/meng-engine/mlibs", rev = "a41a60505eea6bf278fd30af7b561f7cfa485452" }
 
 # The declared data kinds this package owns (mlibs.xdef registry, D-209): each kind and its major

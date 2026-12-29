@@ -30,8 +30,8 @@ sources = ["src/*.cppm", "src/*.cpp", "packs/*/src/*.cppm", "packs/*/src/*.cpp",
 [dependencies]
 mcpplibs.os = "0.4.27"  # files and path text (mcpplibs.os.fs)
 omui.core = { path = "../../.", default-features = false, features = ["view"] }
-sunrisepeak.hanim = { git = "https://github.com/Sunrisepeak/hanim", rev = "f5664b6fcbcc6c886ad9abf70cf0ebd5cf8279bb", default-features = false }
-mrender = { git = "https://github.com/meng-engine/mrender", rev = "41e3aed923f55c2457119d08d7e07359292ada9f" }
+sunrisepeak.hanim = { git = "https://github.com/Sunrisepeak/hanim", rev = "101482354ce4f2ec7de5e33fe6d7512816487485", default-features = false }
+mrender = { git = "https://github.com/meng-engine/mrender", rev = "9d15c93013ed8f3c2926e28b9f4944fe5c60e814" }
 mlibs.json = { git = "https://github.com/meng-engine/mlibs", rev = "a41a60505eea6bf278fd30af7b561f7cfa485452" }
 mlibs.geom = { git = "https://github.com/meng-engine/mlibs", rev = "a41a60505eea6bf278fd30af7b561f7cfa485452" }  # a mark's figure is path data, checked as it is read
 mlibs.xdef = { git = "https://github.com/meng-engine/mlibs", rev = "a41a60505eea6bf278fd30af7b561f7cfa485452" }  # a snapshot's format checked first (D-209)

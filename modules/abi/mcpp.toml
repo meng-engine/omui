@@ -30,12 +30,12 @@ sources = ["src/*.cppm", "src/*.cpp", "src/generated/*.cppm", "src/native/*.cpp"
 discover = ["tests/**/*.cpp", "tests/**/*.c"]
 
 [dependencies]
-"mrender.text" = { git = "https://github.com/meng-engine/mrender", rev = "41e3aed923f55c2457119d08d7e07359292ada9f" }
+"mrender.text" = { git = "https://github.com/meng-engine/mrender", rev = "9d15c93013ed8f3c2926e28b9f4944fe5c60e814" }
 openlifa.openmui = { git = "https://github.com/openlifa/openmui", rev = "1d5679b7949ec0173c442dacc537433fecc141c4" }
 omui.core = { path = "../../." }
 omui.viewdoc = { path = "../viewdoc" }
 omui.agent = { path = "../agent" }
-mrender = { git = "https://github.com/meng-engine/mrender", rev = "41e3aed923f55c2457119d08d7e07359292ada9f" }
+mrender = { git = "https://github.com/meng-engine/mrender", rev = "9d15c93013ed8f3c2926e28b9f4944fe5c60e814" }
 mlibs.text = { git = "https://github.com/meng-engine/mlibs", rev = "a41a60505eea6bf278fd30af7b561f7cfa485452" }
 omui.native = { path = "../native" }
 omui.theme = { path = "../theme" }

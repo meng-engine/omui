@@ -33,7 +33,7 @@ sources = ["src/*.cppm", "src/*.cpp", "src/catalog/*.cppm", "src/generated/*.cpp
 omui.core = { path = "../../.", default-features = false }
 omui.agent = { path = "../../modules/agent" }
 # The tool kernel (T0): the subject `omui`, its command line and MCP entries, the project's operations.
-meng.agent = { git = "https://github.com/meng-engine/magent", rev = "87a12b3c17f15df9a97c2ac98c1f2ca47df75575", features = ["host"] }
+meng.agent = { git = "https://github.com/meng-engine/magent", rev = "3a944faf93075af1a4e3ce854159c7570a8d6a8b", features = ["host"] }
 omui.mcp = { path = "../omui-mcp" }
 omui.app = { path = "../../modules/app" }  # applications by their own description, packed and installed
 omui.viewdoc = { path = "../../modules/viewdoc" }

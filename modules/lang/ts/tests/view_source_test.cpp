@@ -33,6 +33,8 @@ std::string written(std::string_view text, std::string_view pointer) {
     const auto at = views::at(text, pointer);
     return at ? std::string(source::written_at(text, *at).value_or("nothing at " + *at)) : "refused: " + at.error();
 }
+// Half of what a script has (mlibs.ts, script_stack): an engine built unoptimised takes more of it on one system than another.
+const std::size_t small_stack = mlibs::ts::script_stack() / 2;
 std::string json_of(std::string_view text) {
     const auto data = ts::evaluate_source(text, "/views/bar.ts");
     return data ? data->json : data.error().text();
@@ -93,6 +95,18 @@ static UTest cases{"omui.lang.ts.view_source", [] {
         expect(holds("/view/signals/zoom", R"({"type":"double","value":1})").contains("const open = given(\"open\", \"\");\nconst zoom = signal(1, \"zoom\", \"double\");\n"));
         expect(holds("/view/root/children/2/type", "\"button\"").contains("  button({ id: \"bar.find\""));
         holds("/view/root/children/0/where", "\"(place.windows > 0)\"");
+    };
+
+    "a view nested deep is its document on a small stack"_test = [] {
+        const auto data = ts::evaluate_source("import { each, row, text, view, when, given } from \"openmui\";\n"
+                                              "const open = given(\"open\", false);\nlet one = text({ text: \"last\" });\n"
+                                              "for (let level = 0; level < 16; ++level) one = row([when(open, [each(\"places\", (place) => row([text({ text: place.name }), one]))], [text({ text: \"shut\" })])]);\n"
+                                              "export default view(\"deep\", one);\n", "/views/deep.ts", {.stack_bytes = small_stack});
+        expect(fatal(data.has_value())) << (data ? "" : data.error().text());
+        std::string pointer = "/view/root";
+        for (int level = 0; level < 16; ++level) pointer += "/children/0/then/0/body/0/children/1";
+        expect(at(data->json, pointer + "/props/text") == "\"last\"" && at(data->json, "/view/root/children/0/else/0/props/text") == "\"shut\"");
+        expect(at(data->json, "/view/models/places") == "\"row\"");
     };
 
     "an element of every kind goes in as code"_test = [] {

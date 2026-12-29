@@ -24,6 +24,7 @@ Value run_for_agent(std::string_view command, const Value& args) {
         if (kind == "data" && parsed->get("data")) written += parsed->get("data")->json() + "\n";
         if (kind == "error" && parsed->get("text")) said += std::string(parsed->get("text")->as_string()) + "\n";
     }
+    if (!answered.finished) said += std::format("`{}` gave no result within 30 seconds\n", command);
     return Value{}.set("exit", static_cast<double>(answered.exit_code)).set("out", written).set("err", said);
 }
 

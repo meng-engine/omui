@@ -283,22 +283,47 @@ function done(what) {
   if (what.set !== undefined) return what.set.set(now(what.value));
   invoke(what.verb, Object.fromEntries(Object.entries(what.args).map(([name, v]) => [name, now(v)])));
 }
-function serialize(el, handlers) {
-  if (el.region) {
-    const r = el.region;
-    if (r.kind === "when")
-      return { region: { kind: "when", cond: { e: r.cond[TEXT], s: r.cond[SIGNALS] },
-                         then: r.then.map((c) => serialize(c, handlers)), else: r.else.map((c) => serialize(c, handlers)) } };
-    if (r.kind === "each")
-      return { region: { kind: "each", model: listed(r.model), variable: r.variable,
-                         where: r.where && { e: r.where[TEXT], s: r.where[SIGNALS] }, body: serialize(r.body, handlers) } };
-    return { region: { kind: "slot", name: r.name } };
+// Each element as `make(one, all)` says it, the first first, those within it after it: without a call a level, since a view is
+// nested deep and a script's stack is small. `all` takes the ones within and gives the list they are said in.
+function nested(root, make) {
+  const left = [];
+  const all = (ones) => {
+    const list = new Array(ones.length);
+    for (let i = ones.length - 1; i >= 0; --i) left.push([ones[i], list, i]);
+    return list;
+  };
+  const whole = all([root]);
+  while (left.length > 0) {
+    const [one, list, at] = left.pop();
+    list[at] = make(one, all);
   }
-  const props = {};
-  for (const [k, v] of Object.entries(el.props)) props[k] = prop(el.type, k, v);
-  const on = {};
-  for (const [e, f] of Object.entries(el.on)) { on[e] = handlers.length; handlers.push(typeof f === "function" ? f : () => [f].flat().forEach(done)); }
-  return { type: el.type, id: el.id, props, on, animate: el.animate, children: el.children.map((c) => serialize(c, handlers)), built_at: el.builtAt };
+  return whole[0];
+}
+function serialize(root, handlers) {
+  const single = [];  // a row's body is one, and is said as one
+  const made = nested(root, (el, all) => {
+    if (el.region) {
+      const r = el.region;
+      if (r.kind === "when") {
+        const last = all(r.else);
+        return { region: { kind: "when", cond: { e: r.cond[TEXT], s: r.cond[SIGNALS] }, then: all(r.then), else: last } };
+      }
+      if (r.kind === "each") {
+        const region = { kind: "each", model: listed(r.model), variable: r.variable,
+                         where: r.where && { e: r.where[TEXT], s: r.where[SIGNALS] }, body: all([r.body]) };
+        single.push(region);
+        return { region };
+      }
+      return { region: { kind: "slot", name: r.name } };
+    }
+    const props = {};
+    for (const [k, v] of Object.entries(el.props)) props[k] = prop(el.type, k, v);
+    const on = {};
+    for (const [e, f] of Object.entries(el.on)) { on[e] = handlers.length; handlers.push(typeof f === "function" ? f : () => [f].flat().forEach(done)); }
+    return { type: el.type, id: el.id, props, on, animate: el.animate, children: all(el.children), built_at: el.builtAt };
+  });
+  for (const region of single) region.body = region.body[0];
+  return made;
 }
 
 export function mount(slotName, el) {
@@ -335,23 +360,26 @@ export function view(name, el) {
     models[String(model)] = "row";
     return String(model);
   };
-  const made = (one) => {
+  const root = nested(el, (one, all) => {
     if (one.region) {
       const r = one.region;
       if (r.kind === "slot") return { slot: r.name };
-      if (r.kind === "when") return { if: text(r.cond), then: r.then.map(made), ...(r.else.length > 0 ? { else: r.else.map(made) } : {}) };
-      return { for: r.variable, in: listing(r.model), ...(r.where ? { where: text(r.where) } : {}), body: [made(r.body)] };
+      if (r.kind === "when") {
+        const cond = text(r.cond), last = r.else.length > 0 ? { else: all(r.else) } : {};
+        return { if: cond, then: all(r.then), ...last };
+      }
+      return { for: r.variable, in: listing(r.model), ...(r.where ? { where: text(r.where) } : {}), body: all([r.body]) };
     }
     const out = { type: one.type };
     if (one.id !== "") out.id = one.id;
     if (Object.keys(one.props).length > 0) out.props = Object.fromEntries(Object.entries(one.props).map(([k, v]) => [k, valued(v, k)]));
     if (Object.keys(one.on).length > 0) out.on = Object.fromEntries(Object.entries(one.on).map(([e, f]) => [e, [f].flat().map(act)]));
     if (one.animate) out.animate = one.animate;
-    if (one.children.length > 0) out.children = one.children.map(made);
+    if (one.children.length > 0) out.children = all(one.children);
     if (one.builtAt) out.built_at = one.builtAt;
     return out;
-  };
-  const root = made(el), signals = native(V.declared);
+  });
+  const signals = native(V.declared);
   return Object.freeze({ kind: "view", format: "view@1",
     value: { omui: "0.1", view: { name: String(name), ...(Object.keys(signals).length > 0 ? { signals } : {}), ...(Object.keys(models).length > 0 ? { models } : {}), root } } });
 }
