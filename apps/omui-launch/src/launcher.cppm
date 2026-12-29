@@ -2,7 +2,7 @@
 // application declares in its manifest what it needs of a runtime:
 //
 //     [package.metadata.openmui.runtime]
-//     openmui = "0.5"          # the specification's version: any runtime of that major and minor
+//     openmui = "0.6"          # the specification's version: any runtime of that major and minor
 //     needs   = ["agent"]      # the capabilities it uses
 //     runtime = "=0.1.0"       # optional: this runtime exactly
 //
@@ -23,7 +23,7 @@ export namespace omui::launcher {
 
 // What an application declares of its runtime.
 struct Declared {
-    std::string              openmui;  // "0.5"
+    std::string              openmui;  // "0.6"
     std::vector<std::string> needs;
     std::string              runtime;  // "=0.1.0", or empty
 };

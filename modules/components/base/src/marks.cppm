@@ -35,7 +35,7 @@ void with_pose(mrender::DisplayList& out, const hanim::PresencePose& pose, Point
 // A frame's line, as much of it as is drawn.
 void paint_frame(mrender::DisplayList& out, const Theme& theme, const MarkStyle& style, Color ink, const Rect& frame, const hanim::RecipePose& look, float width);
 // A pointer's figure with its hot spot at `at`, held as `pose` says; `dot`: how far it has become the dot it is at rest.
-void paint_figure(mrender::DisplayList& out, const Theme& theme, const MarkStyle& style, Color ink, Point at, const hanim::PresencePose& pose, float opacity, float dot);
+void paint_figure(PaintContext& ctx, const MarkStyle& style, Color ink, Point at, const hanim::PresencePose& pose, float opacity, float dot);
 [[nodiscard]] Color mark_ink(const Theme& theme, const MarkStyle& style, std::size_t hue);
 
 // A pill of a size at a place, kept within what is painted on.

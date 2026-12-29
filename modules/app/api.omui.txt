@@ -1,0 +1,257 @@
+== omui.app
+export import :manifest;
+export import :declared;
+export import :reading;
+export import :script;
+export import :running;
+export import :apps;
+export import :package;
+== omui.app:apps
+namespace omui::app {
+  class Apps {
+    virtual ~Apps() = default;
+    struct One {
+      const Manifest* app = nullptr;
+      std::filesystem::path directory;
+      bool runs = false;
+    };
+    [[nodiscard]] virtual std::vector<One> apps() const = 0;
+    [[nodiscard]] virtual std::vector<meng::agent::Subject*> subjects() = 0;
+    [[nodiscard]] virtual std::expected<std::string, std::string> state_of(std::string_view app) const = 0;
+    virtual void on_apps(std::function<void()> told) = 0;
+    virtual void on_state_of(std::function<void(std::string_view app)> told) = 0;
+    virtual bool poll() = 0;
+    [[nodiscard]] virtual std::size_t unsaved() const = 0;
+    virtual void save() = 0;
+  };
+  class Alone final : public Apps {
+    [[nodiscard]] static std::expected<std::unique_ptr<Alone>, std::string> start(const std::filesystem::path& directory, std::filesystem::path kept_in = {…});
+    [[nodiscard]] const Manifest& app() const noexcept;
+    std::expected<void, std::string> reload();
+    std::vector<One> apps() const override;
+    std::vector<meng::agent::Subject*> subjects() override;
+    std::expected<std::string, std::string> state_of(std::string_view app) const override;
+    void on_apps(std::function<void()> told) override;
+    void on_state_of(std::function<void(std::string_view)> told) override;
+    bool poll() override;
+    std::size_t unsaved() const override;
+    void save() override;
+  };
+}
+== omui.app:declared
+namespace omui::app {
+  [[nodiscard]] std::string define_module();
+  [[nodiscard]] std::expected<std::string, std::vector<mlibs::json::Problem>> declared_snapshot(const std::filesystem::path& file, std::string_view kind, mlibs::ts::DataOptions beside = {…});
+}
+== omui.app:manifest
+export import mlibs.json;
+namespace omui::app {
+  struct Interface {
+    std::string_view name;
+    std::string_view of;
+    std::span<const std::string_view> places;
+  };
+  inline constexpr std::array<std::string_view, 2> common_places{…};
+  inline constexpr std::array<std::string_view, 5> studio_places{…};
+  inline constexpr std::array<std::string_view, 8> desk_places{…};
+  inline constexpr std::array<Interface, 2> interfaces{…};
+  [[nodiscard]] const Interface* interface_of(std::string_view name) noexcept;
+  [[nodiscard]] std::string to_text(const std::vector<mlibs::json::Problem>& problems);
+  enum class Role : std::uint8_t { domain, view, service };
+  enum class Tier : std::uint8_t { builtin, script, service };
+  [[nodiscard]] std::string_view role_name(Role role) noexcept;
+  [[nodiscard]] std::string_view tier_name(Tier tier) noexcept;
+  struct Version {
+    int major = 0, minor = 0, patch = 0;
+    friend constexpr bool operator==(const Version& one, const Version& other) noexcept;
+    friend constexpr bool operator<(const Version& one, const Version& other) noexcept;
+    friend constexpr bool operator>=(const Version& one, const Version& other) noexcept;
+  };
+  [[nodiscard]] std::optional<Version> parse_version(std::string_view text);
+  [[nodiscard]] std::string version_text(const Version& version);
+  [[nodiscard]] bool dotted_name(std::string_view name);
+  struct Requirement {
+    std::string name;
+    std::string range;
+    [[nodiscard]] bool admits(const Version& version) const;
+  };
+  struct EditorPlace {
+    std::string id;
+    std::vector<std::string> opens;
+    std::string view;
+    std::string layout;
+  };
+  struct CardPlace {
+    std::string id, view;
+  };
+  struct WindowPlace {
+    std::string id, view;
+    double width = 960, height = 640;
+  };
+  struct WidgetPlace {
+    std::string type, view;
+  };
+  struct DeskPlace {
+    std::string place, id, view;
+  };
+  struct Setting {
+    std::string name, type;
+    std::string value;
+  };
+  struct Manifest {
+    std::string name;
+    std::string summary;
+    Version version;
+    Role role = Role::view;
+    Tier tier = Tier::builtin;
+    std::string openmui;
+    std::vector<Requirement> requirements;
+    std::vector<std::string> interfaces;
+    std::string design;
+    std::vector<std::string> catalogs;
+    std::string entry;
+    std::vector<std::string> arguments;
+    std::vector<WindowPlace> windows;
+    std::vector<CardPlace> cards;
+    std::vector<EditorPlace> editors;
+    std::vector<WidgetPlace> widgets;
+    std::vector<std::string> importers, exporters;
+    std::string bar;
+    std::vector<DeskPlace> desk;
+    std::vector<Setting> settings;
+    std::string acts;
+    std::map<std::string, std::map<std::string, std::string, std::less<>>, std::less<>> messages;
+    std::vector<std::string> kinds, operations, domains;
+    std::vector<std::string> effects;
+    std::string author;
+    std::chrono::milliseconds time_budget{…}, processor_budget{…};
+    std::size_t memory_budget = 0;
+    [[nodiscard]] bool has_face() const noexcept;
+  };
+  [[nodiscard]] std::string title_of(const Manifest& app, std::string_view language = {…});
+  inline constexpr std::string_view define_name = "omui/define";
+  [[nodiscard]] bool is_manifest(const std::filesystem::path& file);
+  [[nodiscard]] std::expected<std::filesystem::path, std::string> manifest_in(const std::filesystem::path& directory);
+  [[nodiscard]] std::expected<Manifest, std::vector<mlibs::json::Problem>> read_manifest(std::string_view snapshot, std::string_view file);
+  [[nodiscard]] std::expected<Manifest, std::vector<mlibs::json::Problem>> load_manifest(const std::filesystem::path& file);
+}
+== omui.app:package
+namespace omui::app {
+  inline constexpr std::string_view package_kind = "app";
+  struct Own {
+    std::filesystem::path applications, state;
+  };
+  [[nodiscard]] Own own_places();
+  [[nodiscard]] std::expected<mlibs::crypto::SigningKey, std::string> publisher_key(const std::optional<std::filesystem::path>& file = {…});
+  struct Packed {
+    std::string name, version, publisher;
+    std::string bytes;
+    std::size_t files = 0;
+  };
+  [[nodiscard]] std::expected<Packed, std::string> pack(const std::filesystem::path& directory, const mlibs::crypto::SigningKey& key);
+  struct Offered {
+    std::string name, version, publisher, digest;
+  };
+  [[nodiscard]] std::expected<Offered, std::string> offered(std::string_view bundle);
+  struct Installed {
+    std::string name, version, publisher;
+    std::string before;
+    bool enabled = true;
+    std::filesystem::path directory;
+  };
+  struct InstallOptions {
+    std::optional<std::string> publisher;
+    bool replace = false;
+    std::function<std::expected<void, std::string>(const Manifest& app, const std::filesystem::path& directory)> check;
+  };
+  class Applications {
+    explicit Applications(std::filesystem::path directory) : directory_(std::move(directory));
+    [[nodiscard]] const std::filesystem::path& directory() const noexcept;
+    [[nodiscard]] std::vector<Installed> all() const;
+    [[nodiscard]] std::optional<Installed> find(std::string_view name) const;
+    std::expected<Installed, std::string> install(std::string_view bundle, const InstallOptions& options = {…});
+    std::expected<Installed, std::string> back(std::string_view name);
+    std::expected<Installed, std::string> enable(std::string_view name, bool enabled);
+    std::expected<void, std::string> remove(std::string_view name);
+  };
+}
+== omui.app:reading
+namespace omui::app {
+  struct TextReader : mlibs::json::Reader {
+    using mlibs::json::Reader::Reader;
+    std::string optional(const mlibs::json::Node& at, std::string_view what);
+    std::string required(const mlibs::json::Node& at, std::string_view what);
+  };
+  std::expected<mlibs::json::Document, std::vector<mlibs::json::Problem>> snapshot_of(std::string_view snapshot, std::string_view file, std::string_view kind, std::string_view written);
+}
+== omui.app:running
+namespace omui::app {
+  struct OwnedCatalog {
+    std::deque<std::string> words;
+    std::deque<std::vector<meng::agent::control::Parameter>> parameters;
+    std::deque<std::vector<std::string_view>> lists;
+    std::vector<meng::agent::control::CatalogEntry> entries;
+    std::string_view about;
+    std::vector<meng::agent::control::Task> tasks;
+    std::vector<meng::agent::control::Rule> rules;
+    explicit OwnedCatalog(const mlibs::ops::Catalog& catalog);
+    OwnedCatalog(const OwnedCatalog&) = delete;
+    OwnedCatalog& operator=(const OwnedCatalog&) = delete;
+    [[nodiscard]] meng::agent::control::Guide guide() const noexcept;
+  };
+  [[nodiscard]] std::expected<mlibs::ops::Catalog, std::string> catalog_of(const Manifest& app, const std::filesystem::path& directory);
+  [[nodiscard]] openas::Effect most_of(const Manifest& app) noexcept;
+  [[nodiscard]] std::string answered_to(meng::agent::Session& session, std::string_view request);
+  struct RunOptions {
+    ScriptLimits limits;
+    std::function<openas::Effect()> most;
+    std::function<std::string(std::string_view request, openas::Effect most)> request;
+    struct Beyond {
+      std::string why, next;
+    };
+    std::function<std::optional<Beyond>(std::string_view operation, openas::Effect effect)> beyond;
+    std::function<void()> told;
+    std::function<void(double seconds, bool failed)> measured;
+    std::optional<std::string> state;
+    std::filesystem::path kept_in;
+    std::string category = "omui.app";
+  };
+  class Running {
+    [[nodiscard]] static std::expected<std::unique_ptr<Running>, std::string> start(const Manifest& app, const std::filesystem::path& directory, RunOptions options);
+    ~Running();
+    Running(const Running&) = delete;
+    Running& operator=(const Running&) = delete;
+    [[nodiscard]] meng::agent::Subject& subject() noexcept;
+    [[nodiscard]] bool keeps_state() const noexcept;
+    [[nodiscard]] std::expected<std::string, std::string> state();
+    [[nodiscard]] std::size_t memory() const;
+    [[nodiscard]] bool unsaved() const;
+    void rests();
+    void save();
+  };
+}
+== omui.app:script
+namespace omui::app {
+  using ScriptRequest = std::function<std::string(std::string_view request)>;
+  struct ScriptLimits {
+    std::size_t memory_bytes = 32 * 1024 * 1024;
+    std::size_t stack_bytes = mlibs::ts::script_stack();
+    std::chrono::milliseconds time{…};
+  };
+  class ScriptContext {
+    [[nodiscard]] static std::expected<std::unique_ptr<ScriptContext>, std::string> open(const std::filesystem::path& entry, ScriptRequest request, ScriptLimits limits = {…});
+    ~ScriptContext();
+    ScriptContext(const ScriptContext&) = delete;
+    ScriptContext& operator=(const ScriptContext&) = delete;
+    [[nodiscard]] std::vector<std::string> operations() const;
+    [[nodiscard]] std::expected<std::string, std::string> call(std::string_view operation, std::string_view request);
+    [[nodiscard]] std::size_t memory() const;
+    [[nodiscard]] bool keeps_state() const;
+    [[nodiscard]] bool designs() const;
+    [[nodiscard]] std::expected<std::string, std::string> save();
+    [[nodiscard]] std::expected<void, std::string> restore(std::string_view json);
+    [[nodiscard]] std::expected<std::string, std::string> design(std::string_view facet, std::string_view argument);
+    struct Impl;
+  };
+  inline constexpr std::string_view script_module = "omui/app";
+}

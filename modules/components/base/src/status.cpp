@@ -138,13 +138,7 @@ void Avatar::paint(PaintContext& ctx) const {
     const Rect disc{(ctx.size.width - d) / 2, (ctx.size.height - d) / 2, d, d};
     const CornerRadii r = props.shape == AvatarShape::circle ? CornerRadii::all(d / 2) : CornerRadii::all(std::round(d * 0.22f));
     // A picture the program stored ("image:<n>"), cut to the disc; else the initials on the name's colour.
-    std::optional<mrender::ImageRef> picture;
-    if (props.image.starts_with("image:")) {
-        std::uint32_t id = 0;
-        const std::string_view n = std::string_view(props.image).substr(6);
-        if (std::from_chars(n.data(), n.data() + n.size(), id).ec == std::errc{} && ctx.services.images().get(mrender::ImageRef{id})) picture = mrender::ImageRef{id};
-    }
-    if (picture) {
+    if (const auto picture = stored_image(ctx.services.images(), props.image)) {
         const auto* s = ctx.services.images().get(*picture);
         // Cover: the middle of the picture, as large as fills the disc.
         const float sw = static_cast<float>(s->width()), sh = static_cast<float>(s->height());

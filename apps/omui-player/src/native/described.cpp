@@ -20,7 +20,7 @@ public:
     Alone(std::unique_ptr<app::Alone> runs, std::filesystem::path directory) : runs_(std::move(runs)), directory_(std::move(directory)) {
         const app::Manifest&    says = runs_->app();
         const app::WindowPlace& window = says.windows.front();
-        id_ = window.id, document_ = window.view.contains(".view.xdef.");
+        id_ = window.id, document_ = app::makes_view(directory_ / os::fs::from_utf8(window.view));
         const auto languages = system_locales();
         shown_.id = says.name, shown_.title = app::title_of(says, languages.empty() ? std::string{} : languages.front().language);
         shown_.size = {static_cast<float>(window.width), static_cast<float>(window.height)}, shown_.base = directory_;

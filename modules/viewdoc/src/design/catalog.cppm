@@ -7,53 +7,53 @@ import meng.agent.control;
 
 // The catalog's prose, after its mark (mlibs.apart): what an agent asks for, not read as the program starts.
 namespace omui::viewdoc::design::carried {
-inline constexpr char words_block[] = "\0" "omui.apart\0" "data\0" "1731\0" "" R"words(a <name>.view.xdef.ts or .json of the directorythe new value (null: an optional member taken out)a node's address, as `tree` gives it (with `property`)the property's name, as `props` gives it (with `node`)a document (with `pointer`)the value's JSON pointer in what the module defines: /view/root/props/gap (with `file`)what to insert: an element {type, id?, props?, children?}, or a signal, model or property by `name` (or `from`)a node of a document of the directory: a copy of it is put in, under an id of its ownthe element it goes before, by its address or its last word: the same place whatever others put in meanwhile (none: at the end)in place of `before`: before which element, by its numberthe node it goes into: an element, `…/then`, `…/else`, `<document>/signals`, `…/models`a document (with `pointer`)the list's JSON pointer (with `file`)its address, as `tree` gives ita document (with `pointer`)its JSON pointer (with `file`)before which element, as they are before the moveits address (with `into`)the node it goes into (with `node`)a document (with `pointer` and `to`)its JSON pointer (with `file`)the list's JSON pointer (with `file`)the changes in order, each as its own request`tree` lists a document's elements by address; `props` gives an element's properties with the request that sets each. Set a text, a size or a colour by `view.set`; add an element with `view.insert` into the one that holds it. What would not read is refused with its place and the way out, the file as it was. The answer's `undo` is the request that takes it back.Put a container and what goes in it into one `view.edit`, in the order they build on each other: the later changes address what the earlier ones made by the ids given.)words";
+inline constexpr char words_block[] = "\0" "omui.apart\0" "data\0" "1759\0" "" R"words(a view's file, from the directory: ui/<name>.ts, or a <name>.view.xdef.jsonthe new value (null: an optional member taken out)a node's address, as `tree` gives it (with `property`)the property's name, as `props` gives it (with `node`)a document (with `pointer`)the value's JSON pointer in what the module defines: /view/root/props/gap (with `file`)what to insert: an element {type, id?, props?, children?}, or a signal, model or property by `name` (or `from`)a node of a document of the directory: a copy of it is put in, under an id of its ownthe element it goes before, by its address or its last word: the same place whatever others put in meanwhile (none: at the end)in place of `before`: before which element, by its numberthe node it goes into: an element, `…/then`, `…/else`, `<document>/signals`, `…/models`a document (with `pointer`)the list's JSON pointer (with `file`)its address, as `tree` gives ita document (with `pointer`)its JSON pointer (with `file`)before which element, as they are before the moveits address (with `into`)the node it goes into (with `node`)a document (with `pointer` and `to`)its JSON pointer (with `file`)the list's JSON pointer (with `file`)the changes in order, each as its own request`tree` lists a document's elements by address; `props` gives an element's properties with the request that sets each. Set a text, a size or a colour by `view.set`; add an element with `view.insert` into the one that holds it. What would not read is refused with its place and the way out, the file as it was. The answer's `undo` is the request that takes it back.Put a container and what goes in it into one `view.edit`, in the order they build on each other: the later changes address what the earlier ones made by the ids given.)words";
 inline constexpr const char* words = words_block + 22;
 }  // namespace omui::viewdoc::design::carried
 
 export namespace omui::viewdoc::design {
 
 inline constexpr std::array<meng::agent::control::Parameter, 1> parameters_view_check{{
-    {"file", "path", std::string_view{carried::words + 0, 47}, false},
+    {"file", "path", std::string_view{carried::words + 0, 75}, false},
 }};
 inline constexpr std::array<meng::agent::control::Parameter, 5> parameters_view_set{{
-    {"value", "json", std::string_view{carried::words + 47, 50}, false},
-    {"node", "string", std::string_view{carried::words + 97, 54}, true},
-    {"property", "string", std::string_view{carried::words + 151, 54}, true},
-    {"file", "path", std::string_view{carried::words + 205, 27}, true},
-    {"pointer", "string", std::string_view{carried::words + 232, 87}, true},
+    {"value", "json", std::string_view{carried::words + 75, 50}, false},
+    {"node", "string", std::string_view{carried::words + 125, 54}, true},
+    {"property", "string", std::string_view{carried::words + 179, 54}, true},
+    {"file", "path", std::string_view{carried::words + 233, 27}, true},
+    {"pointer", "string", std::string_view{carried::words + 260, 87}, true},
 }};
 inline constexpr std::array<meng::agent::control::Parameter, 7> parameters_view_insert{{
-    {"value", "json", std::string_view{carried::words + 319, 111}, true},
-    {"from", "string", std::string_view{carried::words + 430, 85}, true},
-    {"before", "string", std::string_view{carried::words + 515, 127}, true},
-    {"index", "integer", std::string_view{carried::words + 642, 57}, true},
-    {"node", "string", std::string_view{carried::words + 699, 93}, true},
-    {"file", "path", std::string_view{carried::words + 792, 27}, true},
-    {"pointer", "string", std::string_view{carried::words + 819, 37}, true},
+    {"value", "json", std::string_view{carried::words + 347, 111}, true},
+    {"from", "string", std::string_view{carried::words + 458, 85}, true},
+    {"before", "string", std::string_view{carried::words + 543, 127}, true},
+    {"index", "integer", std::string_view{carried::words + 670, 57}, true},
+    {"node", "string", std::string_view{carried::words + 727, 93}, true},
+    {"file", "path", std::string_view{carried::words + 820, 27}, true},
+    {"pointer", "string", std::string_view{carried::words + 847, 37}, true},
 }};
 inline constexpr std::array<meng::agent::control::Parameter, 3> parameters_view_remove{{
-    {"node", "string", std::string_view{carried::words + 856, 31}, true},
-    {"file", "path", std::string_view{carried::words + 887, 27}, true},
-    {"pointer", "string", std::string_view{carried::words + 914, 30}, true},
+    {"node", "string", std::string_view{carried::words + 884, 31}, true},
+    {"file", "path", std::string_view{carried::words + 915, 27}, true},
+    {"pointer", "string", std::string_view{carried::words + 942, 30}, true},
 }};
 inline constexpr std::array<meng::agent::control::Parameter, 6> parameters_view_move{{
-    {"index", "integer", std::string_view{carried::words + 944, 49}, false},
-    {"node", "string", std::string_view{carried::words + 993, 25}, true},
-    {"into", "string", std::string_view{carried::words + 1018, 35}, true},
-    {"file", "path", std::string_view{carried::words + 1053, 36}, true},
-    {"pointer", "string", std::string_view{carried::words + 1089, 30}, true},
-    {"to", "string", std::string_view{carried::words + 1119, 37}, true},
+    {"index", "integer", std::string_view{carried::words + 972, 49}, false},
+    {"node", "string", std::string_view{carried::words + 1021, 25}, true},
+    {"into", "string", std::string_view{carried::words + 1046, 35}, true},
+    {"file", "path", std::string_view{carried::words + 1081, 36}, true},
+    {"pointer", "string", std::string_view{carried::words + 1117, 30}, true},
+    {"to", "string", std::string_view{carried::words + 1147, 37}, true},
 }};
 inline constexpr std::array<meng::agent::control::Parameter, 1> parameters_view_edit{{
-    {"edits", "json", std::string_view{carried::words + 1156, 45}, false},
+    {"edits", "json", std::string_view{carried::words + 1184, 45}, false},
 }};
 inline constexpr std::array<std::string_view, 1> examples_view_check{{
-    "{\"op\":\"view.check\",\"file\":\"counter.view.xdef.ts\"}",
+    "{\"op\":\"view.check\",\"file\":\"ui/counter.ts\"}",
 }};
 inline constexpr std::array<std::string_view, 2> examples_view_set{{
     "{\"op\":\"view.set\",\"node\":\"counter/root/go\",\"property\":\"text\",\"value\":\"Start\"}",
-    "{\"op\":\"view.set\",\"file\":\"counter.view.xdef.ts\",\"pointer\":\"/view/root/props/gap\",\"value\":12}",
+    "{\"op\":\"view.set\",\"file\":\"ui/counter.ts\",\"pointer\":\"/view/root/props/gap\",\"value\":12}",
 }};
 inline constexpr std::array<std::string_view, 2> examples_view_insert{{
     "{\"op\":\"view.insert\",\"node\":\"counter/root\",\"value\":{\"type\":\"button\",\"id\":\"reset\",\"props\":{\"text\":\"Reset\"}}}",
@@ -69,7 +69,7 @@ inline constexpr std::array<std::string_view, 1> examples_view_edit{{
     "{\"op\":\"view.edit\",\"edits\":[{\"op\":\"view.insert\",\"node\":\"counter/root\",\"value\":{\"type\":\"row\",\"id\":\"bar\",\"props\":{\"gap\":8}}},{\"op\":\"view.insert\",\"node\":\"counter/root/bar\",\"value\":{\"type\":\"button\",\"id\":\"reset\",\"props\":{\"text\":\"Reset\"}}}]}",
 }};
 
-// Design interfaces written as data: a directory's view documents (`*.view.xdef.ts`, `*.view.xdef.json`, and those below `ui/` and `plugins/<name>/ui/`), read as a tree of addressed elements — `<document>/<id>/…`, with `if`/`else`, `for`, `slot`, signals and models as nodes of their own kinds — each with its properties typed by its component's contract, and changed where each value is written: TypeScript kept as its author wrote it, comments and all. A document that would not read is refused whole, each problem at its place with the way out.
+// Design a directory's views — modules written with omui's builders (`ui/<name>.ts`, a plugin's `plugins/<name>/ui/<name>.ts`) and documents as data (`*.view.xdef.json`) — read as a tree of addressed elements — `<document>/<id>/…`, with `if`/`else`, `for`, `slot`, signals and models as nodes of their own kinds — each with its properties typed by its component's contract, and changed where each value is written: what is put in is written as builder calls, the rest kept as its author wrote it, comments and all. A view that would not read is refused whole, each problem at its place with the way out.
 inline constexpr std::array<meng::agent::control::CatalogEntry, 6> catalog{{
     {{"view.check", openas::Effect::read, false}, "A document read: its kind, its elements by node with type and id, its signals and models, its warnings — or every problem at its line, column and pointer with the way out", parameters_view_check, "json", meng::agent::control::Cost::instant, "", false, false, false, examples_view_check},
     {{"view.set", openas::Effect::reversible, false}, "Set one value: a designed node's `property` by `node`, or by `file` and a JSON `pointer`. A property given by an expression, a binding or a message takes a new text of it; an object `{expr|bind|tr|value}` or another value replaces it whole; null takes an optional member out", parameters_view_set, "json", meng::agent::control::Cost::bounded, "the answer's `undo`", false, false, false, examples_view_set},
@@ -80,35 +80,35 @@ inline constexpr std::array<meng::agent::control::CatalogEntry, 6> catalog{{
 }};
 
 inline constexpr std::array<std::string_view, 3> steps_change_an_interface{{
-    "{\"op\":\"view.check\",\"file\":\"counter.view.xdef.ts\"}",
+    "{\"op\":\"view.check\",\"file\":\"ui/counter.ts\"}",
     "{\"op\":\"view.set\",\"node\":\"counter/root/go\",\"property\":\"text\",\"value\":\"Start\"}",
-    "{\"op\":\"view.check\",\"file\":\"counter.view.xdef.ts\"}",
+    "{\"op\":\"view.check\",\"file\":\"ui/counter.ts\"}",
 }};
 inline constexpr std::array<std::string_view, 2> steps_add_a_row_of_buttons{{
     "{\"op\":\"view.edit\",\"edits\":[{\"op\":\"view.insert\",\"node\":\"counter/root\",\"value\":{\"type\":\"row\",\"id\":\"bar\",\"props\":{\"gap\":8}}},{\"op\":\"view.insert\",\"node\":\"counter/root/bar\",\"value\":{\"type\":\"button\",\"id\":\"reset\",\"props\":{\"text\":\"Reset\"}}}]}",
-    "{\"op\":\"view.check\",\"file\":\"counter.view.xdef.ts\"}",
+    "{\"op\":\"view.check\",\"file\":\"ui/counter.ts\"}",
 }};
 inline constexpr std::array<meng::agent::control::Task, 2> guide_tasks{{
-    {"change-an-interface", "Read an interface, change a property or add an element, and check it", steps_change_an_interface, std::string_view{carried::words + 1201, 363}},
-    {"add-a-row-of-buttons", "Add a row with its buttons as one change", steps_add_a_row_of_buttons, std::string_view{carried::words + 1564, 167}},
+    {"change-an-interface", "Read an interface, change a property or add an element, and check it", steps_change_an_interface, std::string_view{carried::words + 1229, 363}},
+    {"add-a-row-of-buttons", "Add a row with its buttons as one change", steps_add_a_row_of_buttons, std::string_view{carried::words + 1592, 167}},
 }};
-inline constexpr meng::agent::control::Guide guide{"Design interfaces written as data: a directory's view documents (`*.view.xdef.ts`, `*.view.xdef.json`, and those below `ui/` and `plugins/<name>/ui/`), read as a tree of addressed elements — `<document>/<id>/…`, with `if`/`else`, `for`, `slot`, signals and models as nodes of their own kinds — each with its properties typed by its component's contract, and changed where each value is written: TypeScript kept as its author wrote it, comments and all. A document that would not read is refused whole, each problem at its place with the way out.", guide_tasks};
+inline constexpr meng::agent::control::Guide guide{"Design a directory's views — modules written with omui's builders (`ui/<name>.ts`, a plugin's `plugins/<name>/ui/<name>.ts`) and documents as data (`*.view.xdef.json`) — read as a tree of addressed elements — `<document>/<id>/…`, with `if`/`else`, `for`, `slot`, signals and models as nodes of their own kinds — each with its properties typed by its component's contract, and changed where each value is written: what is put in is written as builder calls, the rest kept as its author wrote it, comments and all. A view that would not read is refused whole, each problem at its place with the way out.", guide_tasks};
 }  // namespace omui::viewdoc::design
 
 // The listing (view.ops.json), as written beside this file, after its mark (mlibs.apart: data a page
 // carries apart until it is first read — a reader asks for it through mlibs::apart::present).
 namespace omui::viewdoc::design::carried {
-inline constexpr char listing[] = "\0" "omui.apart\0" "data\0" "8174\0" "" R"listing({
+inline constexpr char listing[] = "\0" "omui.apart\0" "data\0" "8227\0" "" R"listing({
   "kind": "omui.ops",
   "version": 2,
   "product": "view",
-  "doc": "Design interfaces written as data: a directory's view documents (`*.view.xdef.ts`, `*.view.xdef.json`, and those below `ui/` and `plugins/<name>/ui/`), read as a tree of addressed elements — `<document>/<id>/…`, with `if`/`else`, `for`, `slot`, signals and models as nodes of their own kinds — each with its properties typed by its component's contract, and changed where each value is written: TypeScript kept as its author wrote it, comments and all. A document that would not read is refused whole, each problem at its place with the way out.",
+  "doc": "Design a directory's views — modules written with omui's builders (`ui/<name>.ts`, a plugin's `plugins/<name>/ui/<name>.ts`) and documents as data (`*.view.xdef.json`) — read as a tree of addressed elements — `<document>/<id>/…`, with `if`/`else`, `for`, `slot`, signals and models as nodes of their own kinds — each with its properties typed by its component's contract, and changed where each value is written: what is put in is written as builder calls, the rest kept as its author wrote it, comments and all. A view that would not read is refused whole, each problem at its place with the way out.",
   "tools": [
     {"name": "view.check", "description": "A document read: its kind, its elements by node with type and id, its signals and models, its warnings — or every problem at its line, column and pointer with the way out", "effect": "read", "person": false, "delegated": false, "cost": "instant", "undo": "", "undoable": false, "cancellable": false, "result": "json",
-     "examples": [{"op":"view.check","file":"counter.view.xdef.ts"}],
-     "inputSchema": {"type": "object", "properties": {"file": {"type": "string", "description": "a file or directory path: a <name>.view.xdef.ts or .json of the directory"}}, "required": ["file"]}},
+     "examples": [{"op":"view.check","file":"ui/counter.ts"}],
+     "inputSchema": {"type": "object", "properties": {"file": {"type": "string", "description": "a file or directory path: a view's file, from the directory: ui/<name>.ts, or a <name>.view.xdef.json"}}, "required": ["file"]}},
     {"name": "view.set", "description": "Set one value: a designed node's `property` by `node`, or by `file` and a JSON `pointer`. A property given by an expression, a binding or a message takes a new text of it; an object `{expr|bind|tr|value}` or another value replaces it whole; null takes an optional member out", "effect": "reversible", "person": false, "delegated": false, "cost": "bounded", "undo": "the answer's `undo`", "undoable": false, "cancellable": false, "result": "json",
-     "examples": [{"op":"view.set","node":"counter/root/go","property":"text","value":"Start"}, {"op":"view.set","file":"counter.view.xdef.ts","pointer":"/view/root/props/gap","value":12}],
+     "examples": [{"op":"view.set","node":"counter/root/go","property":"text","value":"Start"}, {"op":"view.set","file":"ui/counter.ts","pointer":"/view/root/props/gap","value":12}],
      "inputSchema": {"type": "object", "properties": {"value": {"description": "the new value (null: an optional member taken out)"}, "node": {"type": "string", "description": "a node's address, as `tree` gives it (with `property`)"}, "property": {"type": "string", "description": "the property's name, as `props` gives it (with `node`)"}, "file": {"type": "string", "description": "a file or directory path: a document (with `pointer`)"}, "pointer": {"type": "string", "description": "the value's JSON pointer in what the module defines: /view/root/props/gap (with `file`)"}}, "required": ["value"]}},
     {"name": "view.insert", "description": "Put an element into another (or into an if's then or else), a signal, model or interface property into its section; or a copy `from` a node. Every element put in without an `id` is given one, a button or a text without content its name", "effect": "reversible", "person": false, "delegated": false, "cost": "bounded", "undo": "the answer's `undo`", "undoable": false, "cancellable": false, "result": "json",
      "examples": [{"op":"view.insert","node":"counter/root","value":{"type":"button","id":"reset","props":{"text":"Reset"}}}, {"op":"view.insert","node":"counter/root","before":"counter/root/go","from":"counter/root/go"}],
@@ -126,13 +126,13 @@ inline constexpr char listing[] = "\0" "omui.apart\0" "data\0" "8174\0" "" R"lis
   "tiers": [],
   "tasks": [
     {"name": "change-an-interface", "summary": "Read an interface, change a property or add an element, and check it", "doc": "`tree` lists a document's elements by address; `props` gives an element's properties with the request that sets each. Set a text, a size or a colour by `view.set`; add an element with `view.insert` into the one that holds it. What would not read is refused with its place and the way out, the file as it was. The answer's `undo` is the request that takes it back.", "steps": [
-      {"op":"view.check","file":"counter.view.xdef.ts"},
+      {"op":"view.check","file":"ui/counter.ts"},
       {"op":"view.set","node":"counter/root/go","property":"text","value":"Start"},
-      {"op":"view.check","file":"counter.view.xdef.ts"}
+      {"op":"view.check","file":"ui/counter.ts"}
     ]},
     {"name": "add-a-row-of-buttons", "summary": "Add a row with its buttons as one change", "doc": "Put a container and what goes in it into one `view.edit`, in the order they build on each other: the later changes address what the earlier ones made by the ids given.", "steps": [
       {"op":"view.edit","edits":[{"op":"view.insert","node":"counter/root","value":{"type":"row","id":"bar","props":{"gap":8}}},{"op":"view.insert","node":"counter/root/bar","value":{"type":"button","id":"reset","props":{"text":"Reset"}}}]},
-      {"op":"view.check","file":"counter.view.xdef.ts"}
+      {"op":"view.check","file":"ui/counter.ts"}
     ]}
   ]
 }
@@ -140,5 +140,5 @@ inline constexpr char listing[] = "\0" "omui.apart\0" "data\0" "8174\0" "" R"lis
 }  // namespace omui::viewdoc::design::carried
 
 export namespace omui::viewdoc::design {
-inline constexpr std::string_view listing{carried::listing + 22, 8174};
+inline constexpr std::string_view listing{carried::listing + 22, 8227};
 }  // namespace omui::viewdoc::design

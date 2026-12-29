@@ -72,9 +72,9 @@ Value card(std::string_view words, std::string_view type = "text") {
     return parse_json(std::format(R"j({{"omui": "0.1", "view": {{"root": {{"type": "{}", "id": "offer", "props": {{"text": "{}"}}}}}}}})j", type, words)).value();
 }
 std::string card_code(std::string_view words) {
-    return std::format(R"(import {{ defineView }} from "openmui/define";
-export default defineView({{ omui: "0.1", view: {{ root: {{ type: "text", id: "offer", props: {{ text: "{}" }} }} }} }});
-)",
+    return std::format(R"js(import {{ text, view }} from "openmui";
+export default view("offer", text({{ id: "offer", text: "{}" }}));
+)js",
                        words);
 }
 

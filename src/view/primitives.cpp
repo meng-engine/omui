@@ -376,15 +376,14 @@ struct ImageNode {
         release();
         if (!services || source.empty()) return;
         if (source.starts_with("image:")) {
-            std::uint32_t id = 0;
-            std::from_chars(source.data() + 6, source.data() + source.size(), id);
-            ref = {id};
-            if (const mrender::raster::Surface* s = services->images().get(ref)) {
+            if (const auto stored = stored_image(services->images(), source)) {
+                ref = *stored;
+                const mrender::raster::Surface* s = services->images().get(ref);
                 width = s->width();
                 height = s->height();
                 services->emit(node, "loaded", Value{}.set("width", width).set("height", height));
             } else {
-                services->emit(node, "failed", Value{}.set("reason", std::format("no stored image {}", id)));
+                services->emit(node, "failed", Value{}.set("reason", std::format("no stored image {}", source.substr(6))));
             }
             return;
         }
@@ -1080,6 +1079,16 @@ Element image(ImageOptions o, std::source_location where) {
     e.prop("width", o.width).prop("height", o.height);
     e.prop("radius", o.radius).prop("opacity", o.opacity);
     return e;
+}
+
+std::optional<mrender::ImageRef> stored_image(const mrender::ImageStore& images, std::string_view source) {
+    constexpr std::string_view stored = "image:";
+    if (!source.starts_with(stored)) return std::nullopt;
+    source.remove_prefix(stored.size());
+    std::uint32_t id = 0;
+    const auto [end, wrong] = std::from_chars(source.data(), source.data() + source.size(), id);
+    if (wrong != std::errc{} || end != source.data() + source.size() || !images.get(mrender::ImageRef{id})) return std::nullopt;
+    return mrender::ImageRef{id};
 }
 
 Element scroll(ScrollOptions o, std::vector<Element> children, std::source_location where) {

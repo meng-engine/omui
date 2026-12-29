@@ -12,7 +12,6 @@ import omui.abi;
 import omui.lang;
 import omui.lang.ts;
 import mlibs.ts;
-import :prelude;
 import :natives;
 
 namespace omui::lang::js {

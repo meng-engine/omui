@@ -148,4 +148,23 @@ static UTest cases{"ui.base.participant_marks", [] {
             expect(near(drawn.at(102, 66), 255, 255, 255)) << "turned off for one participant";
         }
     };
+
+    "a figure that is a picture the program stored: in its own colours, as large as its box, its hot spot at the place; one that is gone is a dot"_test = [] {
+        Drawn drawn({pointer_at(100, 60)});
+        auto& runtime = drawn.h.runtime();
+        const auto picture = runtime.images().add(32, 32, std::vector(32 * 32, mrender::raster::Rgba8{200, 20, 20, 255}));
+        const auto wears = [&](std::string name) {
+            Theme theme = Theme::light();
+            theme.marks["pointer:agent:ada"] = {.figure = {.path = {}, .picture = std::move(name), .box = {16, 16}, .hot = {4, 4}, .edge = 0}};
+            runtime.set_theme(std::move(theme));
+            drawn.h.settle();
+        };
+        wears(std::format("image:{}", picture.id));
+        expect(near(drawn.at(97, 57), 200, 20, 20) && near(drawn.at(111, 71), 200, 20, 20)) << "sixteen points, from four before the place";
+        expect(near(drawn.at(94, 64), 255, 255, 255) && near(drawn.at(114, 64), 255, 255, 255)) << "and no more";
+        for (const std::string_view gone : {"image:999", "image:", "image:1x", "arrow.png"}) {
+            wears(std::string(gone));
+            expect(near(drawn.at(100, 60), 0x7c, 0x3a, 0xed) && near(drawn.at(111, 71), 255, 255, 255)) << gone;
+        }
+    };
 }};

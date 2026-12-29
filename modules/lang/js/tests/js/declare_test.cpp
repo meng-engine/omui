@@ -157,7 +157,7 @@ export default defineConfig({ agent: { release: "dual-user" }, record: { develop
 )ts");
         // An application by its own description, and its code (omui.app's example, whose files these are).
         write(root / "notes" / "notes.app.xdef.ts", R"ts(import { defineApp } from "omui/define";
-export default defineApp({ name: "notes", version: "0.1.0", entry: "main.ts", places: { windows: [{ id: "notes", view: "ui/notes.view.xdef.ts", width: 400 }] }, effects: ["read"] });
+export default defineApp({ name: "notes", version: "0.1.0", entry: "main.ts", places: { windows: [{ id: "notes", view: "ui/notes.ts", width: 400 }] }, effects: ["read"] });
 )ts");
         write(root / "notes" / "main.ts", R"ts(import { operation, state } from "omui/app";
 let notes: string[] = [];

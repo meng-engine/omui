@@ -33,7 +33,7 @@ UTest cases{"launcher", [] {
         expect(bare && bare->needs.empty() && bare->runtime.empty());
 
         const auto none = launcher::declared(R"({"package": {"name": "hello"}})");
-        expect(!none && none.error().contains("[package.metadata.openmui.runtime]") && none.error().contains("openmui = \"0.4\"")) << "what to write";
+        expect(!none && none.error().contains("[package.metadata.openmui.runtime]") && none.error().contains("openmui = \"0.6\"")) << "what to write";
         const auto major = of(R"({"openmui": "4"})");
         expect(!major && major.error().contains("major and minor")) << "a version without its minor";
         const auto loose = of(R"({"openmui": "0.4", "runtime": "0.1.0"})");
@@ -77,17 +77,17 @@ UTest cases{"launcher", [] {
     };
 
     "with none it says why each installed one does not, and a command that installs one"_test = [] {
-        const std::vector runtimes{runtime("0.1.0", "0.5", {"agent", "gpu"})};
-        const auto missing = launcher::choose({.openmui = "0.5", .needs = {"generate"}}, runtimes);
+        const std::vector runtimes{runtime("0.1.0", "0.6", {"agent", "gpu"})};
+        const auto missing = launcher::choose({.openmui = "0.6", .needs = {"generate"}}, runtimes);
         expect(!missing.chosen && missing.why.contains("0.1.0") && missing.why.contains("without generate")) << missing.why;
         expect(eq(missing.install, std::string("xlings install omui-runtime@0.1"))) << missing.install;
-        const auto later_capability = launcher::choose({.openmui = "0.5", .needs = {"camera"}}, runtimes);
+        const auto later_capability = launcher::choose({.openmui = "0.6", .needs = {"camera"}}, runtimes);
         expect(eq(later_capability.install, std::string("xlings install omui-runtime"))) << "a capability the released line lacks: the newest";
-        const auto other = launcher::choose({.openmui = "0.6"}, runtimes);
-        expect(!other.chosen && other.why.contains("openmui 0.5, not 0.6") && eq(other.install, std::string("xlings install omui-runtime"))) << other.why;
-        const auto pinned = launcher::choose({.openmui = "0.5", .runtime = "=0.1.2"}, runtimes);
+        const auto other = launcher::choose({.openmui = "0.7"}, runtimes);
+        expect(!other.chosen && other.why.contains("openmui 0.6, not 0.7") && eq(other.install, std::string("xlings install omui-runtime"))) << other.why;
+        const auto pinned = launcher::choose({.openmui = "0.6", .runtime = "=0.1.2"}, runtimes);
         expect(!pinned.chosen && eq(pinned.install, std::string("xlings install omui-runtime@0.1.2"))) << pinned.install;
-        const auto nothing = launcher::choose({.openmui = "0.5"}, {});
+        const auto nothing = launcher::choose({.openmui = "0.6"}, {});
         expect(!nothing.chosen && nothing.why.starts_with("no omui runtime is installed")) << nothing.why;
     };
 

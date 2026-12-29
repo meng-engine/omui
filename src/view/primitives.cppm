@@ -141,6 +141,8 @@ struct ImageOptions {
     Prop<float>  radius, opacity;
 };
 [[nodiscard]] Element image(ImageOptions options, std::source_location where = std::source_location::current());
+// The stored picture a source names ("image:<n>", n its ImageRef's id): none where it names no such one, or it is gone.
+[[nodiscard]] std::optional<mrender::ImageRef> stored_image(const mrender::ImageStore& images, std::string_view source);
 
 struct ScrollOptions {
     std::string id;

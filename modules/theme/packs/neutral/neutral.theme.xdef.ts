@@ -26,6 +26,10 @@ export default defineTheme({
       tooltip: "#1d1d20",
       on_tooltip: "#f4f4f6",
       ghost: "#3b3b41",
+      // Words are written in these: read upon every surface, as `text_muted` is.
+      danger: "#c42121",
+      warning: "#a14b07",
+      success: "#136f36",
     },
 
     spacing: { split: 1 },  // areas stand edge to edge, a seam between them
@@ -57,6 +61,8 @@ export default defineTheme({
       tooltip: "#e6e6e9",
       on_tooltip: "#111113",
       ghost: "#c9c9cf",
+      danger: "#f47575",
+      on_danger: "#111113",
     },
 
     spacing: { split: 1 },

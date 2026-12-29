@@ -1,7 +1,8 @@
 // omui.viewdoc — view documents (`*.view.xdef.json`, view-data-files §3).
 //
-// One of the two ways to write a view, as data: for designers, agents and
-// generative interfaces, for components shared by every language, and for
+// A view as data: what a module written with omui's builders gives when it is
+// evaluated (`ui/<name>.ts`, D-598), or a document a tool writes: for views
+// another program shows, for components shared by every language, and for
 // C++ applications whose interface changes without a rebuild. A document is
 // checked against what is registered, with located diagnostics; it becomes
 // the Elements a builder makes, so its semantic tree is the builder's; it

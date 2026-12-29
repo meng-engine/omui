@@ -913,7 +913,7 @@ namespace omui::marks {
   [[nodiscard]] mlibs::geom::Affine posed(const hanim::PresencePose& pose, Point about);
   template <class Draw> void with_pose(mrender::DisplayList& out, const hanim::PresencePose& pose, Point about, Draw&& draw);
   void paint_frame(mrender::DisplayList& out, const Theme& theme, const MarkStyle& style, Color ink, const Rect& frame, const hanim::RecipePose& look, float width);
-  void paint_figure(mrender::DisplayList& out, const Theme& theme, const MarkStyle& style, Color ink, Point at, const hanim::PresencePose& pose, float opacity, float dot);
+  void paint_figure(PaintContext& ctx, const MarkStyle& style, Color ink, Point at, const hanim::PresencePose& pose, float opacity, float dot);
   [[nodiscard]] Color mark_ink(const Theme& theme, const MarkStyle& style, std::size_t hue);
   [[nodiscard]] Rect within(const PaintContext& ctx, float x, float y, Size size);
   [[nodiscard]] Rect beside(const PaintContext& ctx, const Rect& subject, Size size, const std::vector<Rect>* taken, std::span<const Rect> avoid, const Rect* first = nullptr);

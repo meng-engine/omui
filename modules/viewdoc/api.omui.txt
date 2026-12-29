@@ -65,6 +65,7 @@ namespace omui::viewdoc::design {
 == omui.viewdoc:document
 namespace omui::viewdoc {
   inline constexpr std::string_view format_version = "0.1";
+  [[nodiscard]] bool is_view_file(std::string_view path);
   struct Diagnostic {
     enum class Level : std::uint8_t { error, warning };
     Level level = Level::error;

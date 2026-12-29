@@ -21,6 +21,7 @@ namespace os = mcpplibs::os;
 namespace agent = meng::agent;
 namespace documents = meng::agent::documents;
 namespace source = mlibs::ts::source;
+namespace views = omui::lang::ts::view_source;
 using agent::DesignNode;
 using agent::DesignProperty;
 using agent::json_text;
@@ -28,16 +29,24 @@ using mlibs::json::Node;
 
 constexpr mlibs::log::Log log{"viewdoc.design"};
 
-constexpr std::array<std::string_view, 2> suffixes{".view.xdef.ts", ".view.xdef.json"};
+// A module of code, or a document as data.
+constexpr std::array<std::string_view, 2> suffixes{".ts", ".view.xdef.json"};
 
 bool typescript(std::string_view file) { return file.ends_with(".ts"); }
+// A module in `ui/`: a view, or one they are made with.
+bool module_of_views(std::string_view name) { return is_view_file(std::format("ui/{}", name)) && typescript(name); }
 
-// Where a value at `pointer` is written, or the nearest of what holds it that is.
-std::optional<source::Place> written(std::string_view text, std::string_view pointer) {
-    for (std::string at(pointer);; at.erase(at.rfind('/'))) {
-        if (auto found = source::place(text, at)) return *found;
-        if (at.rfind('/') == std::string::npos) return std::nullopt;
+// Where a value at `pointer` is written in a module, or the nearest of what holds it that is.
+struct Found {
+    source::Place place;
+    bool itself = false;  // the value, and not what holds it
+};
+std::optional<Found> written(std::string_view text, std::string_view pointer) {
+    for (std::string at(pointer); at.contains('/'); at.erase(at.rfind('/'))) {
+        const auto inside = views::at(text, at);
+        if (const auto found = inside ? source::place(text, *inside) : std::unexpected(std::string())) return Found{*found, at.size() == pointer.size()};
     }
+    return std::nullopt;
 }
 
 }  // namespace
@@ -62,7 +71,7 @@ struct Views::State {
             for (std::size_t at = why.find(named); at != std::string::npos; at = why.find(named, at + file.size())) why.replace(at, named.size(), file);
             return std::unexpected(std::move(why));
         }
-        if (data->kind != "view") return std::unexpected(std::format("{} defines `{}`, not a view: export default defineView({{ omui: \"0.1\", view: … }})", file, data->kind));
+        if (data->kind != "view") return std::unexpected(std::format("{} defines `{}`, not a view: export default view(\"notes\", column({{ … }}, [ … ]))", file, data->kind));
         if (alone) {
             if (values.size() >= 128) values.clear();
             values.emplace(key, data->json);
@@ -84,7 +93,7 @@ struct Views::State {
         for (Diagnostic& problem : result.diagnostics) {
             if (problem.level != Diagnostic::Level::error) continue;
             if (const auto at = typescript(file) ? written(text, problem.pointer) : std::nullopt)
-                problem.line = static_cast<std::uint32_t>(at->line), problem.column = static_cast<std::uint32_t>(at->column);
+                problem.line = static_cast<std::uint32_t>(at->place.line), problem.column = static_cast<std::uint32_t>(at->place.column);
             out += (out.empty() ? "" : "\n") + problem.text(file);
         }
         return out;
@@ -100,7 +109,11 @@ struct Views::State {
             return documents::Located{item->pointer, item->inside};
         };
         out.refused = [this, directory](std::string_view text, std::string_view file) { return refused(directory, text, file); };
-        if (typescript(suffix)) out.value = [this, directory](std::string_view text, std::string_view file) { return value(directory, text, file); };
+        if (typescript(suffix)) {
+            out.value = [this, directory](std::string_view text, std::string_view file) { return value(directory, text, file); };
+            out.named = module_of_views;
+            out.writing = {.at = views::at, .value = views::written, .room = views::with_room, .whole = views::with_imports, .named = views::with_id};
+        }
         out.steps = [suffix](std::string_view verb, const Node& asked, const Node& root) { return steps(verb, asked, root, suffix); };
         return out;
     }
@@ -124,7 +137,10 @@ struct Views::State {
     std::vector<Shelf> shelves() {
         std::vector<Shelf> out;
         for (const std::string& rel : places())
-            for (const std::string_view suffix : suffixes) out.push_back({rel, files(rel.empty() ? root : root / os::fs::from_utf8(rel), suffix)});
+            for (const std::string_view suffix : suffixes) {
+                // (Modules beside the project's manifest are its code, not its views.)
+                if (!rel.empty() || !typescript(suffix)) out.push_back({rel, files(rel.empty() ? root : root / os::fs::from_utf8(rel), suffix)});
+            }
         return out;
     }
 
@@ -143,7 +159,8 @@ struct Views::State {
             for (const std::string& name : folder.names()) {
                 std::string stem = name.substr(0, name.size() - shelf.files.suffix.size());
                 if (std::ranges::contains(out, stem, &Doc::stem)) continue;
-                if (auto text = folder.text(name)) out.push_back({std::move(stem), name, std::move(*text), shelf});
+                // (A module beside them that makes no view is one they are made with.)
+                if (auto text = folder.text(name); text && (!typescript(name) || views::is(*text))) out.push_back({std::move(stem), name, std::move(*text), shelf});
             }
         }
         return out;
@@ -251,7 +268,7 @@ struct Views::State {
         for (const Diagnostic& one : result.diagnostics) {
             std::uint32_t line = one.line, column = one.column;
             if (const auto at = typescript(doc->file) ? written(doc->text, one.pointer) : std::nullopt)
-                line = static_cast<std::uint32_t>(at->line), column = static_cast<std::uint32_t>(at->column);
+                line = static_cast<std::uint32_t>(at->place.line), column = static_cast<std::uint32_t>(at->place.column);
             warnings += std::format(R"({}{{"message":{},"line":{},"column":{},"pointer":{}}})", warnings.empty() ? "" : ",", json_text(one.message), line, column,
                                     json_text(one.pointer));
         }
@@ -381,7 +398,7 @@ std::expected<agent::SourcePlace, std::string> Views::source_of(std::string_view
     if (!item) return std::unexpected(std::format("`{}` has no node `{}` (ask `tree`)", at.stem, address));
     const auto place = written(doc->text, item->pointer);
     if (!place) return std::unexpected(std::format("`{}` is not written in {}", address, doc->path()));
-    return agent::SourcePlace{.path = doc->path(), .line = place->line, .column = place->column};
+    return agent::SourcePlace{.path = doc->path(), .line = place->place.line, .column = place->place.column};
 }
 
 std::expected<std::vector<DesignNode>, std::string> Views::children(std::string_view address) {
@@ -442,7 +459,7 @@ std::expected<std::vector<DesignProperty>, std::string> Views::properties(std::s
     if (!item) return std::unexpected(std::format("`{}` has no node `{}`", at.stem, address));
     std::vector<DesignProperty> out = node_properties(doc->shelf.files, address, outlined, *item, root);
     // What an expression, a binding or a message gives now, in the document's first state.
-    const auto computes = [](const DesignProperty& one) { return one.unit == "expr" || one.unit == "bind" || one.unit == "tr"; };
+    const auto computes = [](const DesignProperty& one) { return one.unit == "expr" || one.unit == "bind" || one.unit == "signal" || one.unit == "tr"; };
     if (is_element(item->kind) && std::ranges::any_of(out, computes))
         if (const auto scene = state_->scene(at.stem))
             for (std::size_t index = 0, given = out.size(); index < given; ++index) {
@@ -460,7 +477,7 @@ std::expected<std::vector<DesignProperty>, std::string> Views::properties(std::s
             }
     if (!typescript(doc->file)) return out;
     // What the module computes is not written: it says where. Each place is looked for once (a place lexes the text).
-    std::map<std::string, std::optional<source::Place>, std::less<>> places;
+    std::map<std::string, std::optional<Found>, std::less<>> places;
     for (DesignProperty& property : out) {
         if (property.name.ends_with(".now")) continue;
         std::string pointer = item->pointer;
@@ -468,17 +485,20 @@ std::expected<std::vector<DesignProperty>, std::string> Views::properties(std::s
             pointer += property.name.starts_with("on.") ? "/on/" + property.name.substr(3) : "/props/" + mlibs::json::escape(property.name);
         else if (item->kind != "model" || !root.at(item->pointer).is_string())
             pointer += "/" + property.name;
-        if (property.unit == "expr" || property.unit == "bind" || property.unit == "tr") {
+        if (property.unit == "expr" || property.unit == "bind" || property.unit == "signal" || property.unit == "tr") {
             if (is_element(item->kind)) pointer += "/" + property.unit;
         }
         // What holds a value the data has not is where it would be written.
+        const bool absent = !root.at(pointer);
         while (!root.at(pointer) && pointer.contains('/')) pointer.erase(pointer.rfind('/'));
         auto found = places.find(pointer);
         if (found == places.end()) found = places.emplace(pointer, written(doc->text, pointer)).first;
         const auto& place = found->second;
-        if (!place || place->literal) continue;
+        // (An expression it is given is written there, and so is what an event does; a number the code works out is not.)
+        const bool said = property.unit == "expr" || property.unit == "bind" || property.unit == "signal" || property.unit == "tr" || property.name.starts_with("on.");
+        if (!place || (place->itself && (place->place.literal || said || absent))) continue;
         property.write.clear();
-        property.computed = std::format("{}:{}", doc->path(), place->line);
+        property.computed = std::format("{}:{}", doc->path(), place->place.line);
     }
     return out;
 }

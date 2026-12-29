@@ -46,11 +46,11 @@ std::filesystem::path fresh(std::string_view name) {
     const auto directory = empty_directory(name);
     const auto from = std::filesystem::path(std::source_location::current().file_name()).parent_path() / "plugins";
     for (const std::string_view one : plugins) {
-        const std::string text = read(from / (std::string(one) + ".view.xdef.ts"));
+        const std::string text = read(from / (std::string(one) + ".ts"));
         const std::string_view file = one.substr(one.rfind('/') + 1);
         const std::string_view plugin = one.substr(0, one.find('/'));
         const auto at = plugin == "formula" ? directory / "ui" : directory / "plugins" / plugin / "ui";
-        write(at / (std::string(file) + ".view.xdef.ts"), text);
+        write(at / (std::string(file) + ".ts"), text);
     }
     return directory;
 }
@@ -100,51 +100,31 @@ struct Desk {
     }
 };
 
-constexpr std::string_view formula = "ui/formula-designer.view.xdef.ts";
+constexpr std::string_view formula = "ui/formula-designer.ts";
 
-// A view that computes what it says: what a module computes is not written.
-constexpr std::string_view computed_view = R"ts(import { defineView } from "openmui/define";
+// A view with a number its code works out, and a part a function of its own makes.
+constexpr std::string_view computed_view = R"ts(import { column, signal, text, tr, view, when } from "openmui";
 
 const gap = 4;
-const caption = (of: string) => ({ expr: "tr('" + of + "')" });
+const count = signal(2, "count");
+const caption = (id: string, of: string) => text({ id, text: tr(of) });
 
-export default defineView({
-  omui: "0.1",
-  view: {
-    signals: { count: { type: "int", value: 2 } },
-    root: {
-      type: "column",
-      id: "root",
-      props: { gap: gap * 2, padding: 8 },
-      children: [
-        { type: "text", id: "title", props: { text: caption("title") } },
-        { if: "count > 1", then: [{ type: "text", id: "many", props: { text: "Several" } }] },
-      ],
-    },
-  },
-});
+export default view("computed", column({ id: "root", gap: gap * 2, padding: 8 }, [
+  caption("title", "title"),
+  when(count.gt(1), [text({ id: "many", text: "Several" })]),
+]));
 )ts";
 
 // A small view with a button, and its states.
-constexpr std::string_view small = R"ts(import { defineView } from "openmui/define";
+constexpr std::string_view small = R"ts(import { button, column, each, expr, given, text, view } from "openmui";
 
-export default defineView({
-  omui: "0.1",
-  view: {
-    signals: { who: { type: "string", provided: true } },
-    models: { rows: "row" },
-    root: {
-      type: "column",
-      id: "root",
-      props: { padding: 10, gap: 8, background: "background" },
-      children: [
-        { type: "button", id: "go", props: { label: "Go" } },
-        { type: "text", id: "greeting", props: { text: { expr: "'Hello ' + who" } } },
-        { for: "row", in: "rows", body: [{ type: "text", props: { text: { expr: "row.name" } } }] },
-      ],
-    },
-  },
-});
+const who = given("who", "");
+
+export default view("small", column({ id: "root", padding: 10, gap: 8, background: "background" }, [
+  button({ id: "go", label: "Go" }),
+  text({ id: "greeting", text: expr("'Hello ' + who") }),
+  each("rows", (row) => text({ text: row.name })),
+]));
 )ts";
 
 constexpr std::string_view full = R"ts(import { defineFixture } from "omui/viewdoc";
@@ -155,9 +135,9 @@ export default defineFixture({ width: 200, height: 120, theme: "dark", signals: 
 std::filesystem::path small_directory(std::string_view name) {
     omui::register_base_components();
     const auto directory = empty_directory(name);
-    write(directory / "small.view.xdef.ts", small);
-    write(directory / "fixtures" / "small.full.fixture.xdef.ts", full);
-    write(directory / "fixtures" / "small.default.fixture.xdef.json", R"({"$format":"fixture@1","fixture":{"width":200,"height":120}})");
+    write(directory / "ui" / "small.ts", small);
+    write(directory / "ui" / "fixtures" / "small.full.fixture.xdef.ts", full);
+    write(directory / "ui" / "fixtures" / "small.default.fixture.xdef.json", R"({"$format":"fixture@1","fixture":{"width":200,"height":120}})");
     return directory;
 }
 
@@ -186,8 +166,8 @@ UTest cases{"omui.viewdoc.design", [] {
         expect(fatal(inside.size() == 4)) << inside;
         expect(inside[0] == "formula-designer/formula/title" && inside[3] == "formula-designer/formula/3") << inside;
         expect(desk.children("formula-designer/formula/3") == std::vector<std::string>{"formula-designer/formula/3/0"});
-        expect(desk.children("formula-designer/signals") == std::vector<std::string>{"formula-designer/signals/of", "formula-designer/signals/moment"});
-        for (const std::string_view file : {"ui/formula-designer.view.xdef.ts", "plugins/vector/ui/vector-tools.view.xdef.ts", "plugins/world/ui/world-panel.view.xdef.ts"}) {
+        expect(desk.children("formula-designer/signals") == std::vector<std::string>{"formula-designer/signals/of"});
+        for (const std::string_view file : {"ui/formula-designer.ts", "plugins/vector/ui/vector-tools.ts", "plugins/world/ui/world-panel.ts"}) {
             const Answered checked = desk.ask(std::format(R"({{"op":"view.check","file":"{}"}})", file));
             expect(checked.error.empty() && checked.data.has_value()) << file << checked.error;
         }
@@ -200,7 +180,7 @@ UTest cases{"omui.viewdoc.design", [] {
         Desk desk(fresh("props"));
         const auto text = desk.property("formula-designer/formula/title", "text");
         expect(fatal(text.has_value()));
-        expect(text->type == agent::ValueType::text && text->unit == "expr" && text->value.contains("formula.designer.title") && !text->write.empty()) << text->value;
+        expect(text->type == agent::ValueType::text && text->unit == "tr" && text->value.contains("formula.designer.title") && !text->write.empty()) << text->value;
         const auto gap = desk.property("formula-designer/formula", "gap");
         expect(fatal(gap.has_value()));
         expect(gap->type == agent::ValueType::number && gap->value == "6") << gap->value;
@@ -212,22 +192,22 @@ UTest cases{"omui.viewdoc.design", [] {
         expect(align->type == agent::ValueType::choice && align->value == "null" && align->values.contains("center")) << align->values;
 
         const auto directory = empty_directory("computed");
-        write(directory / "computed.view.xdef.ts", computed_view);
+        write(directory / "ui" / "computed.ts", computed_view);
         Desk made(directory);
         const auto computed = made.property("computed/root", "gap");
         expect(fatal(computed.has_value()));
-        expect(computed->write.empty() && computed->computed.starts_with("computed.view.xdef.ts:") && computed->value == "8") << computed->computed;
+        expect(computed->write.empty() && computed->computed.starts_with("ui/computed.ts:") && computed->value == "8") << computed->computed;
         const auto padding = made.property("computed/root", "padding");
         expect(padding && !padding->write.empty() && padding->computed.empty());
         expect(made.property("computed/root/title", "text")->write.empty());
         expect(made.children("computed/root") == std::vector<std::string>{"computed/root/title", "computed/root/1"});
         expect(made.children("computed/root/1") == std::vector<std::string>{"computed/root/1/then", "computed/root/1/else"});
         // Put into an else that is not there: it is made, and goes with it.
-        const std::string before = made.text("computed.view.xdef.ts");
+        const std::string before = made.text("ui/computed.ts");
         expect(made.ask(R"({"op":"view.insert","node":"computed/root/1/else","value":{"type":"text","props":{"text":"One"}}})").error.empty());
         expect(made.children("computed/root/1/else") == std::vector<std::string>{"computed/root/1/else/text"});
         expect(made.ask(R"({"op":"undo"})").error.empty());
-        expect(made.text("computed.view.xdef.ts") == before) << made.text("computed.view.xdef.ts");
+        expect(made.text("ui/computed.ts") == before) << made.text("ui/computed.ts");
     };
 
     // The design service's suite: structure, types, writes, a value written and taken back, the sources.
@@ -255,9 +235,12 @@ UTest cases{"omui.viewdoc.design", [] {
         expect(desk.ask(*request).error.empty());
         expect(desk.text(formula).contains("gap: 20, padding: 12") && desk.text(formula).starts_with("// The formula designer's view")) << desk.text(formula);
         expect(desk.ask(R"({"op":"undo"})").error.empty() && desk.text(formula) == before);
-        // An agent's, of an expression: its text inside its `expr`.
-        expect(desk.ask(R"({"op":"view.set","node":"formula-designer/formula/title","property":"text","value":"of"})").error.empty());
-        expect(desk.text(formula).contains(R"(text: { expr: "of" }, style: "label")")) << desk.text(formula);
+        // An agent's, of an expression: another in its place, a signal by the constant it is.
+        expect(desk.ask(R"({"op":"view.set","node":"formula-designer/formula/source","property":"text","value":"of"})").error.empty());
+        expect(desk.text(formula).contains("    text: of,\n    placeholder:")) << desk.text(formula);
+        expect(desk.ask(R"({"op":"undo"})").error.empty() && desk.text(formula) == before);
+        expect(desk.ask(R"({"op":"view.set","node":"formula-designer/formula/source","property":"text","value":"of + '!'"})").error.empty());
+        expect(desk.text(formula).contains(R"js(text: expr("of + '!'"),)js") && desk.text(formula).contains("view, expr } from \"openmui\"")) << desk.text(formula);
         expect(desk.ask(R"({"op":"undo"})").error.empty() && desk.text(formula) == before);
         // A member it did not have, and one taken out.
         expect(desk.ask(R"({"op":"view.set","node":"formula-designer/formula/title","property":"grow","value":1})").error.empty());
@@ -287,7 +270,7 @@ UTest cases{"omui.viewdoc.design", [] {
         // Given no id and no content: an id of its kind, and its name shown.
         done(R"({"op":"view.insert","node":"formula-designer/formula","index":1,"value":{"type":"button"}})", root, under({"title", "button", "source", "terms.title", "4"}));
         expect(desk.ask(R"({"op":"view.insert","node":"formula-designer/formula","value":{"type":"button"}})").error.empty());
-        expect(desk.text(formula).contains(R"(props: { text: "Button" })")) << desk.text(formula);
+        expect(desk.text(formula).contains(R"js(button({ id: "button", text: "Button" }))js")) << desk.text(formula);
         expect(desk.ask(R"({"op":"undo"})").error.empty() && desk.text(formula) == before);
         done(R"({"op":"view.move","node":"formula-designer/formula/terms.title","into":"formula-designer/formula","index":0})", root,
              under({"terms.title", "title", "source", "3"}));
@@ -295,7 +278,7 @@ UTest cases{"omui.viewdoc.design", [] {
              under({"title", "source", "source-2", "terms.title", "4"}));
         done(R"({"op":"view.remove","node":"formula-designer/formula/source"})", root, under({"title", "terms.title", "2"}));
         done(R"({"op":"view.insert","node":"formula-designer/signals","value":{"name":"shown","type":"bool","value":true}})", "formula-designer/signals",
-             {"formula-designer/signals/of", "formula-designer/signals/moment", "formula-designer/signals/shown"});
+             {"formula-designer/signals/of", "formula-designer/signals/shown"});
         // Several as one: a row and what goes in it.
         const Answered row = desk.ask(
             R"({"op":"view.edit","edits":[{"op":"view.insert","node":"formula-designer/formula","value":{"type":"row","id":"bar"}},{"op":"view.insert","node":"formula-designer/formula/bar","value":{"type":"button","props":{"text":"Derive"}}}]})");
@@ -308,9 +291,9 @@ UTest cases{"omui.viewdoc.design", [] {
         Desk desk(fresh("refused"));
         const std::string before = desk.text(formula);
         const Answered unknown = desk.ask(R"({"op":"view.set","node":"formula-designer/formula/title","property":"type","value":"buton"})");
-        expect(unknown.error.contains("formula-designer.view.xdef.ts:") && unknown.error.contains("button")) << unknown.error;
-        const Answered bad = desk.ask(R"({"op":"view.set","node":"formula-designer/formula/title","property":"text","value":"of +"})");
-        expect(bad.error.contains("formula-designer.view.xdef.ts:")) << bad.error;
+        expect(unknown.error.contains("formula-designer.ts:") && unknown.error.contains("button")) << unknown.error;
+        const Answered bad = desk.ask(R"({"op":"view.set","node":"formula-designer/formula/source","property":"text","value":"of +"})");
+        expect(bad.error.contains("formula-designer.ts:")) << bad.error;
         for (const std::string_view line : {R"({"op":"view.remove","node":"formula-designer/formula"})", R"({"op":"view.remove","node":"formula-designer/signals"})",
                                             R"({"op":"view.move","node":"formula-designer/formula/3","into":"formula-designer/formula/3","index":0})",
                                             R"({"op":"view.insert","node":"formula-designer/formula/3","value":{"type":"text"}})"}) {
@@ -362,7 +345,7 @@ UTest cases{"omui.viewdoc.design", [] {
 
     "a fixture's variants are states of their own: its data, looked at otherwise; a file of the same name is the state"_test = [] {
         Desk desk(small_directory("variants"));
-        write(desk.directory / "fixtures" / "small.default.fixture.xdef.json",
+        write(desk.directory / "ui" / "fixtures" / "small.default.fixture.xdef.json",
               R"({"$format":"fixture@1","fixture":{"width":200,"height":120,"variants":{"narrow":{"width":100},"night":{"theme":"dark"},"full":{"width":50}}}})");
         const auto narrow = drawn(desk.views, "small@narrow"), night = drawn(desk.views, "small@night");
         expect(narrow.width == 100 && narrow.height == 120 && night.width == 200) << narrow.width << night.width;
@@ -370,7 +353,7 @@ UTest cases{"omui.viewdoc.design", [] {
         // The default, its two, and the file's `full`: four on the board, two by two, each 200 by 120 under its name.
         const auto all = desk.views.extent("small@*");
         expect(all && all->width == 2 * 200 + 16 && all->height == 2 * (22 + 120) + 16) << (all ? all->width : 0) << (all ? all->height : 0);
-        write(desk.directory / "fixtures" / "small.default.fixture.xdef.json", R"({"$format":"fixture@1","fixture":{"variants":{"narrow":{"signals":{}}}}})");
+        write(desk.directory / "ui" / "fixtures" / "small.default.fixture.xdef.json", R"({"$format":"fixture@1","fixture":{"variants":{"narrow":{"signals":{}}}}})");
         const auto wrong = desk.views.preview({.at = "small@narrow", .asset = {}, .format = {}, .let_go = {}});
         expect(!wrong.has_value() && wrong.error().contains("narrow") && wrong.error().contains("signals")) << (wrong ? "" : wrong.error());
     };
@@ -379,12 +362,12 @@ UTest cases{"omui.viewdoc.design", [] {
         Desk desk(small_directory("shared"));
         std::filesystem::create_directories(desk.directory / "tests" / "data");
         write(desk.directory / "tests" / "data" / "sizes.ts", "export const wide = 120;\n");
-        const std::string_view text = "import { defineFixture } from \"omui/viewdoc\";\nimport { wide } from \"../tests/data/sizes.ts\";\nexport default defineFixture({ width: wide, height: 60 });\n";
-        write(desk.directory / "fixtures" / "small.shared.fixture.xdef.ts", text);
+        const std::string_view text = "import { defineFixture } from \"omui/viewdoc\";\nimport { wide } from \"../../tests/data/sizes.ts\";\nexport default defineFixture({ width: wide, height: 60 });\n";
+        write(desk.directory / "ui" / "fixtures" / "small.shared.fixture.xdef.ts", text);
         expect(drawn(desk.views, "small@shared").width == 120);
         write(desk.directory / "tests" / "data" / "sizes.ts", "export const wide = 140;\n");
         expect(drawn(desk.views, "small@shared").width == 140);
-        write(desk.directory / "fixtures" / "small.outside.fixture.xdef.ts", "import { wide } from \"../../sizes.ts\";\n" + std::string(text.substr(text.find("export"))));
+        write(desk.directory / "ui" / "fixtures" / "small.outside.fixture.xdef.ts", "import { wide } from \"../../../sizes.ts\";\n" + std::string(text.substr(text.find("export"))));
         const auto outside = desk.views.preview({.at = "small@outside", .asset = {}, .format = {}, .let_go = {}});
         expect(!outside.has_value() && outside.error().contains("its own files inside its directory")) << (outside ? "" : outside.error());
     };
@@ -402,18 +385,18 @@ UTest cases{"omui.viewdoc.design", [] {
         Desk desk(small_directory("broken"));
         const auto good = drawn(desk.views, "small");
         std::string text(small);
-        text.replace(text.find(R"(type: "button")"), 14, R"(type: "buttom")");
-        write(desk.directory / "small.view.xdef.ts", text);
+        for (std::size_t at = text.find("button"); at != std::string::npos; at = text.find("button", at)) text.replace(at, 6, "buttom");
+        write(desk.directory / "ui" / "small.ts", text);
         const auto kept = drawn(desk.views, "small");
         expect(kept.width == good.width && kept.bytes != good.bytes);
         // Below what says why, the picture is the last good one.
         const std::size_t below = 60u * 200u * 4u;
         expect(kept.bytes.substr(below) == good.bytes.substr(below));
         const auto never = empty_directory("never");
-        write(never / "small.view.xdef.ts", text);
+        write(never / "ui" / "small.ts", text);
         Views other(never);
         const auto refused = other.preview({.at = "small", .asset = {}, .format = {}, .let_go = {}});
-        expect(!refused.has_value() && refused.error().contains("small.view.xdef.ts:") && refused.error().contains("button")) << refused.error_or("");
+        expect(!refused.has_value() && refused.error().contains("small.ts:") && refused.error().contains("button")) << refused.error_or("");
     };
 }};
 
@@ -423,12 +406,8 @@ static Bench large_edit{"omui.viewdoc.design/a change of a 200-element document"
                         at_most{"edit", 0.016}, [] {
     const auto directory = empty_directory("large");
     std::string rows;
-    for (int index = 0; index < 199; ++index)
-        rows += std::format("        {{ type: \"text\", id: \"row-{}\", props: {{ text: \"Row {}\" }} }},\n", index, index);
-    write(directory / "large.view.xdef.ts",
-          std::format("// Many rows.\nimport {{ defineView }} from \"openmui/define\";\n\nexport default defineView({{\n  omui: \"0.1\",\n  view: {{\n    root: {{\n"
-                      "      type: \"column\",\n      id: \"list\",\n      children: [\n{}      ],\n    }},\n  }},\n}});\n",
-                      rows));
+    for (int index = 0; index < 199; ++index) rows += std::format("  text({{ id: \"row-{0}\", text: \"Row {0}\" }}),\n", index);
+    write(directory / "ui" / "large.ts", std::format("// Many rows.\nimport {{ column, text, view }} from \"openmui\";\n\nexport default view(\"large\", column({{ id: \"list\" }}, [\n{}]));\n", rows));
     omui::register_base_components();
     Desk desk(directory);
     std::vector<double> times;

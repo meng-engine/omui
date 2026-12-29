@@ -1,4 +1,4 @@
-// `__omui`, the `openmui` module's native half (prelude.cppm), once for every engine a script runs on: QuickJS here,
+// `__omui`, the `openmui` module's native half (omui.lang.ts:openmui), once for every engine a script runs on: QuickJS here,
 // the page's own engine on the Web (D-237). Text in, text out (JSON, as the prelude speaks it); the script's functions
 // (handlers, watches, verbs) are the engine's to keep, and this table names them by number. Everything here runs on
 // the script's thread.

@@ -1,0 +1,42 @@
+== omui.app.view
+export import omui.app;
+export import :documents;
+export import :places;
+export import :words;
+== omui.app.view:documents
+namespace omui::app {
+  [[nodiscard]] std::expected<std::string, std::string> read_view(const std::filesystem::path& file);
+  [[nodiscard]] bool makes_view(const std::filesystem::path& file);
+  [[nodiscard]] std::string said_of(const std::vector<omui::viewdoc::Diagnostic>& diagnostics, std::string_view file);
+}
+== omui.app.view:places
+namespace omui::app {
+  struct Placed {
+    std::string place, id, file;
+    bool operator==(const Placed&) const = default;
+  };
+  [[nodiscard]] std::vector<Placed> views_of(const Manifest& app);
+  struct PlacesOptions {
+    std::vector<std::string> which;
+    std::function<std::optional<omui::Signal<omui::Value>>(std::string_view name)> gives;
+    std::vector<std::string> models;
+    std::function<meng::agent::Answered(std::string_view request)> asks;
+    std::function<void(std::string what)> trouble;
+    bool keeps = true;
+  };
+  class Places {
+    Places(omui::Runtime& runtime, Apps& apps, PlacesOptions options);
+    ~Places();
+    Places(const Places&) = delete;
+    Places& operator=(const Places&) = delete;
+    [[nodiscard]] std::vector<omui::Element> at(std::string_view place, std::string_view id = {…});
+    [[nodiscard]] bool stands(std::string_view place, std::string_view id) const;
+    [[nodiscard]] std::expected<void, std::string> shows(const Manifest& app, const std::filesystem::path& directory);
+    void stand();
+  };
+}
+== omui.app.view:words
+namespace omui::app {
+  void speak(const Apps& apps);
+  [[nodiscard]] std::uint64_t words_state();
+}

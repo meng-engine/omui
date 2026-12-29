@@ -154,9 +154,10 @@ Value defs(bool with_document_components) {
     Value expr_binding = closed(object().set("expr", refer("expression")), {"expr"});
     Value tr_binding = closed(object().set("tr", typed("string")).set("args", typed("object").set("additionalProperties", refer("expression"))), {"tr"});
     Value bind_binding = closed(object().set("bind", typed("string").set("description", "a signal, or a bindable interface property")), {"bind"});
+    Value signal_binding = closed(object().set("signal", typed("string").set("description", "a signal: two-way where the property is bindable, else read")), {"signal"});
     Value value_binding = closed(object().set("value", object()), {"value"});
-    d.set("oneway", object().set("oneOf", list({expr_binding, tr_binding, value_binding})));
-    d.set("binding", object().set("oneOf", list({expr_binding, tr_binding, bind_binding, value_binding})));
+    d.set("oneway", object().set("oneOf", list({expr_binding, tr_binding, signal_binding, value_binding})));
+    d.set("binding", object().set("oneOf", list({expr_binding, tr_binding, bind_binding, signal_binding, value_binding})));
 
     Value args = typed("object").set("additionalProperties", object().set("description", "a string is an expression; anything else a constant"));
     Value set_op = closed(object().set("set", typed("string")).set("expr", refer("expression")).set("value", object()), {"set"});
@@ -246,7 +247,7 @@ std::span<const std::string_view> order(Kind k) {
     static constexpr std::array<std::string_view, 6> body{"name", "notes", "interface", "signals", "models", "root"};
     static constexpr std::array<std::string_view, 16> node{"type", "id", "if", "for", "in", "where", "slot", "notes", "built_at", "props",
                                                            "on", "animate", "children", "then", "else", "body"};
-    static constexpr std::array<std::string_view, 5> binding{"expr", "bind", "tr", "args", "value"};
+    static constexpr std::array<std::string_view, 6> binding{"expr", "bind", "signal", "tr", "args", "value"};
     static constexpr std::array<std::string_view, 6> operation{"set", "verb", "emit", "expr", "value", "args"};
     static constexpr std::array<std::string_view, 7> declaration{"type", "value", "provided", "default", "bindable", "values", "doc"};
     static constexpr std::array<std::string_view, 4> interface{"role", "doc", "props", "events"};
