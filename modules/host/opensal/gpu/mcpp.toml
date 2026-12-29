@@ -32,7 +32,7 @@ mrender.rhi.vulkan = { git = "https://github.com/meng-engine/mrender", rev = "59
 mlibs.compose = { git = "https://github.com/meng-engine/mlibs", rev = "eb9f197adfa7bbe02324a17d43b82310ae8a35de" }
 mlibs.rhi = { git = "https://github.com/meng-engine/mlibs", rev = "eb9f197adfa7bbe02324a17d43b82310ae8a35de" }
 mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "eb9f197adfa7bbe02324a17d43b82310ae8a35de" }  # mlibs.trace
-osal.vulkan       = { git = "https://github.com/luban-os/osal.git", rev = "877f4cd24da2c59223fba8f0e1403de2b0e772c7" }
+osal.vulkan       = { git = "https://github.com/luban-os/osal.git", rev = "e4b10aaee173f34094cdded5b02b879be756f9f6" }
 luban.mvulkan     = { git = "https://github.com/luban-os/mvulkan.git", rev = "25443f626901034570f5ec4354ab41fec6c12784" }
 
 [test]
@@ -46,6 +46,6 @@ mlibs.rhi.cts = { git = "https://github.com/meng-engine/mlibs", rev = "eb9f197ad
 omui.agent = { path = "../../../agent" }
 "mlibs.text" = { git = "https://github.com/meng-engine/mlibs", rev = "eb9f197adfa7bbe02324a17d43b82310ae8a35de" }
 mlibs.text.harfbuzz = { git = "https://github.com/meng-engine/mlibs", rev = "eb9f197adfa7bbe02324a17d43b82310ae8a35de" }  # the shaper its tests draw text with (mlibs.text's slot)
-osal.headless  = { git = "https://github.com/luban-os/osal.git", rev = "877f4cd24da2c59223fba8f0e1403de2b0e772c7" }
-osal.server    = { git = "https://github.com/luban-os/osal.git", rev = "877f4cd24da2c59223fba8f0e1403de2b0e772c7" }
+osal.headless  = { git = "https://github.com/luban-os/osal.git", rev = "e4b10aaee173f34094cdded5b02b879be756f9f6" }
+osal.server    = { git = "https://github.com/luban-os/osal.git", rev = "e4b10aaee173f34094cdded5b02b879be756f9f6" }
 openhal.link   = { git = "https://github.com/luban-os/ohal.git", rev = "6fcd6271e9f01c89707b04a9262df8fdba08cfae" }

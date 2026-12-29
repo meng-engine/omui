@@ -33,7 +33,7 @@ mrender = { git = "https://github.com/meng-engine/mrender", rev = "59ed3dc4ac582
 mlibs.compose = { git = "https://github.com/meng-engine/mlibs", rev = "eb9f197adfa7bbe02324a17d43b82310ae8a35de" }
 mlibs.rhi = { git = "https://github.com/meng-engine/mlibs", rev = "eb9f197adfa7bbe02324a17d43b82310ae8a35de" }  # a device claims its windows (rhi::Target)
 mcpplibs.os       = "0.4.27"
-osal.client       = { git = "https://github.com/luban-os/osal.git", rev = "877f4cd24da2c59223fba8f0e1403de2b0e772c7" }
+osal.client       = { git = "https://github.com/luban-os/osal.git", rev = "e4b10aaee173f34094cdded5b02b879be756f9f6" }
 openlifa.openas   = "0.2.8"
 openlifa.openhal  = "0.7.0"
 openhal.link      = { git = "https://github.com/luban-os/ohal.git", rev = "6fcd6271e9f01c89707b04a9262df8fdba08cfae" }
@@ -47,6 +47,6 @@ meng.agent = { git = "https://github.com/meng-engine/magent", rev = "11d07b2f718
 omui.host.desktop.cts = { path = "../desktop/cts" }
 "mlibs.text" = { git = "https://github.com/meng-engine/mlibs", rev = "eb9f197adfa7bbe02324a17d43b82310ae8a35de" }
 mlibs.text.harfbuzz = { git = "https://github.com/meng-engine/mlibs", rev = "eb9f197adfa7bbe02324a17d43b82310ae8a35de" }  # the shaper its tests draw text with (mlibs.text's slot)
-osal.headless     = { git = "https://github.com/luban-os/osal.git", rev = "877f4cd24da2c59223fba8f0e1403de2b0e772c7" }
-osal.server       = { git = "https://github.com/luban-os/osal.git", rev = "877f4cd24da2c59223fba8f0e1403de2b0e772c7" }
+osal.headless     = { git = "https://github.com/luban-os/osal.git", rev = "e4b10aaee173f34094cdded5b02b879be756f9f6" }
+osal.server       = { git = "https://github.com/luban-os/osal.git", rev = "e4b10aaee173f34094cdded5b02b879be756f9f6" }
 mcpplibs.mtest    = "0.11.7"

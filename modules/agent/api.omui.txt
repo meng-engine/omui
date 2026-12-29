@@ -253,6 +253,7 @@ namespace omui::agent {
     std::function<NodeId(Point)> pixel_owner;
     bool remote = true;
     bool input = false;
+    bool frames_while_waiting = true;
     std::shared_ptr<const AgentSession> session;
     AgentRestrictions session_limits;
     std::string bound_actor;

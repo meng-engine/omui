@@ -104,6 +104,10 @@ struct ProtocolOptions {
     // or the person turns it off (AppSpec::agent_input, --no-agent-input);
     // the protocol alone, without a host to deliver it, does not.
     bool        input = false;
+    // A `wait` that is watched asks for frames until it is answered, for a host that comes back only while something
+    // moves (a page, a program that embeds the interface). False for a host that keeps the time itself, by
+    // `next_deadline`: its window rests meanwhile. An endpoint's are such.
+    bool        frames_while_waiting = true;
     // Only the trusted host supplies a session handle or its narrowing
     // limits. Request JSON (including dev/person fields) cannot create one.
     // With none, the first request opens a session for the Runtime binding.

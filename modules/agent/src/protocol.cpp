@@ -1629,7 +1629,7 @@ void Protocol::poll() {
         send(w.reply, e, w.re, who);
     }
     waits_ = std::move(still);
-    if (!waits_.empty()) runtime_.request_frame();
+    if (!waits_.empty() && options_.frames_while_waiting) runtime_.request_frame();
 }
 
 namespace {

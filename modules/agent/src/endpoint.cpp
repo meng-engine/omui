@@ -54,6 +54,7 @@ struct Endpoint::Impl {
                     .spec = std::string(spec::version),
                     .session = [this](const Caller& caller) {
                         ProtocolOptions given = options.protocol;
+                        given.frames_while_waiting = false;
                         if (!caller.actor.empty()) given.default_actor = given.bound_actor = caller.actor;
                         if (caller.most != openas::Effect::external) given.session_limits.cap = openas::Cap{caller.most};
                         // One who was brought as somebody who may do everything is asked about no place either.

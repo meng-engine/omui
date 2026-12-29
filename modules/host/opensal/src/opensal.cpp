@@ -160,15 +160,15 @@ private:
 
     Reach                                   provider_;
     bool                                    takes_devices_ = false;
-    std::shared_ptr<osal::client::Surfaces> to_;
+    std::mutex                              mutex_;
+    std::condition_variable                 rung_;
+    bool                                    bell_ = false, woken_ = false;
+    std::shared_ptr<osal::client::Surfaces> to_;                             // … whose thread rings that bell: it goes first
     std::vector<SurfaceWindow*>             windows_;
     int                                     holders_ = 0;
     std::optional<Clock::time_point>        gone_since_;                     // the provider is looked for since then
     Clock::time_point                       looked_{};
     bool                                    ended_ = false;                  // it said that this is the end
-    std::mutex                              mutex_;
-    std::condition_variable                 rung_;
-    bool                                    bell_ = false, woken_ = false;
     std::uint64_t                           act_ = 0;                        // the person's last, for what is asked by one
     std::uint32_t                           typed_to_ = 0;                   // the surface
     surface::Looks                                   looks_;
