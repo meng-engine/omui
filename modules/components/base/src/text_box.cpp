@@ -30,11 +30,6 @@ namespace {
 
 constexpr float default_w = 240, least_w = 60;  // it scrolls what it holds: narrower than its own width where there is less room
 constexpr float pad_y = 8, pad_x = 10;
-constexpr seconds blink_period{0.53};
-// The caret's blink fades over this, in a few steps of the runtime's timers (frames only at the edges; component
-// quality B6); with motion reduced it is a hard cut.
-constexpr seconds blink_fade{0.12};
-constexpr int blink_fade_steps = 4;
 constexpr std::string_view bullet = "•";
 
 // The modifier that moves by words: Alt where the primary is Command (macOS), else Ctrl.
@@ -133,10 +128,6 @@ std::int64_t number_of(const Value& mark, std::string_view name, std::int64_t ot
 }
 
 }  // namespace
-
-TextBox::~TextBox() {
-    if (blink_timer_ && attached()) services().cancel(blink_timer_);
-}
 
 void TextBox::mounted() {
     editor_ = mlibs::text::TextEditor(props.text, {props.multiline, static_cast<std::size_t>(std::max(0, props.max_length))});
@@ -402,10 +393,10 @@ void TextBox::paint(PaintContext& ctx) const {
         for (const Rect& r : p.selection(sa, std::max(sa, sb)))
             ctx.list.fill_rect({r.x + origin.x, r.bottom() + origin.y - 2, r.width, 1.5f}, th.color("accent"));
     }
-    if (focus && caret_level_ > 0 && (sel.empty() || editor_.composing())) {
+    if (focus && blink_.level() > 0 && (sel.empty() || editor_.composing())) {
         const Rect cr{origin.x + caret.x - 0.75f, origin.y + caret.top, 1.5f, caret.height};
         Color color = th.color("accent");
-        color.a *= caret_level_;
+        color.a *= blink_.level();
         ctx.list.fill_rect(cr, color);
     }
     ctx.list.pop_clip();
@@ -430,52 +421,8 @@ void TextBox::edited() {
 }
 
 void TextBox::caret_moved() {
-    blink(true);
+    if (focused_) blink_.begin(services(), node());
     services().invalidate_paint(node());
-}
-
-void TextBox::blink(bool restart) {
-    if (blink_timer_) {
-        services().cancel(blink_timer_);
-        blink_timer_ = 0;
-    }
-    if (!focused_) return;
-    services().invalidate_paint(node());
-    if (restart) {
-        // Moved or typed: shown at once, whole.
-        caret_on_ = true;
-        caret_level_ = 1;
-        blink_timer_ = services().ambient_after(blink_period, [this] {
-            blink_timer_ = 0;
-            blink(false);
-        });
-        return;
-    }
-    caret_on_ = !caret_on_;
-    if (services().motion_reduced()) {
-        caret_level_ = caret_on_ ? 1.0f : 0.0f;
-        blink_timer_ = services().ambient_after(blink_period, [this] {
-            blink_timer_ = 0;
-            blink(false);
-        });
-        return;
-    }
-    fade(0);  // as it is now; the steps follow, the last at blink_fade
-}
-
-void TextBox::fade(int step) {
-    // Eased (smoothstep) toward on or off; the last step holds for the rest of the period.
-    const float along = static_cast<float>(step) / blink_fade_steps;
-    const float eased = along * along * (3 - 2 * along);
-    caret_level_ = caret_on_ ? eased : 1 - eased;
-    services().invalidate_paint(node());
-    const bool last = step >= blink_fade_steps;
-    const seconds wait = last ? seconds(blink_period.count() - blink_fade.count()) : seconds(blink_fade.count() / blink_fade_steps);
-    blink_timer_ = services().ambient_after(wait, [this, step, last] {
-        blink_timer_ = 0;
-        if (last) blink(false);
-        else fade(step + 1);
-    });
 }
 
 bool TextBox::key(const KeyEvent& e) {
@@ -584,7 +531,10 @@ bool TextBox::key(const KeyEvent& e) {
             }
             case Key::v:
                 if (!editable) return true;
-                if (editor_.insert(services().clipboard_text())) edited();
+                // Where another program has it, it comes a moment later, and goes where the caret is then.
+                services().read_clipboard([this, still = std::weak_ptr(there_)](const std::string& text) {
+                    if (!still.expired() && editor_.insert(text)) edited();
+                });
                 return true;
             case Key::z:
                 if (editable && editor_.undo()) edited();
@@ -611,7 +561,8 @@ bool TextBox::on_event(EventContext& ctx, const InputEvent& e) {
             services().text_input(node(), std::nullopt);
             if (editor_.text() != props.text) edited();
         }
-        blink(true);
+        if (focused_) blink_.begin(services(), node());
+        else blink_.stop();
         return false;
     }
     if (props.disabled) return false;

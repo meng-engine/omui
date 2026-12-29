@@ -120,7 +120,7 @@ static UTest cases{"lang.js declare", [] {
         if (!omui::lang::js::typescript().declare) return skip("the TypeScript language declares nothing on the Web (a page type-checks nothing: omui check is the desktop's)");
         const fs::path root = temp_dir() / "app";
         const auto files = declared(root);
-        expect(eq(files.size(), std::size_t{7}));
+        expect(eq(files.size(), std::size_t{8}));
         const std::string api = read(root / ".omui" / "types" / "openmui.d.ts");
         for (const std::string_view part : {"export declare function signal<T>(", "export declare function mount(", "export interface NodeProps {",
                                             "export declare function button(props?: ButtonProps", "export declare function textBox(props?: TextBoxProps",
@@ -154,6 +154,15 @@ export const first: number = best.length ? best[0].index : -1;
 )ts");
         write(root / "omui.config.ts", R"ts(import { defineConfig } from "omui/define";
 export default defineConfig({ agent: { release: "dual-user" }, record: { development: "full" } });
+)ts");
+        // An application by its own description, and its code (omui.app's example, whose files these are).
+        write(root / "notes" / "notes.app.xdef.ts", R"ts(import { defineApp } from "omui/define";
+export default defineApp({ name: "notes", version: "0.1.0", entry: "main.ts", places: { windows: [{ id: "notes", view: "ui/notes.view.xdef.ts", width: 400 }] }, effects: ["read"] });
+)ts");
+        write(root / "notes" / "main.ts", R"ts(import { operation, state } from "omui/app";
+let notes: string[] = [];
+state(() => notes, (kept: string[]) => { notes = kept; });
+operation("notes.add", (asked: { text: string }) => { notes = [...notes, asked.text]; return { count: notes.length, undo: { op: "notes.drop" } }; });
 )ts");
         (void)declared(root);
         const auto passed = tsc(root);

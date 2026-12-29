@@ -130,6 +130,12 @@ int schema(const meng::agent::Arguments& a, std::ostream& out, std::ostream& err
 // The official components, registered once (documents and views use them).
 void register_components();
 
+// An application that says itself what it is (`app@1`; application.cpp): `named` — installed under this name, else its
+// directory or its file —, or none named, the one in this directory where no mcpp.toml is. Empty: the project here is meant.
+[[nodiscard]] std::expected<std::filesystem::path, std::string> described_application(const std::optional<std::string>& named);
+// omui.app.*: such applications packed, installed for this person, listed, gone back to and taken away.
+int application(std::string_view what, const meng::agent::Arguments& a, std::ostream& out, std::ostream& err);
+
 // omui connect and omui page (page.cpp, agent connect §4): the bridge a page pairs with, and the paired page operated.
 int connect(const meng::agent::Arguments& a, std::ostream& out, std::ostream& err);
 int page(std::vector<std::string> words, std::optional<std::filesystem::path> dir, std::ostream& out, std::ostream& err);

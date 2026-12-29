@@ -6,6 +6,7 @@
 import std;
 import mlibs.text.harfbuzz;
 import mcpplibs.os;
+import omui.host.desktop;
 import omui.host.sdl3;
 import omui.host.sdl3.gpu;
 import omui.ui.viewport;
@@ -46,6 +47,7 @@ static UTest cases{"host.sdl3.gpu.viewport.device", [] {
     "the viewport's picture on the device is the reference's: pixels, depth, who drew each pixel, and a click names the object"_test = [] {
         namespace os = mcpplibs::os;
         agent::install();
+        host::sdl3::install();
         host::sdl3::gpu::install();
         DesktopOptions o;
         o.title = "omui viewport (device)";

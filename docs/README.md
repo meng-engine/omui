@@ -6,6 +6,7 @@
 | [view.md](view.md) | The runtime: elements, participants, history, the frame's pipeline, motion, presentation |
 | [components.md](components.md) | The component library, the canvas and its behaviours, editing on a surface |
 | [documents.md](documents.md) | Interfaces as data: view documents and themes |
+| [applications.md](applications.md) | An application by its own description (`app@1`): run, packed, installed, in a window and in other programs |
 | [agent.md](agent.md) | The agent's side: the endpoint, authority, causes, tests; assistive technology |
 | [hosts.md](hosts.md) | Windows, the Web, the terminal, Android, headless; who draws, and when a device is made |
 | [component-list.md](component-list.md) | Every component, one row each |
@@ -13,6 +14,7 @@
 | [editing.md](editing.md) | Boxes, points, timelines and keys edited on a surface |
 | [themes.md](themes.md) | A theme file's form |
 | [web.md](web.md) | The Web host, part by part |
+| [images.md](images.md) | One file for every system: an application as an ok image |
 | [cli.md](cli.md) | The command `omui` |
 | [checks.md](checks.md) | The checks of `omui-devtools` |
 | [errors.md](errors.md) | Every error's kind, code and way out |

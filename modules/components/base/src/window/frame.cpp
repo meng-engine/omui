@@ -303,28 +303,17 @@ bool WindowFrame::on_event(EventContext& ctx, const InputEvent& e) {
     return true;
 }
 
-std::optional<WindowArea> WindowFrame::window_area(Point local, Size size) const {
-    if (!drawn()) return std::nullopt;
+std::vector<WindowPart> WindowFrame::window_parts(Size size) const {
+    if (!drawn()) return {};
+    std::vector<WindowPart> parts;
     if (window().state() == WindowState::normal) {
-        // The shadow's reach and `resize` in from the edge resize the window.
+        // The shadow's reach and `resize` in from the edge resize the window; corners reach further along the edges, as the
+        // systems' do.
         const float reach = inset() + static_cast<float>(std::max(0.0, props.resize));
-        const bool left = local.x < reach, right = local.x >= size.width - reach;
-        const bool top = local.y < reach, bottom = local.y >= size.height - reach;
-        // Corners reach further along the edges, as the systems' do.
-        const float corner = reach + static_cast<float>(props.radius);
-        const bool near_left = local.x < corner, near_right = local.x >= size.width - corner;
-        const bool near_top = local.y < corner, near_bottom = local.y >= size.height - corner;
-        if ((top && near_left) || (left && near_top)) return WindowArea::resize_top_left;
-        if ((top && near_right) || (right && near_top)) return WindowArea::resize_top_right;
-        if ((bottom && near_left) || (left && near_bottom)) return WindowArea::resize_bottom_left;
-        if ((bottom && near_right) || (right && near_bottom)) return WindowArea::resize_bottom_right;
-        if (top) return WindowArea::resize_top;
-        if (bottom) return WindowArea::resize_bottom;
-        if (left) return WindowArea::resize_left;
-        if (right) return WindowArea::resize_right;
+        parts = window_edges(size, reach, reach + static_cast<float>(props.radius));
     }
-    if (title_bar().contains(local)) return WindowArea::drag;
-    return std::nullopt;
+    if (const Rect bar = title_bar(); bar.width > 0 && bar.height > 0) parts.push_back({WindowArea::drag, bar});
+    return parts;
 }
 
 void WindowFrame::laid_out() { tell_window(); }

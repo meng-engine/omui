@@ -104,11 +104,18 @@ struct ProtocolOptions {
     // or the person turns it off (AppSpec::agent_input, --no-agent-input);
     // the protocol alone, without a host to deliver it, does not.
     bool        input = false;
+    // A `wait` that is watched asks for frames until it is answered, for a host that comes back only while something
+    // moves (a page, a program that embeds the interface). False for a host that keeps the time itself, by
+    // `next_deadline`: its window rests meanwhile. An endpoint's are such.
+    bool        frames_while_waiting = true;
     // Only the trusted host supplies a session handle or its narrowing
     // limits. Request JSON (including dev/person fields) cannot create one.
     // With none, the first request opens a session for the Runtime binding.
     std::shared_ptr<const AgentSession> session;
     AgentRestrictions session_limits;
+    // Every request is this one's, by the word of whoever brought them (Endpoint::admit): one that names another is
+    // refused. None: each request says whose it is.
+    std::string bound_actor;
 };
 
 // A frame's worth of an agent's input, who gives it (the actions it

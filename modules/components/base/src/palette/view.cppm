@@ -12,6 +12,9 @@ import :catalog_palette_contract;
 
 export namespace omui {
 
+// `catalog_palette` for documents, which name components by their types.
+void register_catalog_palette();
+
 class CatalogPalette : public CatalogPaletteContract<CatalogPalette> {
 public:
     static constexpr bool overlay = true;
@@ -60,6 +63,7 @@ private:
     ActResult submit(std::string_view text, const Actor* by);
     void say(std::string text, bool ok);
     void fresh();
+    void typed_in();
     [[nodiscard]] std::string prompt() const;
     // The first row listed: the rows are a window of eight that follows the chosen one.
     [[nodiscard]] std::size_t first_row() const noexcept;

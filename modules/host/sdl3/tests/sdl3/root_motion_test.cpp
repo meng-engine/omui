@@ -6,6 +6,7 @@
 import std;
 import mlibs.text.harfbuzz;
 import mcpplibs.os;
+import omui.host.desktop;
 import omui.host.sdl3;
 import mcpplibs.mtest;
 
@@ -25,6 +26,7 @@ mlibs::text::FontCollection& fonts() {
 
 // The copy: a window at the screen's corner, asleep in its loop until a watchdog ends it four seconds on.
 child resting_window{"resting-window", [](std::vector<std::string>) {
+    host::sdl3::install();
     DesktopOptions o;
     o.title = "openmui at rest";
     o.size = {160, 100};

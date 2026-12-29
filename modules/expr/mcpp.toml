@@ -26,14 +26,14 @@ sources  = ["src/*.cppm", "src/*.cpp"]
 cxxflags = ["-ffp-contract=off", "-fno-fast-math"]
 
 [dependencies]
-openlifa.openmui = { git = "https://github.com/openlifa/openmui", rev = "46f045e38c248f6da09bd2e28c86e11a7c929d92" }
-mlibs.expr = { git = "https://github.com/meng-engine/mlibs", rev = "be0aa312b283c04688712839196469b274e3573e" }  # the tree, its text and diagnostics (the world plan §5.4)
-mlibs.unicode = { git = "https://github.com/meng-engine/mlibs", rev = "be0aa312b283c04688712839196469b274e3573e" }
-sunrisepeak.hanim = { git = "https://github.com/Sunrisepeak/hanim", rev = "bbf7e99742503d58f1650ef1dbb2331f3310cf51", default-features = false }
-mlibs.i18n = { git = "https://github.com/meng-engine/mlibs", rev = "be0aa312b283c04688712839196469b274e3573e" }
-mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "be0aa312b283c04688712839196469b274e3573e" }
+openlifa.openmui = { git = "https://github.com/openlifa/openmui", rev = "97b469b3bba61b33b827029452d4efe1b1bf3917" }
+mlibs.expr = { git = "https://github.com/meng-engine/mlibs", rev = "310af8699dda4c65c93207699ee51333f5077f23" }  # the tree, its text and diagnostics (the world plan §5.4)
+mlibs.unicode = { git = "https://github.com/meng-engine/mlibs", rev = "310af8699dda4c65c93207699ee51333f5077f23" }
+sunrisepeak.hanim = { git = "https://github.com/Sunrisepeak/hanim", rev = "7d895027d57565bc255b413ab77b14afbf451f89", default-features = false }
+mlibs.i18n = { git = "https://github.com/meng-engine/mlibs", rev = "310af8699dda4c65c93207699ee51333f5077f23" }
+mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "310af8699dda4c65c93207699ee51333f5077f23" }
 
 [dev-dependencies]
 mcpplibs.mtest = "0.11.7"
-mlibs.math = { git = "https://github.com/meng-engine/mlibs", rev = "be0aa312b283c04688712839196469b274e3573e" }
-mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "be0aa312b283c04688712839196469b274e3573e" }
+mlibs.math = { git = "https://github.com/meng-engine/mlibs", rev = "310af8699dda4c65c93207699ee51333f5077f23" }
+mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "310af8699dda4c65c93207699ee51333f5077f23" }

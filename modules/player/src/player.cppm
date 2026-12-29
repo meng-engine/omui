@@ -44,6 +44,7 @@ struct Manifest {
     std::vector<std::string>           theme;       // the composition to start with: a theme, then overlays
     std::filesystem::path              effects;     // a directory of the application's effects (*.effect.xdef.ts)
     std::vector<Script>                scripts;
+    std::filesystem::path              app;         // its own description (`app@1`: <name>.app.xdef.ts), which says all of the above
 };
 
 using Status = std::expected<void, Failure>;

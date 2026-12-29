@@ -129,6 +129,8 @@ namespace omui::agent {
     std::function<void()> wake;
     std::optional<std::uint16_t> loopback;
   };
+  using meng::agent::Caller;
+  using meng::agent::Wire;
   [[nodiscard]] std::filesystem::path default_directory();
   std::expected<void, std::string> own_directory(const std::filesystem::path& directory);
   [[nodiscard]] bool anothers(const std::filesystem::path& directory);
@@ -151,6 +153,7 @@ namespace omui::agent {
     [[nodiscard]] const std::filesystem::path& directory() const noexcept;
     [[nodiscard]] std::optional<std::uint16_t> loopback_port() const noexcept;
     [[nodiscard]] const std::string& secret() const noexcept;
+    void admit(std::unique_ptr<Wire> wire, Caller caller);
     std::size_t pump();
     [[nodiscard]] std::optional<AgentInput> take_input();
     [[nodiscard]] std::size_t queued() const;
@@ -250,8 +253,10 @@ namespace omui::agent {
     std::function<NodeId(Point)> pixel_owner;
     bool remote = true;
     bool input = false;
+    bool frames_while_waiting = true;
     std::shared_ptr<const AgentSession> session;
     AgentRestrictions session_limits;
+    std::string bound_actor;
   };
   struct AgentInput {
     std::vector<InputEvent> events;
@@ -283,6 +288,7 @@ namespace omui::agent {
     void (*destroy)(Endpoint* endpoint) noexcept = nullptr;
     std::expected<void, AgentFailure> (*start)(Endpoint& endpoint) = nullptr;
     void (*stop)(Endpoint& endpoint) = nullptr;
+    void (*admit)(Endpoint& endpoint, std::unique_ptr<Wire> wire, Caller caller) = nullptr;
     std::size_t (*pump)(Endpoint& endpoint) = nullptr;
     std::optional<AgentInput> (*take_input)(Endpoint& endpoint) = nullptr;
     std::size_t (*queued)(const Endpoint& endpoint) = nullptr;
@@ -324,6 +330,7 @@ namespace omui::agent {
     void reset() noexcept;
     std::expected<void, AgentFailure> start();
     void stop();
+    void admit(std::unique_ptr<Wire> wire, Caller caller);
     std::size_t pump();
     [[nodiscard]] std::optional<AgentInput> take_input();
     [[nodiscard]] std::size_t queued() const;
@@ -365,12 +372,14 @@ namespace omui::agent {
     virtual void request(std::string_view line, const meng::agent::Reply& reply) = 0;
     [[nodiscard]] virtual std::optional<AgentInput> take_input() = 0;
     [[nodiscard]] virtual std::size_t poll() = 0;
+    [[nodiscard]] virtual std::expected<VectorCapture, ViewFailure> vectors(Rect region) = 0;
   };
   struct PageOptions {
     std::string app;
     bool input = false;
     std::function<std::expected<mlibs::image::View, ViewFailure>(Rect region)> pixels;
-    CaptureSvgFn svg;
+    std::function<mrender::Resources()> resources;
+    std::function<float()> scale;
   };
   using PortFactory = std::unique_ptr<AgentPort> (*)(Runtime& runtime, PageOptions options);
   [[nodiscard]] std::unique_ptr<AgentPort> make_page_port(Runtime& runtime, PageOptions options);

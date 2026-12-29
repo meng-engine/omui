@@ -10,7 +10,7 @@ A UI framework in which one semantic tree drives pixels, strong motion, accessib
 |---|---|---|
 | **One semantic tree** drives pixels, accessibility, agents and tests, so they cannot disagree | stable | [semantic_test](tests/semantic/semantic_test.cpp) |
 | **Agent-native**: transactions, undo, dry runs, region pixels and authorisation are the protocol's | stable | [agent_session_test](modules/agent/tests/agent/agent_session_test.cpp) |
-| **Strong motion, no animation code in components**: any change morphs, is interrupted, reduced and sampled at any time | stable | [motion_test](tests/view/motion_test.cpp) |
+| **Strong motion, no animation code in components**: any change morphs, is interrupted, reduced and sampled at any time | stable | [motion_test](tests/views/motion_test.cpp) |
 | **The same pixels everywhere**: a headless frame is byte-identical across platforms and the Web | stable | [headless_test](modules/components/base/tests/headless_test.cpp) |
 | **Many renderings**: a window, terminal cells, a page's own HTML, Markdown read back without loss | stable | [ui.markdown](modules/components/markdown/README.md) |
 

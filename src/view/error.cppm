@@ -35,7 +35,7 @@ enum class ViewError : std::uint8_t {
         case ViewError::empty_region: return {"omui.view.empty-region", Kind::invalid_argument, "the region is empty or outside what is shown", "give a region with a width and a height that overlaps what is shown (`ui.snapshot` gives the bounds)"};
         case ViewError::nothing_shown: return {"omui.view.nothing-shown", Kind::refused, "nothing is shown yet", "wait for the first frame (`ui.wait` with `settled`), then ask again"};
         case ViewError::below_level: return {"omui.view.below-level", Kind::refused, "a headless host below H2 (level pixels) draws no pixels", "run the headless host at H2 (pixels) or above, or read the semantic tree instead"};
-        case ViewError::window_failed: return {"omui.view.window-failed", Kind::failed, "the window could not be opened", "read the message for the cause; run headless (`--headless`), or with SDL_VIDEO_DRIVER=offscreen where there is no display"};
+        case ViewError::window_failed: return {"omui.view.window-failed", Kind::failed, "the window could not be opened", "read the message for the cause; where there is no display, run headless (`--headless`)"};
         case ViewError::device_failed: return {"omui.view.device-failed", Kind::failed, "no device or renderer for the window", "run with the software renderer, or headless; report the device in the message"};
         case ViewError::not_open: return {"omui.view.not-open", Kind::refused, "the window is not open", "open the window first, or act on one that is open"};
         case ViewError::write_failed: return {"omui.view.write-failed", Kind::failed, "the file could not be written", "check that the directory exists and can be written, then write again"};

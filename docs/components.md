@@ -19,6 +19,7 @@ Rules every component keeps:
 - It draws what it is; how a change moves is its slot's.
 - A composite's parts are nodes: a slider's thumbs, a date's day, an option — each with an address, a role and actions.
 - A drag taken away puts the value back as it was at the press and records nothing.
+- `focusable` false on a control: pressed as ever, and the focus stays where it is (a key drawn on the screen beside what is typed in).
 - `register_base_components()` knows all by name; `register_base_named<…>()` carries only those named, and an application's build writes that call from its scripts.
 - The gallery's pixels are pinned for every component and state.
 
@@ -27,6 +28,10 @@ Rules every component keeps:
 `participant_marks` turns everyone else's pointer, selection, focus and claims into marks, by one wording and one rule of colour. `agent_presence` shows each act of the kernel's book with a motion of its own: the pointer goes there as a hand does, and at the place what was done is seen — set, inserted, removed, moved, taken back. An act with several targets is marked at the ones that have a place of their own.
 
 A review (`review_layer`) holds the picture and takes marks on it: an element, a region, ink, words, pictures. It is handed over as one round.
+
+## Text in cells
+
+`omui.ui.text_grid` shows rows of cells of one size: a terminal's screen, a log, a file in hexadecimal. Its rows are a source's (`cells::Source`), read where they are in view and changed; it scrolls, chooses and copies them, and gives keys, text and the pointer to their program. It knows no terminal's protocol.
 
 ## The canvas
 

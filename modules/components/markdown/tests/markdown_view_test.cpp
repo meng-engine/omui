@@ -16,6 +16,13 @@ using namespace omui;
 
 namespace {
 
+// What is on the clipboard, where it is there at once.
+std::string copied_in(omui::Runtime& runtime) {
+    std::string text;
+    runtime.read_clipboard([&](std::string given) { text = std::move(given); });
+    return text;
+}
+
 constexpr std::string_view readme = R"(# openmui
 
 A UI framework where **pixels, accessibility, agents and tests** are renderings
@@ -481,7 +488,7 @@ UTest cases{"ui.markdown", [] {
         h.settle();
         h.key(Key::c, Modifier::ctrl);
         h.settle();
-        const std::string copied = h.runtime().clipboard_text();
+        const std::string copied = copied_in(h.runtime());
         expect(copied.starts_with("A para") && copied.size() < std::string("A paragraph to select some words from.").size()) << copied;
         expect(h.tree().node(para->id)->states.has(State::selected)) << "selected";
         // Into the next paragraph: one selection over both, a line apart.
@@ -556,7 +563,7 @@ UTest cases{"ui.markdown", [] {
     "copy, find and the code block's copy button"_test = [] {
         Headless h({.size = {720, 900}});
         std::string clipboard;
-        h.runtime().set_clipboard([&] { return clipboard; }, [&](std::string_view t) { clipboard = std::string(t); });
+        h.runtime().set_clipboard([&](const std::function<void(std::string)>& take) { take(clipboard); }, [&](std::string_view t) { clipboard = std::string(t); });
         h.mount("main", column({.padding = 16}, {markdown({.id = "doc", .source = std::string(readme)})}));
         h.settle();
         expect(eq(act(h, "main/doc", "copy"), std::int64_t{0}));

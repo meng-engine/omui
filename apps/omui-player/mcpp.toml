@@ -60,7 +60,7 @@ sources = ["src/web/*.cpp"]
 omui.sdk = { path = "../../modules/sdk" }
 omui.ui.base = { path = "../../modules/components/base", reexport = true }  # what a derived registry names (closure, B7b)
 omui.player = { path = "../../modules/player" }
-meng.agent = { git = "https://github.com/meng-engine/magent", rev = "fc4beaa7320455708790226341f14af848b422e3" }  # a replay read to be filmed (film_replay)
+meng.agent = { git = "https://github.com/meng-engine/magent", rev = "5036c424dd30ae927a42c4a5bf92555ff18d51f3" }  # a replay read to be filmed (film_replay)
 omui.abi = { path = "../../modules/abi" }  # the specification's version a runtime says it implements (--runtime)
 omui.lang.js = { path = "../../modules/lang/js" }
 omui.ui.markdown = { path = "../../modules/components/markdown", reexport = true }  # a derived registry may name it (B7b)
@@ -68,18 +68,20 @@ omui.native = { path = "../../modules/native", reexport = true }  # with its mod
 omui.theme = { path = "../../modules/theme" }  # with its packs
 omui.host.headless = { path = "../../modules/host/headless" }  # a show's film is drawn on it (film_show)
 omui.core = { path = "../../.", default-features = false, features = ["film"] }  # a replay's film, drawn by a cut (omui.film)
-sunrisepeak.hanim = { git = "https://github.com/Sunrisepeak/hanim", rev = "bbf7e99742503d58f1650ef1dbb2331f3310cf51", default-features = false, features = ["timeline"] }  # a show's rate and length (film_show)
-mlibs.json = { git = "https://github.com/meng-engine/mlibs", rev = "be0aa312b283c04688712839196469b274e3573e" }  # the manifest's declaration, read as JSON
-mcpplibs.os = "0.4.24"
+sunrisepeak.hanim = { git = "https://github.com/Sunrisepeak/hanim", rev = "7d895027d57565bc255b413ab77b14afbf451f89", default-features = false, features = ["timeline"] }  # a show's rate and length (film_show)
+mlibs.json = { git = "https://github.com/meng-engine/mlibs", rev = "310af8699dda4c65c93207699ee51333f5077f23" }  # the manifest's declaration, read as JSON
+mcpplibs.os = "0.4.27"
 mcpplibs.cmdline = "0.7.0"
 
 # Tests are mtest's (D-147): the application as it ships, headless (ship_headless), asked as a user's agent asks.
 [dev-dependencies]
 mcpplibs.mtest = "0.11.7"
-mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "be0aa312b283c04688712839196469b274e3573e" }  # scratch directories (mlibs.testing)
+mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "310af8699dda4c65c93207699ee51333f5077f23" }  # scratch directories (mlibs.testing)
+mlibs.image = { git = "https://github.com/meng-engine/mlibs", rev = "310af8699dda4c65c93207699ee51333f5077f23" }  # a window's picture read back
 
 [target.'cfg(not(os = "emscripten"))'.dependencies]
 marzer.tomlplusplus = "3.4.0"  # an application's mcpp.toml, written as JSON for the reader
+omui.app.view = { path = "../../modules/app/view" }  # an application by its own description, alone in a window (a page has none yet)
 
 # Live Design's designer (D-149) is not linked here: it fills the player's designer slot from above (Meng Studio's
 # mstudio.designer), in Meng Studio's development player, which `omui dev` finds at run time (D-294, D-313).
@@ -87,6 +89,9 @@ marzer.tomlplusplus = "3.4.0"  # an application's mcpp.toml, written as JSON for
 default = []
 # A reduction, named by the application whose faces carry OpenType layout (the site's): omui.sdk's `no-aat-text`.
 no-aat-text = { forward = ["omui.sdk/no-aat-text"] }
+# The player a desktop of opensal's shows its person's applications with (odesk): their windows upon it where OPENSAL names
+# one, and otherwise as ever.
+opensal = { forward = ["omui.sdk/opensal"] }
 
 # The declared data kinds this package owns (mlibs.xdef registry, D-209): what a player says it is as a runtime
 # (`--runtime`, runtime@1, E3b), which a launcher reads; only the player writes it (no define module).

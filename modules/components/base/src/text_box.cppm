@@ -30,7 +30,6 @@ public:
     TextBox() = default;
     TextBox(const TextBox&) = delete;
     TextBox& operator=(const TextBox&) = delete;
-    ~TextBox();
 
     void mounted();
     void prop_changed(TextBoxProp p);
@@ -69,8 +68,6 @@ private:
     // After the editor's text changed: the property, the event, layout.
     void edited();
     void caret_moved();
-    void blink(bool restart);
-    void fade(int step);
     bool key(const KeyEvent& e);
 
     // The text as shown: with the composition in place, masked for passwords.
@@ -81,6 +78,7 @@ private:
     [[nodiscard]] Point text_origin(const Rect& content) const;
 
     mlibs::text::TextEditor editor_;
+    std::shared_ptr<char> there_ = std::make_shared<char>();  // while it is: what is pasted may come later
     mutable std::optional<mlibs::text::Paragraph> paragraph_;
     mutable std::string   paragraph_text_;
     mutable float         paragraph_width_ = -1;
@@ -96,10 +94,8 @@ private:
     mutable bool          reveal_owed_ = false;
     bool                  escaped_ = false;  // Escape was pressed: the next Tab leaves
     mutable std::vector<parts::Label> numbers_;  // a code field's line numbers
-    bool                  caret_on_ = true;
-    float                 caret_level_ = 1;  // how much of the caret shows (its blink fades)
+    parts::CaretBlink     blink_;
     bool                  selecting_ = false;
-    std::uint64_t         blink_timer_ = 0;
 };
 
 }  // namespace omui

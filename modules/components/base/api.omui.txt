@@ -82,8 +82,8 @@ export import :status;
 export import :surfaces;
 export import :navigation;
 export import :number_input;
-export import :acts_shown;
 export import :actors;
+export import :marks;
 export import :choices;
 export import :notices;
 export import :pickers;
@@ -133,6 +133,9 @@ namespace omui {
     [[nodiscard]] std::string said(const ActionEntry& e) const;
   };
   [[nodiscard]] Color agent_ink(const Theme& theme, std::size_t hue);
+  enum class ActsLevel : std::uint8_t { full, pointer, marks, off };
+  [[nodiscard]] std::optional<ActsLevel> parse_acts_level(std::string_view name) noexcept;
+  using MarkPlace = std::function<std::optional<Rect>(const meng::agent::Target& target, const meng::agent::Place* place)>;
   enum class MarkKind : std::uint8_t { pointer, selection, claim, focus };
   struct ParticipantMark {
     MarkKind kind = MarkKind::pointer;
@@ -176,6 +179,15 @@ namespace omui {
   [[nodiscard]] AgentPresenceState agent_presence_state(const Services& services, std::string_view actors = {…}, std::size_t trail = 3, std::string_view except = {…});
   [[nodiscard]] std::vector<AgentPresenceState> agent_presence_states(const Services& services, std::string_view actors = {…}, std::size_t trail = 3, std::string_view except = {…}, std::size_t limit = 6);
   inline constexpr std::string_view agent_presence_slot = "omui.presence";
+  void show_agent_presence(Runtime& runtime);
+  class AgentPresence;
+  class PresenceMotion {
+    virtual ~PresenceMotion() = default;
+    virtual void tell(const AgentPresence& layer, const meng::agent::Act& act, const meng::agent::Act* undone, double now, std::span<const Rect> foreseen) = 0;
+    virtual void paint(const AgentPresence& layer, PaintContext& ctx, std::span<const AgentPresenceState> everyone, std::vector<Rect>& taken, double& again) = 0;
+  };
+  using PresenceMotionMaker = std::unique_ptr<PresenceMotion> (*)();
+  void provide_presence_motion(PresenceMotionMaker make) noexcept;
   class AgentPresence : public AgentPresenceContract<AgentPresence> {
     static constexpr bool overlay = true;
     [[nodiscard]] Placement placement() const;
@@ -189,51 +201,12 @@ namespace omui {
     [[nodiscard]] std::vector<AgentPresenceState> states() const;
     [[nodiscard]] std::string said() const;
     [[nodiscard]] ActsLevel level() const;
-  };
-}
-== omui.ui.base:acts_shown
-namespace omui {
-  enum class ActsLevel : std::uint8_t { full, pointer, marks, off };
-  [[nodiscard]] std::optional<ActsLevel> parse_acts_level(std::string_view name) noexcept;
-  using MarkPlace = std::function<std::optional<Rect>(const meng::agent::Target& target, const meng::agent::Place* place)>;
-  [[nodiscard]] double seen_for(const ActMotion& motion);
-  struct PieceSeen {
-    const ActPiece* piece = nullptr;
-    meng::agent::ActKind kind = meng::agent::ActKind::look;
-    std::uint64_t act = 0;
-    std::size_t index = 0;
-    Rect box;
-    hanim::RecipePose look;
-    std::string_view words;
-  };
-  struct ActsSeen {
-    std::optional<Point> pointer;
-    hanim::PresencePose hand;
-    float there = 1;
-    bool under_way = false;
-    const meng::agent::Target* at = nullptr;
-    double since = 0;
-    std::span<const hanim::TrailPoint> trail;
-    std::span<const PieceSeen> pieces;
-    const meng::agent::Act* act = nullptr;
-    double behind = 0;
-    bool moving = false;
-    bool goes_on = false;
-    double next = std::numeric_limits<double>::infinity();
-  };
-  class ActsShown {
-    struct Manner {
-      const Theme* theme = nullptr;
-      std::string_view participant, role;
-      ActsLevel level = ActsLevel::full;
-      double pace = 1;
-    };
-    void tell(const meng::agent::Act& act, const meng::agent::Act* undone, double known, const MarkPlace& place, std::span<const Rect> foreseen = {…});
-    void point(const std::optional<meng::agent::Pointed>& where, double since);
-    [[nodiscard]] const ActsSeen& at(double time, const Manner& manner, const MarkPlace& place);
-    [[nodiscard]] hanim::RecipePose frame(meng::agent::ActKind kind, const meng::agent::Target& target, double time) const noexcept;
-    [[nodiscard]] double told() const noexcept;
-    [[nodiscard]] bool idle(double time) const noexcept;
+    [[nodiscard]] Services& window() const noexcept;
+    [[nodiscard]] NodeId layer() const noexcept;
+    [[nodiscard]] MarkPlace place() const;
+    [[nodiscard]] std::vector<ParticipantMark> uncovered(const AgentPresenceState& now, const Theme& theme) const;
+    [[nodiscard]] std::span<const Rect> words() const;
+    void paint_card(PaintContext& ctx, const AgentPresenceState& now, std::vector<Rect>& taken, std::size_t others, double time, double& again) const;
   };
 }
 == omui.ui.base:button
@@ -930,6 +903,34 @@ namespace omui {
     void write_selected(std::vector<std::string> value);
   };
 }
+== omui.ui.base:marks
+namespace omui::marks {
+  [[nodiscard]] float overlap(const Rect& a, const Rect& b);
+  [[nodiscard]] std::string_view who(std::string_view actor);
+  [[nodiscard]] Color faded(Color ink, double opacity);
+  [[nodiscard]] Point point_of(hanim::Vec2 at);
+  void name_one(std::span<ParticipantMark> marks, const std::function<bool(const ParticipantMark&)>& says);
+  [[nodiscard]] mlibs::geom::Affine posed(const hanim::PresencePose& pose, Point about);
+  template <class Draw> void with_pose(mrender::DisplayList& out, const hanim::PresencePose& pose, Point about, Draw&& draw);
+  void paint_frame(mrender::DisplayList& out, const Theme& theme, const MarkStyle& style, Color ink, const Rect& frame, const hanim::RecipePose& look, float width);
+  void paint_figure(mrender::DisplayList& out, const Theme& theme, const MarkStyle& style, Color ink, Point at, const hanim::PresencePose& pose, float opacity, float dot);
+  [[nodiscard]] Color mark_ink(const Theme& theme, const MarkStyle& style, std::size_t hue);
+  [[nodiscard]] Rect within(const PaintContext& ctx, float x, float y, Size size);
+  [[nodiscard]] Rect beside(const PaintContext& ctx, const Rect& subject, Size size, const std::vector<Rect>* taken, std::span<const Rect> avoid, const Rect* first = nullptr);
+  [[nodiscard]] Size name_size(PaintContext& ctx, parts::Label& label, std::string text);
+  void paint_name(PaintContext& ctx, parts::Label& label, std::string_view id, const MarkStyle& words, Color ink, const Rect& pill, double opacity);
+  [[nodiscard]] std::string pointing_words(const ParticipantMark& mark);
+  struct Work {
+    double since = 0;
+    double until = 0;
+    std::string_view words;
+  };
+  [[nodiscard]] std::optional<Work> work_of(const AgentPresenceState& now, double time);
+  [[nodiscard]] std::string doing_words(const AgentPresenceState& now, double time, double& again, double counted_after = 5);
+  void paint_work(mrender::DisplayList& out, Color ink, Point at, double elapsed, float opacity);
+  [[nodiscard]] Rect corners_of(const Rect& box);
+  [[nodiscard]] float arm_of(const Rect& box);
+}
 == omui.ui.base:menu
 namespace omui {
   class Menu : public MenuContract<Menu> {
@@ -1282,6 +1283,15 @@ namespace omui::parts {
   [[nodiscard]] const KeyEvent* key_down(const InputEvent& e) noexcept;
   [[nodiscard]] std::optional<int> tab_step(const KeyEvent& key) noexcept;
   [[nodiscard]] std::optional<Point> arrow_direction(Key key) noexcept;
+  class CaretBlink {
+    CaretBlink() = default;
+    ~CaretBlink();
+    CaretBlink(const CaretBlink&) = delete;
+    CaretBlink& operator=(const CaretBlink&) = delete;
+    void begin(Services& services, NodeId node);
+    void stop();
+    [[nodiscard]] float level() const noexcept;
+  };
   inline constexpr float command_row = 34, command_rows = 8, said_row = 22;
   void palette_style(mlibs::layout::Style& s, bool open, float width, std::size_t commands, bool said);
   float palette_surface(PaintContext& ctx, std::size_t commands, bool said);
@@ -2039,7 +2049,6 @@ namespace omui {
     TextBox() = default;
     TextBox(const TextBox&) = delete;
     TextBox& operator=(const TextBox&) = delete;
-    ~TextBox();
     void mounted();
     void prop_changed(TextBoxProp p);
     void restyle();
@@ -2389,6 +2398,7 @@ namespace omui {
 }
 == omui.ui.palette:view
 namespace omui {
+  void register_catalog_palette();
   class CatalogPalette : public CatalogPaletteContract<CatalogPalette> {
     static constexpr bool overlay = true;
     [[nodiscard]] Placement placement() const;
@@ -2436,7 +2446,7 @@ namespace omui {
     void semantics(SemanticsContext& ctx, spec::SemanticNode& node) const;
     std::vector<Element> compose();
     bool on_event(EventContext& ctx, const InputEvent& e);
-    [[nodiscard]] std::optional<WindowArea> window_area(Point local, Size size) const;
+    [[nodiscard]] std::vector<WindowPart> window_parts(Size size) const;
     void laid_out();
     ActResult minimize(ActContext& ctx);
     ActResult toggle_maximize(ActContext& ctx);

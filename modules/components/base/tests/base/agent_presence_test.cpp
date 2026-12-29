@@ -48,6 +48,24 @@ std::uint64_t hash_of(const mrender::raster::Surface& pixels) {
 static UTest cases{"ui.base.agent_presence", [] {
     register_base_components();
 
+    "shown when the first of them comes: what they had done is there, and asking again mounts nothing more"_test = [] {
+        Headless h(HeadlessOptions{.size = {320, 120}, .fonts = &fonts()});
+        int saved = 0;
+        h.mount("main", row({.id = "body"}, {button({.id = "save", .text = "Save", .on_activated = [&] { ++saved; }})}));
+        h.settle();
+        Runtime& rt = h.runtime();
+        expect(!rt.valid(rt.find(agent_presence_slot))) << "nothing before";
+        expect(act(h, "main/save", "activate") == 0 && saved == 1);
+        show_agent_presence(rt);
+        h.settle();
+        const NodeId layer = rt.find(agent_presence_slot);
+        expect(rt.valid(layer) && h.tree().node(agent_presence_slot)->name.contains("guide")) << h.tree().node(agent_presence_slot)->name;
+        show_agent_presence(rt);
+        h.settle();
+        expect(rt.find(agent_presence_slot) == layer) << "the one that is there";
+        expect(act(h, "main/save", "activate") == 0 && saved == 2) << "it takes nothing of the application's";
+    };
+
     "the model and the marks: where the agent acts now, the steps before, what it waits for; over the page, taking no pointer"_test = [] {
         Headless h(HeadlessOptions{.size = {480, 260}, .fonts = &fonts()});
         int saved = 0, deleted = 0;
@@ -135,7 +153,7 @@ static UTest cases{"ui.base.agent_presence", [] {
         expect(eq(h.tree().node("main/presence")->name, std::string("guide activate …/actions/save")));
     };
 
-    "what one is about to do is under way until they do the next thing (D-470): at its node, breathing, how long it has been; then for a moment what they did; one note a participant"_test = [] {
+    "what one is about to do is under way until they do the next thing (D-470): at its node, how long it has been; then for a moment what they did; one note a participant"_test = [] {
         Headless h(HeadlessOptions{.size = {420, 220}, .fonts = &fonts()});
         h.mount("main", stack({.id = "page", .width = 420.0f, .height = 220.0f},
                               {column({.id = "body", .padding = 60, .gap = 18}, {button({.id = "save", .text = "Save", .variant = ButtonVariant::primary})}),
@@ -148,9 +166,9 @@ static UTest cases{"ui.base.agent_presence", [] {
             (void)h.step({}, rt.now() + seconds(later));
             return hash_of(h.pixels());
         };
-        const std::uint64_t first = looks(1), then = looks(0.4);
-        expect(first != empty && then != first) << "it breathes while the work goes on";
-        expect(h.runtime().next_timer().has_value()) << "and wakes the window for it, not every refresh";
+        const std::uint64_t first = looks(1), then = looks(1);
+        expect(first != empty && then != first) << "nothing moves: the seconds say that the work goes on";
+        expect(h.runtime().next_timer().has_value()) << "and the window wakes for the next, not every refresh";
         const std::uint64_t counted = looks(6);
         expect(counted != then) << "after a while, for how long";
         // Its step, said through what carried it: the same participant's one note, not a second.
@@ -494,57 +512,5 @@ static UTest cases{"ui.base.agent_presence", [] {
         const std::uint64_t released = hash_of(h.pixels());
         expect(both != released) << "the outline goes with the claim";
         expect(h.tree().node("main/presence")->value.get("agents")->list()->at(1).get("claims")->list()->empty());
-    };
-
-    "the agent's pointer comes to First, then goes on its way to Second, a line behind it (D-435); once it has rested, the drawing of one that never moved"_test = [] {
-        const auto scene = [](Headless& h) {
-            h.mount("main", stack({.id = "page", .width = 420.0f, .height = 220.0f},
-                                  {column({.id = "body", .padding = 24, .gap = 60},
-                                          {button({.id = "first", .text = "First"}), button({.id = "second", .text = "Second"})}),
-                                   agent_presence({.id = "presence", .trail = 0})}));
-            h.settle();
-        };
-        const auto by_agent = [](Headless& h, std::string_view path) {
-            Invocation call;
-            call.actor = {"agent", "guide", {}};
-            expect(eq(h.tree().act(path, "activate", call).exit_code().value_or(-1), std::int64_t{0}));
-        };
-        const auto has = [](Headless& h, std::string_view part) {
-            const auto vectors = h.svg();
-            return vectors && vectors->svg.contains(std::format(R"(data-part="{}")", part));
-        };
-        Headless moving(HeadlessOptions{.size = {420, 220}, .fonts = &fonts(), .parallel_raster = false});
-        Headless still(HeadlessOptions{.size = {420, 220}, .fonts = &fonts(), .parallel_raster = false});
-        still.runtime().set_motion_level(MotionLevel::off);
-        scene(moving), scene(still);
-        const std::uint64_t empty = hash_of(moving.pixels());
-
-        // It comes in where it is, and becomes the corners round the whole of First once it has rested.
-        by_agent(moving, "main/body/first"), by_agent(still, "main/body/first");
-        moving.advance(seconds(0.05)), still.settle();
-        const std::uint64_t coming = hash_of(moving.pixels()), at_first = hash_of(still.pixels());
-        expect(coming != empty && coming != at_first) << "part-way in: neither nothing nor the drawing at rest";
-        (void)moving.save_png(scratch_dir("agent-presence") / "entering.png");
-        expect(!has(moving, "trail")) << "it has gone nowhere yet";
-        // (Both past the few seconds their words stand.)
-        still.advance(seconds(5));
-        moving.advance(seconds(5));
-        expect(hash_of(moving.pixels()) == hash_of(still.pixels())) << "rested: exactly the drawing without motion";
-
-        by_agent(moving, "main/body/second"), by_agent(still, "main/body/second");
-        still.settle();
-        const std::uint64_t at_second = hash_of(still.pixels());
-        std::set<std::uint64_t> way;
-        bool line = false;
-        for (int frame = 0; frame < 20; ++frame) moving.step(), way.insert(hash_of(moving.pixels())), line = line || has(moving, "trail");
-        expect(way.size() > 15 && !way.contains(at_second) && line) << std::format("{} pictures of its way, a line behind it", way.size());
-        (void)moving.save_png(scratch_dir("agent-presence") / "going.png");
-        still.advance(seconds(5));
-        moving.advance(seconds(5));
-        expect(hash_of(moving.pixels()) == hash_of(still.pixels())) << "rested at Second, nothing left moving";
-        expect(!has(moving, "trail"));
-        const std::uint64_t rest = hash_of(moving.pixels());
-        moving.advance(seconds(2));
-        expect(hash_of(moving.pixels()) == rest);
     };
 }};

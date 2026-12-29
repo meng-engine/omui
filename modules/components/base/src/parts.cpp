@@ -346,6 +346,48 @@ void caption(PaintContext& ctx, const std::string& words, Point at, Color color)
 
 namespace {
 
+constexpr seconds blink_period{0.53}, blink_fade{0.12};
+constexpr int     blink_steps = 4;
+
+}  // namespace
+
+void CaretBlink::begin(Services& services, NodeId node) {
+    stop();
+    services_ = &services;
+    node_ = node;
+    on_ = true;
+    level_ = 1;
+    services.invalidate_paint(node);
+    timer_ = services.ambient_after(blink_period, [this] { timer_ = 0, turn(); });
+}
+
+void CaretBlink::stop() {
+    if (timer_ != 0) services_->cancel(std::exchange(timer_, 0));
+}
+
+void CaretBlink::turn() {
+    on_ = !on_;
+    if (!services_->motion_reduced()) return fade(0);  // as it is now; the steps follow, the last at blink_fade
+    level_ = on_ ? 1.0f : 0.0f;
+    services_->invalidate_paint(node_);
+    timer_ = services_->ambient_after(blink_period, [this] { timer_ = 0, turn(); });
+}
+
+void CaretBlink::fade(int step) {
+    // Eased (smoothstep) toward on or off; the last step holds for the rest of the period.
+    const float along = static_cast<float>(step) / blink_steps, eased = along * along * (3 - 2 * along);
+    level_ = on_ ? eased : 1 - eased;
+    services_->invalidate_paint(node_);
+    const bool last = step >= blink_steps;
+    timer_ = services_->ambient_after(last ? seconds(blink_period.count() - blink_fade.count()) : seconds(blink_fade.count() / blink_steps), [this, step, last] {
+        timer_ = 0;
+        if (last) turn();
+        else fade(step + 1);
+    });
+}
+
+namespace {
+
 [[nodiscard]] float commands_height(std::size_t commands) noexcept { return std::min(command_rows, static_cast<float>(commands)) * command_row; }
 
 }  // namespace
@@ -354,6 +396,7 @@ void palette_style(mlibs::layout::Style& s, bool open, float width, std::size_t 
     s.display = open ? mlibs::layout::Display::flex : mlibs::layout::Display::none;
     s.direction = mlibs::layout::Direction::column;
     s.width = mlibs::layout::pt(width);
+    s.max_width = mlibs::layout::pct(96);  // clear of the edges of a window narrower than it
     s.padding = {8, 8, 8 + commands_height(commands) + (said ? said_row : 0.0f), 8};
     s.border = Insets::all(1);
 }
@@ -373,7 +416,8 @@ void command_entry(PaintContext& ctx, const Rect& row, bool chosen, std::string_
     const Color ink = chosen ? theme.color("accent") : theme.color("text");
     title.set_max_lines(1);
     const Size text = title.measure(ctx.services, ink, std::max(0.0f, row.width - 20 - (beside > 0 ? beside + 12 : 0)));
-    title.paint(ctx, {row.x + 10, row.y + (row.height - text.height) / 2}, ink);
+    // Its words are its own: where the list is other, they go to their new row or are gone, and are not made into another's.
+    ctx.part({.role = "label", .id = reference, .reference = reference, .allocation = row}, [&] { title.paint(ctx, {row.x + 10, row.y + (row.height - text.height) / 2}, ink); });
 }
 
 bool move_choice(std::string_view key, std::size_t& chosen, std::size_t count) noexcept {

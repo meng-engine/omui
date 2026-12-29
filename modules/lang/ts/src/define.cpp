@@ -48,6 +48,67 @@ export interface Defined<Kind extends string> {
     readonly kind: Kind;
 }
 
+// ── an application by its own description (omui.app, app@1; <name>.app.xdef.ts) ──
+
+/** A view of the application's: a view document (`ui/notes.view.xdef.ts`), from its directory. */
+export interface AppView {
+    id: string;
+    view: string;
+}
+/** A window of its own, on any system; its view may be a script with openmui's whole interface (`ui/main.ts`). Its size in logical pixels. */
+export interface AppWindow extends AppView {
+    width?: number;
+    height?: number;
+}
+/** A studio's: an editor of some kinds of data; `layout`, a designer's own window. */
+export interface AppEditor extends AppView {
+    opens?: string[];
+    layout?: unknown;
+}
+/** What an application says of itself, once, for every program that has it. What follows from the rest is not said. */
+export interface App {
+    /** Words of lowercase letters and digits, a '.' between: `notes`, `animation.timeline`. */
+    name: string;
+    version: `${number}.${number}.${number}`;
+    /** What it is, in a line. */
+    summary?: string;
+    /** Who wrote it, as openas writes an actor: `person:ana`, `agent:helper`. */
+    author?: string;
+    /** `openmui`: the specification it is written against, "0.5"; `apps`: other applications beside it, `name@^0.1`. */
+    needs?: { openmui?: string; apps?: string[] };
+    /** The most it does. */
+    effects?: ("read" | "reversible" | "irreversible" | "external")[];
+    /** What a call may take (`time`, `memory`); a program's `processor`: the time one run of it may use. */
+    budget?: { time?: string; memory?: string; processor?: string };
+    /** Its code: a module (`main.ts`), or a program (`bin/tables`) and what it is started with. */
+    entry?: string;
+    arguments?: string[];
+    /** Its operations' catalogs (`<name>.ops.xdef.ts`). */
+    catalogs?: string[];
+    /** The protocol by which what it holds is read and written as a design: `meng.agent.design@1`. */
+    design?: string;
+    /** Where it has views: any program's places, a studio's, a desktop's. */
+    places?: {
+        windows?: AppWindow[];
+        cards?: AppView[];
+        studio?: { bar?: string; editors?: AppEditor[]; widgets?: { type: string; view: string }[]; importers?: string[]; exporters?: string[] };
+        desk?: { bar?: AppView[]; find?: AppView[]; ground?: AppView[]; heads?: AppView[]; notices?: AppView[]; views?: AppView[] };
+    };
+    /** Its words in each language, English always; a view names one as `tr("<name>.<key>")`. */
+    messages?: { en: AppWords; [language: string]: AppWords };
+    /** What a person may set: a property type, and its default. */
+    settings?: { [name: string]: { type: string; default?: unknown } };
+    /** How its own operations are shown as they are done. */
+    acts?: { [operation: string]: unknown };
+    /** What starts it among others: a kind of data opened, an operation asked (`notes.*`), a domain declared; none: when it is enabled. */
+    starts?: { kinds?: string[]; operations?: string[]; domains?: string[] };
+}
+export interface AppWords {
+    [key: string]: string | AppWords;
+}
+/** `export default defineApp({ name: "notes", version: "0.1.0", places: { windows: [{ id: "notes", view: "ui/notes.view.xdef.ts" }] } })`. */
+export declare function defineApp(app: App): Defined<"app">;
+
 // ── an application's configuration (omui.config.ts) ──────────────────────
 
 /** How far agents may go (D-155): what the build says, a developer's full control, or asking the person before what cannot be undone. */
@@ -709,6 +770,46 @@ export interface Schema {
 }
 /** `export default defineSchema({ module: "game.parts", namespace: "game", components: { Health: { fields: { current: { type: "u16", unit: "hp", max: 999 } } } } })`. */
 export declare function defineSchema(schema: Schema): Defined<"schema">;
+)ts";
+}
+
+std::string_view app_types() {
+    return R"ts(// omui/app — what an application's code is given (omui.app): its operations, its state, its design. It has the language
+// alone beside this: no files, no network, no clock.
+
+/** What an operation answers: its data; `undo`, the request that takes it back; `changed`, what is another now. */
+export interface Answer {
+    undo?: { op: string; [argument: string]: unknown };
+    changed?: { at: string; property?: string; kind?: "set" | "insert" | "remove"; value?: unknown }[];
+    [name: string]: unknown;
+}
+/** An operation of its catalogs and the code behind it, which answers at once. A handler that throws refuses, saying why. */
+export declare function operation<Asked = Record<string, unknown>>(name: string, handler: (asked: Asked) => Answer | unknown): void;
+/** What it holds, and how it takes it back: what its views show as `own`, kept for the person, there again at its next start and when its files are read anew. */
+export declare function state<Kept>(save: () => Kept, restore: (kept: Kept) => void): void;
+/** A request of another's operation: by whoever asked this one, within the application's effects. */
+export declare function request(asked: { op: string; [argument: string]: unknown }): { data?: any; error?: { code: string; text: string } };
+/** A node of its design, and a property of one with the request that writes it (`$value` stands for what is written). */
+export interface DesignNode {
+    address: string;
+    kind: string;
+    label?: string;
+    children?: number;
+}
+export interface DesignProperty {
+    name: string;
+    /** A property type of meng.agent.design@1: `text`, `number`, `color`, `duration` … */
+    type: string;
+    value: unknown;
+    write?: { op: string; [argument: string]: unknown };
+    [facet: string]: unknown;
+}
+/** What it holds as a design (its description's `design`): the nodes inside an address ("" all of it), a node's properties. */
+export declare function design(facets: {
+    children: (address: string) => DesignNode[];
+    properties: (address: string) => DesignProperty[];
+    kinds?: () => { kind: string; summary: string }[];
+}): void;
 )ts";
 }
 

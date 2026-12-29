@@ -9,6 +9,7 @@ import std;
 import mlibs.text.harfbuzz;
 import mcpplibs.os;
 import mcpplibs.mwrap.sdl3;  // a virtual gamepad (the gamepad test)
+import omui.host.desktop;
 import omui.host.sdl3;
 import omui.accessibility.bridge;  // the platform's service, installed as an application's SDK installs it
 import omui.ui.base;  // web_view (the system's web view, macOS)
@@ -22,6 +23,13 @@ using namespace omui;
 
 namespace {
 
+// What is on the clipboard, where it is there at once.
+std::string copied(omui::Runtime& runtime) {
+    std::string text;
+    runtime.read_clipboard([&](std::string given) { text = std::move(given); });
+    return text;
+}
+
 mlibs::text::FontCollection& fonts() {
     static mlibs::text::FontCollection f = [] {
         mlibs::text::FontCollection c{mlibs::text::harfbuzz::shaper()};
@@ -32,6 +40,7 @@ mlibs::text::FontCollection& fonts() {
 }
 
 DesktopOptions offscreen(std::string app = "sdl3-test") {
+    host::sdl3::install();
     agent::install();  // the agent surface (the endpoint, the captures), installed as an application's SDK installs it
     DesktopOptions o;
     o.title = "openmui test";
@@ -379,7 +388,7 @@ static UTest cases{"host.sdl3", [] {
         Desktop d(offscreen());
         if (!d.open()) return;
         d.runtime().set_clipboard_text("from openmui");
-        expect(d.runtime().clipboard_text() == "from openmui");
+        expect(copied(d.runtime()) == "from openmui");
     };
 
     "an agent's request wakes a sleeping loop"_test = [] {

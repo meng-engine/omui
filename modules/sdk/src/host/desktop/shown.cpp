@@ -1,4 +1,4 @@
-// `omui::run` on the desktop: a window (omui.host.sdl3).
+// `omui::run` on the desktop: a window (omui.host.desktop, on SDL3's windows).
 module omui;
 
 import std;
@@ -8,7 +8,7 @@ import mlibs.error;
 import mlibs.trace;
 import omui.core;
 import omui.view;
-import omui.host.sdl3;
+import omui.host.desktop;
 import omui.host.terminal;
 import :app;
 import :shown;

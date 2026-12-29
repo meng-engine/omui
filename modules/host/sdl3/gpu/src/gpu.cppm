@@ -6,7 +6,7 @@
 //     omui::host::sdl3::gpu::install();   // once, before a host is made
 export module omui.host.sdl3.gpu;
 
-import omui.host.sdl3;
+import omui.host.desktop;
 
 export namespace omui::host::sdl3::gpu {
 

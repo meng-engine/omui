@@ -1,4 +1,5 @@
 import std;
+import omui.host.desktop;
 import omui.host.sdl3;
 import mlibs.testing;
 import mcpplibs.mtest;
@@ -19,6 +20,7 @@ static UTest cases{"host.sdl3.agent_policy", [] {
         options.vsync = false;
         options.accessibility = false;
         options.renderer = DesktopOptions::Renderer::cpu;
+        host::sdl3::install();
         agent::install();  // the endpoint, installed as an application's SDK installs it
         Desktop host(options);
         const auto opened = host.open();

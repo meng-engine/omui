@@ -27,6 +27,8 @@ struct EndpointService {
     void (*destroy)(Endpoint* endpoint) noexcept = nullptr;
     std::expected<void, AgentFailure> (*start)(Endpoint& endpoint) = nullptr;
     void (*stop)(Endpoint& endpoint) = nullptr;
+    // A conversation brought to it (Endpoint::admit).
+    void (*admit)(Endpoint& endpoint, std::unique_ptr<Wire> wire, Caller caller) = nullptr;
     // Serves what arrived, once a frame; the next frame's input from the connections.
     std::size_t (*pump)(Endpoint& endpoint) = nullptr;
     std::optional<AgentInput> (*take_input)(Endpoint& endpoint) = nullptr;
@@ -117,6 +119,7 @@ public:
     }
     std::expected<void, AgentFailure> start() { return service_->start(*endpoint_); }
     void stop() { service_->stop(*endpoint_); }
+    void admit(std::unique_ptr<Wire> wire, Caller caller) { service_->admit(*endpoint_, std::move(wire), std::move(caller)); }
     std::size_t pump() { return service_->pump(*endpoint_); }
     [[nodiscard]] std::optional<AgentInput> take_input() { return service_->take_input(*endpoint_); }
     [[nodiscard]] std::size_t queued() const { return service_->queued(*endpoint_); }

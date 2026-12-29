@@ -260,6 +260,7 @@ void CommandPalette::refresh() {
 void CommandPalette::mounted() {
     was_open_ = props.open;
     refresh();
+    if (const auto children = services().children(node()); props.open && !children.empty()) services().focus(children.front());
 }
 
 void CommandPalette::prop_changed(CommandPaletteProp p) {

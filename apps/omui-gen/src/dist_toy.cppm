@@ -6,7 +6,7 @@
 //                     [--fonts Inter,NotoSansSC | all] [--fonts-dir <dir>]
 //                     [--graph <mcpp graph file>] [--background #rrggbb] [--background-dark #rrggbb] [--load eager|idle|interaction] [--no-sdk]
 //                     [--later <dir>|<suffix>|</later/mount>]… [--subset <font>=<path>,<path>…]…
-//                     [--part-program <program> --part-first <program> [--part-asked <program>] [--part-needs <selector>]]
+//                     [--part-first <program> [--part-asked <program>] [--part-needs <selector>]]
 //
 // The package (Toy's rules, from github.com/bilibili/toy at ae156ec — its
 // skill's content checklist and toy_doctor.py — and the publishing guide's

@@ -6,9 +6,10 @@ module omui.host.sdl3;
 
 import std;
 import mcpplibs.os;
-import :platform;
+import omui.host.desktop;
+import :system;
 
-namespace omui::platform::system {
+namespace omui::host::sdl3::system {
 
 namespace library = mcpplibs::os::library;
 
@@ -498,4 +499,4 @@ void cocoa_frame(void* window, bool framework) {
         if (void* one = message(window, "standardWindowButton:", button)) message(one, "setHidden:", static_cast<signed char>(framework));
 }
 
-}  // namespace omui::platform::system
+}  // namespace omui::host::sdl3::system

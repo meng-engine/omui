@@ -1259,14 +1259,15 @@ int dist_toy_main(const mcpplibs::cmdline::ParsedArgs& args) {
     // A program in parts (--part-first, a world's): the whole cut in two by what the first part's program carries,
     // the second part fetched by a page whose document holds what --part-needs selects.
     if (const auto first = args.value("part-first")) {
-        const auto program = args.value("part-program");
-        if (!program) return usage("--part-first names the first part's program, --part-program the whole's (each its symbol map beside it)");
         const auto path = [](std::string_view text) { return mcpplibs::os::fs::from_utf8(text); };
         fs::path work = p.out;
         work += ".parts";
-        // The program as packed: what it carries apart is out of it already (the same functions as the staged one).
+        // The program as packed: what it carries apart is out of it already, its functions those of the staged one, whose
+        // symbol map is staged with it. (The one beside the program in the build directory may be of a later link.)
+        const fs::path names = p.stage / "bin" / (p.target + ".js.symbols");
+        if (std::error_code none; !fs::is_regular_file(names, none)) return usage(std::format("--part-first cuts by the program's symbol map, and none is staged with it ({}: link with --emit-symbol-map)", mcpplibs::os::fs::generic_utf8(names)));
         const auto asked = args.value("part-asked");
-        const auto cut = cut_part({.whole = p.out / packed, .whole_names = path(*program + ".symbols"),
+        const auto cut = cut_part({.whole = p.out / packed, .whole_names = names,
                                    .first_names = path(*first + ".symbols"), .primary = work / "first.wasm", .deferred = work / "second.wasm",
                                    .asked_names = asked ? path(*asked + ".symbols") : fs::path(), .asked = work / "asked.wasm"});
         if (!cut) {

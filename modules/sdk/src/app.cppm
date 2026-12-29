@@ -5,6 +5,7 @@ export module omui:app;
 
 import std;
 import mcpplibs.cmdline;
+import mcpplibs.os;
 import omui.core;
 import omui.view;
 import omui.agent;
@@ -13,6 +14,35 @@ import omui.ui.base;
 import omui.ui.window;
 
 export namespace omui {
+
+// What serves a page's agents, made when one first asks: who is at work shown over the application from then on
+// (`show_agent_presence`), then agent::make_page_port. A page nobody asks carries and draws neither.
+[[nodiscard]] std::unique_ptr<agent::AgentPort> make_page_port(Runtime& runtime, agent::PageOptions options);
+template <bool page = mcpplibs::os::is_emscripten>
+[[nodiscard]] constexpr agent::PortFactory port_of_a_page() noexcept {
+    if constexpr (page) return &make_page_port;
+    else return nullptr;
+}
+
+// An application's own bar: the view its row is made of, called when the window is. It brings what frames it, so that a
+// program without a bar, on a page, has no window frame in it.
+class ApplicationBar {
+public:
+    ApplicationBar() = default;
+    template <class Row>
+        requires(!std::same_as<std::remove_cvref_t<Row>, ApplicationBar> && std::constructible_from<std::function<View()>, Row>)
+    ApplicationBar(Row row) : row_(std::move(row)), framed_(&framed) {}
+
+    [[nodiscard]] explicit operator bool() const noexcept { return static_cast<bool>(row_); }
+    // The window's frame with the bar in it, kept as long as the window.
+    [[nodiscard]] std::shared_ptr<void> frame(Runtime& runtime, WindowFrameOptions options) const { return framed_(runtime, std::move(options), row_()); }
+
+private:
+    static std::shared_ptr<void> framed(Runtime& runtime, WindowFrameOptions options, View row);
+
+    std::function<View()> row_;
+    std::shared_ptr<void> (*framed_)(Runtime&, WindowFrameOptions, View) = nullptr;
+};
 
 struct VerbSpec {
     VerbDesc desc;
@@ -49,7 +79,7 @@ struct AppSpec {
     // in a terminal it is the first row, without window buttons. Its empty parts move the window, what can be operated in
     // it is operated. It keeps clear of the window's buttons by window().room_start() and room_end(); a view document
     // by a `"provided": true` signal its host gives window().bar_room ({"start", "end"}).
-    std::function<View()>  bar;
+    ApplicationBar         bar;
     std::vector<VerbSpec>  verbs;                // the application's verbs (S-1: their effects classify actions)
     // Tasks to begin with (D-186): what an agent that has never seen the application can get done here, each
     // made of the verbs above and of nodes' actions; listed by `describe`, found by intent, run as written.
@@ -110,14 +140,16 @@ struct AppSpec {
     bool                     agent_input = true;
     // What serves a page's agents (window.omui, a linked agent, the page's WebMCP tools), made when one first asks;
     // none, and a page's program carries neither the agent kernel nor the protocol (no desktop's: its endpoint).
-    agent::PortFactory       page_agents = agent::page_port;
+    // `agent::page_port`: served, and not shown over the application.
+    agent::PortFactory       page_agents = port_of_a_page();
     // Whether agents may join as players where a game offers it (plan §8.4:
     // the application allows; --no-agent-player turns it off for a run).
     bool                     agent_players = false;
     // Whether a window shows another actor at work over the application (D-160): an agent's frame at the node it
     // acts on, its name and what it says, carried from node to node by the style's motion — the host's default,
     // mounted at `agent_presence_slot` where the agent surface is built in. A headless run leaves it out (its pixels are
-    // the application's). Off: the application shows agents its own way, or not.
+    // the application's). On a page it comes with what serves its agents (`page_agents`). Off: the application shows agents
+    // its own way, or not.
     bool                     agent_presence = true;
     std::vector<std::string> grants;
     // Deployment mode is independent of the effect cap above. Automatic

@@ -38,9 +38,12 @@ export default defineProject({
         deterministic: [".", "modules/native"],
         closures: [
             // a terminal's host links no shaper and no window's host (terminal design §9: the host brings its text measure)
-            { package: "omui.host.terminal", never: ["mlibs.text.harfbuzz", "omui.host.sdl3", "omui.host.headless", "omui.host.web", "omui.host.android"] },
+            { package: "omui.host.terminal", never: ["mlibs.text.harfbuzz", "omui.host.desktop", "omui.host.sdl3", "omui.host.headless", "omui.host.web", "omui.host.android"] },
+            // applications read, run, packed and installed by a program that draws nothing: a desktop's core, a tool
+            { package: "omui.app", never: ["omui.core", "omui.viewdoc", "sunrisepeak.hanim", "mcpplibs.mrender"] },
             // an application that draws in two dimensions links nothing of three (a world is shown as a picture its owner drew)
             { package: "omui.sdk", never: ["mrender.mesh", "mrender.scene"] },
+            { package: "omui.host.desktop", never: ["mrender.mesh", "mrender.scene", "omui.host.sdl3", "mcpplibs.mwrap.sdl3"] },  // whatever system has the windows
             { package: "omui.host.sdl3", never: ["mrender.mesh", "mrender.scene"] },
             { package: "omui.host.web", never: ["mrender.mesh", "mrender.scene"] },
             { package: "omui.host.headless", never: ["mrender.mesh", "mrender.scene"] },

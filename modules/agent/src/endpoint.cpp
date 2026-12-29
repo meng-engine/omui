@@ -4,6 +4,7 @@ import std;
 import omui.core;
 import omui.view;
 import meng.agent;
+import openas;
 
 namespace omui::agent {
 
@@ -51,7 +52,15 @@ struct Endpoint::Impl {
                     .app = options.protocol.app,
                     .interface_name = std::string(interface_name),
                     .spec = std::string(spec::version),
-                    .session = [this] { return std::unique_ptr<kernel::Session>(std::make_unique<TreeSession>(*this, runtime, options.protocol)); },
+                    .session = [this](const Caller& caller) {
+                        ProtocolOptions given = options.protocol;
+                        given.frames_while_waiting = false;
+                        if (!caller.actor.empty()) given.default_actor = given.bound_actor = caller.actor;
+                        if (caller.most != openas::Effect::external) given.session_limits.cap = openas::Cap{caller.most};
+                        // One who was brought as somebody who may do everything is asked about no place either.
+                        else if (!caller.actor.empty()) given.session_limits.asks_at.reset();
+                        return std::unique_ptr<kernel::Session>(std::make_unique<TreeSession>(*this, runtime, given));
+                    },
                     .wake = options.wake,
                     .loopback = options.loopback}) {}
 };
@@ -72,6 +81,7 @@ const std::filesystem::path& Endpoint::directory() const noexcept { return impl_
 std::optional<std::uint16_t> Endpoint::loopback_port() const noexcept { return impl_->endpoint.loopback_port(); }
 const std::string& Endpoint::secret() const noexcept { return impl_->endpoint.secret(); }
 std::size_t Endpoint::connections() const { return impl_->endpoint.connections(); }
+void Endpoint::admit(std::unique_ptr<Wire> wire, Caller caller) { impl_->endpoint.admit(std::move(wire), std::move(caller)); }
 std::size_t Endpoint::pump() { return impl_->endpoint.pump(); }
 
 std::size_t Endpoint::queued() const {

@@ -1,0 +1,47 @@
+# omui.app — an application written in TypeScript, as data and code (D-563, D-565): its manifest (`app@1`), its code run behind
+# its operations, its state kept, packed as one signed file and installed. It knows no toolkit: a program that manages
+# applications and draws nothing holds it as it is.
+[package]
+namespace   = "omui"
+name        = "app"
+version     = "0.1.0"
+description = "Applications in TypeScript: what one says of itself, its code behind its operations, packed, installed and gone back to"
+license     = "Apache-2.0"
+repo        = "https://github.com/meng-engine/omui"
+
+[package.metadata.openmui]
+maturity = "preview"  # release plan §2.1: stable, preview or experimental (lint maturity)
+separate = "dependency: applications without the toolkit: a desktop's core and a tool install and run them and draw nothing"
+kind = "runtime"
+reexports = ["mlibs.json"]  # what its interface re-exports (lint module-closure)
+agent = { library = "an application's operations are a subject, by its own catalog" }
+
+# Declared data this package owns (xdef, D-209): what an application says of itself.
+[package.metadata.openmui.xdef]
+kinds   = { app = 1 }
+modules = { "omui/define" = ["app"] }
+
+[targets.omui-app]
+kind = "lib"
+
+[build]
+sources = ["src/*.cppm", "src/*.cpp"]
+
+[dependencies]
+meng.agent = { git = "https://github.com/meng-engine/magent", rev = "5036c424dd30ae927a42c4a5bf92555ff18d51f3" }
+"meng.agent.control" = { git = "https://github.com/meng-engine/magent", rev = "5036c424dd30ae927a42c4a5bf92555ff18d51f3" }
+openlifa.openas = "0.2.8"
+mlibs.json = { git = "https://github.com/meng-engine/mlibs", rev = "310af8699dda4c65c93207699ee51333f5077f23", features = ["reader"] }
+mlibs.ts = { git = "https://github.com/meng-engine/mlibs", rev = "310af8699dda4c65c93207699ee51333f5077f23" }        # its declaration evaluated, its code run
+mlibs.xdef = { git = "https://github.com/meng-engine/mlibs", rev = "310af8699dda4c65c93207699ee51333f5077f23" }
+mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "310af8699dda4c65c93207699ee51333f5077f23" }     # names, quote
+mlibs.ops = { git = "https://github.com/meng-engine/mlibs", rev = "310af8699dda4c65c93207699ee51333f5077f23" }       # its catalogs, read when it starts
+mlibs.delivery = { git = "https://github.com/meng-engine/mlibs", rev = "310af8699dda4c65c93207699ee51333f5077f23", features = ["bundle"] }  # the signed file
+mlibs.crypto = { git = "https://github.com/meng-engine/mlibs", rev = "310af8699dda4c65c93207699ee51333f5077f23" }
+mcpplibs.os     = "0.4.27"
+
+[test]
+programs = "directory"
+
+[dev-dependencies]
+mcpplibs.mtest = "0.11.7"

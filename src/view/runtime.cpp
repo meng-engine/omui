@@ -207,6 +207,11 @@ void Runtime::Impl::reconcile_outlets() {
 
 NodeId Runtime::mount(std::string_view slot, View view) {
     Impl& d = *impl_;
+    // A region has no node of its own, which a slot is: it stands in one as wide and high as the slot.
+    if (view.region && !view.type) {
+        const std::source_location where = view.where;
+        view = column({.width = mlibs::layout::Length::percent(100), .height = mlibs::layout::Length::percent(100)}, {std::move(view)}, where);
+    }
     // The slot is the view's top-level id: paths begin with it.
     if (!view.id.empty() && view.id != slot)
         mlibs::log::debug("the view mounted at '{}' had the id '{}'; the slot names it", slot, view.id);
@@ -444,8 +449,12 @@ void Runtime::resize(Size size, float scale) {
     Impl& d = *impl_;
     if (size.width == d.size.width && size.height == d.size.height && scale == d.scale) return;
     constraints_changed(d.root);
+    const bool wide = size.width != d.size.width;
     d.size = size;
     d.scale = scale;
+    if (wide)
+        for (const NodeId over : d.overlays)
+            if (d.alive(over)) d.sync_style(over);  // as wide as it asks, or as the window is
     d.layout.mark_dirty(d.at(d.root).layout);
     d.touch(dirty_layout | dirty_paint | dirty_semantics);
 }
@@ -1359,14 +1368,17 @@ void Runtime::text_input(NodeId node, std::optional<Rect> caret) {
     in.text_input = *caret;
 }
 
-std::string Runtime::clipboard_text() { return impl_->clipboard_read ? impl_->clipboard_read() : impl_->clipboard; }
+void Runtime::read_clipboard(std::function<void(std::string)> take) {
+    if (impl_->clipboard_read) impl_->clipboard_read(std::move(take));
+    else take(impl_->clipboard);
+}
 
 void Runtime::set_clipboard_text(std::string_view text) {
     if (impl_->clipboard_write) impl_->clipboard_write(text);
     else impl_->clipboard = std::string(text);
 }
 
-void Runtime::set_clipboard(std::function<std::string()> read, std::function<void(std::string_view)> write) {
+void Runtime::set_clipboard(std::function<void(std::function<void(std::string)>)> read, std::function<void(std::string_view)> write) {
     impl_->clipboard_read = std::move(read);
     impl_->clipboard_write = std::move(write);
 }

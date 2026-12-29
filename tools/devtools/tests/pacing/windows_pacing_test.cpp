@@ -7,6 +7,7 @@ import std;
 import mlibs.stats;
 import mlibs.text.harfbuzz;
 import mcpplibs.os;
+import omui.host.desktop;
 import omui.host.sdl3;
 import omui.host.sdl3.gpu;  // the GPU path, installed as an application's SDK installs it
 import omui.devtools.x11;
@@ -31,6 +32,7 @@ mlibs::text::FontCollection& fonts() {
 
 DesktopOptions options(std::string app) {
     agent::install();
+    host::sdl3::install();
     host::sdl3::gpu::install();
     DesktopOptions o;
     o.title = "openmui windows";

@@ -11,4 +11,5 @@ openmui's components (`omui.ui.*`), contract-first: each `*.contract.omui.toml` 
 | [graph](graph) | Graphs edited by hand: nodes with ports, edges between them, a layered layout, selection, pan and zoom through the canvas's camera, the keyboard; a state machine's designer and a node network's editor |
 | [manipulate](manipulate) | Direct manipulation of boxes: handles, snapping to edges and centres with guides, align and distribute, a marquee; every gesture one action |
 | [markdown](markdown) | Markdown as semantic nodes: links with external effects, tasks, code, tables, streaming |
+| [text_grid](text_grid) | Text in cells of one size: a terminal's screen and what scrolled off it, a log, a file in hexadecimal; drawn a row at a time, chosen and copied by cells, what is typed given to its program |
 | [timeline](timeline) | The timeline every editor shares: tracks of clips, a ruler and a playhead; moves, trims, splits and removals by pointer, keys or agents, every edit undone exactly |

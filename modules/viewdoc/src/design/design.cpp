@@ -202,7 +202,7 @@ struct Views::State {
         for (const auto& [name, hash] : components) made = (made ^ hash) * 1099511628211ull;
         if (const auto kept = scenes.find(of); kept != scenes.end() && kept->second.first == made) return kept->second.second;
         Scene out{.stem = stem, .file = doc->path(), .json = {}, .problem = {}, .states = {}};
-        auto states = states_of(directory, stem, mark == std::string_view::npos ? std::string_view() : of.substr(mark + 1), fixtures);
+        auto states = states_of(root, directory, stem, mark == std::string_view::npos ? std::string_view() : of.substr(mark + 1), fixtures);
         if (!states) return std::unexpected(states.error());
         out.states = std::move(*states);
         if (auto why = doc->shelf.files.refused(doc->text, doc->file)) out.problem = std::move(*why);

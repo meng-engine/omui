@@ -6,10 +6,10 @@ Each package's manifest says its label (`maturity`); lint `maturity` holds stabl
 
 | Capability | Label | Packages | Evidence |
 |---|---|---|---|
-| The semantic tree, views, layout, signals, themes | stable | `omui.core`, `omui.view`, `omui.semantic`, `omui.theme` | [semantic_test](../tests/semantic/semantic_test.cpp), [view tests](../tests/view) |
+| The semantic tree, views, layout, signals, themes | stable | `omui.core`, `omui.view`, `omui.semantic`, `omui.theme` | [semantic_test](../tests/semantic/semantic_test.cpp), [view tests](../tests/views) |
 | Components (base, window, markdown, canvas) | stable | `omui.ui.*` | [base components' tests](../modules/components/base/tests/base) |
 | TypeScript and JavaScript, view documents | stable | `omui.lang.*`, `omui.viewdoc`, `omui.expr` | [define_test](../modules/lang/ts/tests/define_test.cpp), [viewdoc_test](../modules/viewdoc/tests/viewdoc_test.cpp) |
-| Desktop and Web hosts, headless | stable; the desktop host's system notifications go through `mpal` (preview, `lower`) | `omui.host.sdl3`, `omui.host.web`, `omui.host.headless` | [sdl3_test](../modules/host/sdl3/tests/sdl3/sdl3_test.cpp), [headless_test](../modules/components/base/tests/headless_test.cpp), [the Web's drawing_test](../modules/host/web/tests/drawing_test.cpp) |
+| Desktop and Web hosts, headless | stable; the desktop host's system notifications go through `mpal` (preview, `lower`) | `omui.host.desktop` (on `omui.host.sdl3`), `omui.host.web`, `omui.host.headless` | [sdl3_test](../modules/host/sdl3/tests/sdl3/sdl3_test.cpp), [headless_test](../modules/components/base/tests/headless_test.cpp), [the Web's drawing_test](../modules/host/web/tests/drawing_test.cpp) |
 | The agent surface, the `omui` command, MCP | stable | `omui.agent`, `omui.cli`, `omui.mcp` | [agent_session_test](../modules/agent/tests/agent/agent_session_test.cpp), [cli_test](../apps/omui/tests/cli/cli_test.cpp) |
 | The SDK (`import omui;`) | stable; carries `omui.generate` and the Android host as preview (`lower`) | `omui.sdk` | [agent_startup_test](../modules/sdk/tests/sdk/agent_startup_test.cpp) |
 | Runtime generation; the designer slot and its suite (the designer itself is Meng Studio's) | preview; the slot's suite stable | `omui.generate`, `omui.player.cts` | [generation_test](../modules/sdk/tests/sdk/generation_test.cpp), [stand_in_test](../modules/player/cts/tests/stand_in_test.cpp) |

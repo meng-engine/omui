@@ -18,11 +18,16 @@ One row a package, with its label (`maturity`, D-189). Each package's README is 
 | [omui.lang](../modules/lang) | stable | The script binding profile over the C ABI: script thread, views as documents, mirrored signals, handlers |
 | [omui.lang.js](../modules/lang/js) | stable | JavaScript and TypeScript (QuickJS-ng): builders, signals, expressions, verbs, models |
 | [omui.lang.ts](../modules/lang/ts) | stable | TypeScript's data formats, declarations and edits of builder calls (over `mlibs.ts`) |
+| [omui.app](../modules/app) | preview | Applications by their own description (`app@1`): read, run, packed, installed; no toolkit |
+| [omui.app.view](../modules/app/view) | preview | Applications' views at a program's places, their words |
 | [omui.player](../modules/player) | stable | The player: an application's views, components and scripts, run and reloaded in place; the designer slot |
 | [omui.player.cts](../modules/player/cts) | stable | The designer slot's conformance suite and its stand-in (D-314) |
 | [omui.sdk](../modules/sdk) | stable | The umbrella users name (`import omui;`): the runtime, base components, default theme, `omui::run`, runtime generation |
 | [omui.host.headless](../modules/host/headless) | stable | A stepped virtual clock, injected input, CPU pixels and PNG, the agent endpoint |
-| [omui.host.sdl3](../modules/host/sdl3) | stable | The desktop host over SDL3: window, input, IME, clipboard, cursors, CPU or GPU frames |
+| [omui.host.desktop](../modules/host/desktop) | stable | The desktop host: the frame loop, windows, devices, accessibility and agent endpoint, over any window system |
+| [omui.host.sdl3](../modules/host/sdl3) | stable | SDL3 as its window system: windows, input, IME, gamepads, clipboard, cursors, the CPU's frames shown |
+| [omui.host.opensal](../modules/host/opensal) | preview | opensal as its window system: windows, input, text and the clipboard over a connection, no system's library linked |
+| [omui.host.desktop.cts](../modules/host/desktop/cts) | preview | The window system's slot as conformance cases: windows, frames, input, the clipboard, waking |
 | [omui.host.sdl3.gpu](../modules/host/sdl3/gpu) | stable | The desktop host's GPU path: SDL_GPU's device and mrender's renderer at the host's slot |
 | [omui.host.web](../modules/host/web) | stable | The browser: a canvas, input, the page's document layer (find, select, links), the agent's tools |
 | [omui.host.terminal](../modules/host/terminal) | preview | A terminal: character cells from the display list, keys, mouse and paste, the agent endpoint |
@@ -47,6 +52,7 @@ One row a package, with its label (`maturity`, D-189). Each package's README is 
 | [omui.ui.graph](../modules/components/graph) | preview | Graphs edited by hand: nodes with ports, edges, a layered layout, selection, pan and zoom, the keyboard |
 | [omui.ui.manipulate](../modules/components/manipulate) | preview | Boxes moved, resized, aligned and chosen by hand: handles, snapping with guides, align and distribute, a marquee |
 | [omui.ui.markdown](../modules/components/markdown) | stable | CommonMark and GFM as semantic nodes; links, tasks, code, tables, streaming |
+| [omui.ui.text_grid](../modules/components/text_grid) | preview | Text in cells of one size: a terminal's screen, a log, a file in hexadecimal; only changed rows drawn, chosen and copied by cells |
 | [omui.ui.timeline](../modules/components/timeline) | stable | A timeline to edit: tracks of clips, a playhead, every edit undone exactly |
 
 ## The component works, samples and examples

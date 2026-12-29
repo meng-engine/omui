@@ -32,7 +32,7 @@ public:
     void semantics(SemanticsContext& ctx, spec::SemanticNode& node) const;
     std::vector<Element> compose();
     bool on_event(EventContext& ctx, const InputEvent& e);
-    [[nodiscard]] std::optional<WindowArea> window_area(Point local, Size size) const;
+    [[nodiscard]] std::vector<WindowPart> window_parts(Size size) const;
 
     void laid_out();
     ActResult minimize(ActContext& ctx);

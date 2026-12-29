@@ -293,12 +293,13 @@ std::string window_mode(const AppSpec& app, const RunOptions& o) {
 
 // The framework's frame around the application, when it may show (D-75), and the application's bar in it. Without a
 // bar only a window whose frame may be the interface's has one: a page is its own window.
-std::unique_ptr<FramedWindow> frame_of(Runtime& rt, const AppSpec& app, std::string_view mode) {
+std::shared_ptr<void> frame_of(Runtime& rt, const AppSpec& app, std::string_view mode) {
     if (!app.bar && (!hosting::frames_window || mode == "native")) return nullptr;
     WindowFrameOptions f = app.frame;
     if (!f.title.is_set()) f.title = app.title;
-    if (app.bar) return std::make_unique<FramedWindow>(rt, std::move(f), app.bar());
-    return std::make_unique<FramedWindow>(rt, std::move(f));
+    if (app.bar) return app.bar.frame(rt, std::move(f));
+    if constexpr (hosting::frames_window) return std::make_shared<FramedWindow>(rt, std::move(f));
+    return nullptr;
 }
 
 // A headless run's window (a frame drawn as it would be on a desktop, for
@@ -595,7 +596,19 @@ int headless(AppSpec app, const RunOptions& o, const std::shared_ptr<AgentAccess
     return 0;
 }
 
+// Whether the application of this page has its agents shown over it (AppSpec::agent_presence): a page runs one.
+bool shows_agents = true;
+
 }  // namespace
+
+std::shared_ptr<void> ApplicationBar::framed(Runtime& runtime, WindowFrameOptions options, View row) {
+    return std::make_shared<FramedWindow>(runtime, std::move(options), std::move(row));
+}
+
+std::unique_ptr<agent::AgentPort> make_page_port(Runtime& runtime, agent::PageOptions options) {
+    if (shows_agents) show_agent_presence(runtime);
+    return agent::make_page_port(runtime, std::move(options));
+}
 
 int run(AppSpec given, const RunOptions& o) {
     // A page's loop leaves main by unwinding its stack (omui.host.web's Web::run), and native wasm exceptions run every
@@ -619,13 +632,16 @@ int run(AppSpec given, const RunOptions& o) {
         if (!filter.empty())
             if (auto r = set_log_filter(filter); !r) warn("log filter `{}`: {}", filter, r.error());
     if (!o.profile.empty()) mlibs::trace::start();
+    // Written where the run ends: a page's never does, and has no file to write.
     struct Profile {
         const std::filesystem::path& file;
         ~Profile() {
-            if (file.empty()) return;
-            const mlibs::trace::Trace t = mlibs::trace::stop();
-            if (auto w = mcpplibs::os::fs::write_atomic(file, t.chrome_json()); !w) error("{}: {}", utf8(file), w.error().message());
-            else std::print(std::cerr, "{}", t.table());
+            if constexpr (!mcpplibs::os::is_emscripten) {
+                if (file.empty()) return;
+                const mlibs::trace::Trace t = mlibs::trace::stop();
+                if (auto w = mcpplibs::os::fs::write_atomic(file, t.chrome_json()); !w) error("{}: {}", utf8(file), w.error().message());
+                else std::print(std::cerr, "{}", t.table());
+            }
         }
     } profile{o.profile};
     languages_of(app, o, o.headless ? std::vector<std::string>{} : hosting::host_locales());
@@ -648,10 +664,10 @@ int run(AppSpec given, const RunOptions& o) {
     if (o.terminal)
         return hosting::terminal(app, o, [&](Runtime& rt) -> std::shared_ptr<void> {
             struct Kept {
-                std::unique_ptr<FramedWindow> frame;  // the application's bar, where it has one
-                Prepared                      prepared;
-                TearDown                      teardown;  // declared last: it goes first
-                Kept(AppSpec& a, Runtime& r, std::unique_ptr<FramedWindow> f, Prepared p) : frame(std::move(f)), prepared(std::move(p)), teardown(a, r) {}
+                std::shared_ptr<void> frame;  // the application's bar, where it has one
+                Prepared              prepared;
+                TearDown              teardown;  // declared last: it goes first
+                Kept(AppSpec& a, Runtime& r, std::shared_ptr<void> f, Prepared p) : frame(std::move(f)), prepared(std::move(p)), teardown(a, r) {}
             };
             if (!opened(app)) return nullptr;
             auto prepared = prepare(rt, app, access);
@@ -665,17 +681,15 @@ int run(AppSpec given, const RunOptions& o) {
         if (!opened(app)) return nullptr;
         auto prepared = prepare(rt, app, access);
         // Other actors at work, over the application (D-160): where agents can reach it at all (its agent surface).
-        if (app.agent_presence && prepared.jobs) {
-            Element presence = agent_presence({.id = "presence"});
-            rt.set_slot_presented(agent_presence_slot, false);  // who is at work, never the design: its own motion
-            rt.mount(agent_presence_slot, std::move(presence));
-        }
+        // A page's agents come by its port, and what shows them with it (make_page_port).
+        if constexpr (mcpplibs::os::is_emscripten) shows_agents = app.agent_presence;
+        else if (app.agent_presence && prepared.jobs) show_agent_presence(rt);
         // Kept as long as the window: the frame, the tasks and generation, and the teardown before them.
         struct Kept {
-            std::unique_ptr<FramedWindow> frame;
-            Prepared                      prepared;
-            TearDown                      teardown;  // declared last: it goes first
-            Kept(AppSpec& a, Runtime& r, std::unique_ptr<FramedWindow> f, Prepared p) : frame(std::move(f)), prepared(std::move(p)), teardown(a, r) {}
+            std::shared_ptr<void> frame;
+            Prepared              prepared;
+            TearDown              teardown;  // declared last: it goes first
+            Kept(AppSpec& a, Runtime& r, std::shared_ptr<void> f, Prepared p) : frame(std::move(f)), prepared(std::move(p)), teardown(a, r) {}
         };
         return std::make_shared<Kept>(app, rt, frame_of(rt, app, mode), std::move(prepared));
     });
@@ -705,7 +719,7 @@ std::vector<std::string> capabilities() {
                                                                                            {"omui.agent.endpoint", "agent"},
                                                                                            {"omui.agent.page", "agent"},
                                                                                            {"omui.sdk.generation", "generate"},
-                                                                                           {"omui.host.sdl3.gpu", "gpu"},
+                                                                                           {"omui.host.desktop.gpu", "gpu"},
                                                                                            {"omui.accessibility.service", "accessibility-bridge"}}};
     std::vector<std::string> out;
     for (const mlibs::compose::Described& slot : mlibs::compose::process().describe()) {

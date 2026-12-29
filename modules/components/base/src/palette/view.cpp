@@ -21,6 +21,8 @@ constexpr float palette_w = 520;
 
 }  // namespace
 
+void register_catalog_palette() { register_type(component_type<CatalogPalette>()); }
+
 palette::CommandSet& CatalogPalette::commands() const { return palette::command_set(props.set.empty() ? "default" : props.set); }
 
 const palette::Keymap* CatalogPalette::keymap() const { return props.keymap.empty() ? nullptr : &palette::keymap(props.keymap); }
@@ -89,6 +91,12 @@ void CatalogPalette::refresh() {
 void CatalogPalette::mounted() {
     was_open_ = props.open;
     refresh();
+    if (props.open) typed_in();
+}
+
+// The field is typed in from here on, by whoever opened it.
+void CatalogPalette::typed_in() {
+    if (const auto children = services().children(node()); !children.empty()) services().focus(children.front());
 }
 
 void CatalogPalette::prop_changed(CatalogPaletteProp p) {
@@ -106,6 +114,7 @@ void CatalogPalette::prop_changed(CatalogPaletteProp p) {
         if (!props.query.empty()) write_query({});  // it opens on no words
         refresh();  // the commands as they are now
         fresh();
+        typed_in();
     }
     if (!props.open && was_open_) emit_closed();
     was_open_ = props.open;
@@ -331,7 +340,8 @@ void CatalogPalette::paint(PaintContext& ctx) const {
         const Color muted = theme.color("text_muted");
         const Size keys = shown_[index].keys.empty() ? Size{} : keys_[index].measure(ctx.services, muted);
         parts::command_entry(ctx, row, index == chosen_, "chosen", shown_[index].id, titles_[index], keys.width);
-        if (keys.width > 0) keys_[index].paint(ctx, {row.right() - 10 - keys.width, row.y + (row.height - keys.height) / 2}, muted);
+        if (keys.width > 0)
+            ctx.part({.role = "keys", .id = shown_[index].id, .allocation = row}, [&] { keys_[index].paint(ctx, {row.right() - 10 - keys.width, row.y + (row.height - keys.height) / 2}, muted); });
     }
     if (!outcome_.empty()) parts::caption(ctx, outcome_, {16, ctx.size.height - 8 - 20}, theme.color(outcome_ok_ ? "text_muted" : "danger"));
 }

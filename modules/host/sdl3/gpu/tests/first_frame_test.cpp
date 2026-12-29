@@ -5,6 +5,7 @@
 import std;
 import mlibs.text.harfbuzz;
 import mcpplibs.os;
+import omui.host.desktop;
 import omui.host.sdl3;
 import omui.ui.base;  // a button in the first frame
 import omui.host.sdl3.gpu;  // the GPU path, installed as an application's SDK installs it
@@ -26,6 +27,7 @@ mlibs::text::FontCollection& fonts() {
 }
 
 DesktopOptions offscreen(std::string app) {
+    host::sdl3::install();
     host::sdl3::gpu::install();  // every host of these tests may draw on a device
     DesktopOptions options;
     options.title = "openmui test";

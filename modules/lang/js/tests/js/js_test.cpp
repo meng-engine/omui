@@ -35,6 +35,13 @@ using lang::Json;
 
 namespace {
 
+// What is on the clipboard, where it is there at once.
+std::string copied(omui::Runtime& runtime) {
+    std::string text;
+    runtime.read_clipboard([&](std::string given) { text = std::move(given); });
+    return text;
+}
+
 OmuiString str(std::string_view s) { return {s.data(), s.size()}; }
 void collect(void* user, const char* data, std::size_t size) { static_cast<std::string*>(user)->append(data, size); }
 
@@ -356,7 +363,7 @@ mount("main", column({}, [button({ id: "copy", text: "Copy", onPress: () => copy
         expect(ran.has_value()) << (ran ? "" : ran.error().text());
         expect(eq(r.act("main/copy", "activate"), std::int64_t{0}));
         r.settle(js.host);
-        expect(eq(omui::abi::runtime_of(r.rt)->clipboard_text(), std::string("omui connect 7KQ2-M9")));
+        expect(eq(copied(*omui::abi::runtime_of(r.rt)), std::string("omui connect 7KQ2-M9")));
         expect(js.errors.empty()) << (js.errors.empty() ? "" : js.errors[0]);
     };
 

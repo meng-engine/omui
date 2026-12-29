@@ -233,6 +233,7 @@ void InterfaceSubject::operate(std::string_view operation, const meng::agent::Re
 ProcessSession::ProcessSession(Runtime& runtime, ProtocolOptions options)
     : runtime_(runtime),
       default_actor_(options.default_actor),
+      bound_actor_(options.bound_actor),
       protocol_(runtime, options),
       interface_(runtime, protocol_, {.traces_pixels = static_cast<bool>(options.pixel_owner)}) {}
 
@@ -259,6 +260,16 @@ void ProcessSession::request(std::string_view line, const meng::agent::Reply& re
     if (auto parsed = mlibs::json::Document::parse(line, "request"); parsed && parsed->root().is_object()) {
         const mlibs::json::Node asked = parsed->root();
         const std::string op = asked["op"].text().value_or("");
+        if (const std::string says = asked["actor"].text().value_or(""); !bound_actor_.empty() && !says.empty() && says != bound_actor_) {
+            Envelope refusal;
+            refusal.error(spec::error_code::refused, std::format("this conversation is {}'s: a request in it is not {}'s", bound_actor_, says),
+                          Value{}.set("actor", bound_actor_)).result(spec::exit_code::failure);
+            const Value* re = nullptr;
+            const auto whole = parse_json(line);
+            if (whole && whole->map()) re = whole->get("re");
+            for (const std::string& record : lines(refusal, re ? *re : Value{}, Value{})) reply(record);
+            return;
+        }
         // A session's own requests are the kernel's. Those the protocol has too (`of_both`), for the interface, are the
         // kernel's where they name a subject held beside it.
         const std::string named = asked["subject"].text().value_or("");
@@ -323,16 +334,18 @@ namespace {
 
 class PagePort final : public AgentPort {
 public:
-    PagePort(Runtime& runtime, ProtocolOptions options) : session_(runtime, std::move(options)) {}
+    PagePort(Runtime& runtime, ProtocolOptions options, CaptureSvgFn vectors) : session_(runtime, std::move(options)), vectors_(std::move(vectors)) {}
     void request(std::string_view line, const meng::agent::Reply& reply) override { session_.request(line, reply); }
     std::optional<AgentInput> take_input() override { return session_.protocol().take_input(); }
     std::size_t poll() override {
         session_.poll();
         return session_.protocol().pending();
     }
+    std::expected<VectorCapture, ViewFailure> vectors(Rect region) override { return vectors_(region); }
 
 private:
     ProcessSession session_;
+    CaptureSvgFn   vectors_;
 };
 
 }  // namespace
@@ -351,8 +364,11 @@ std::unique_ptr<AgentPort> make_page_port(Runtime& runtime, PageOptions page) {
         if (!png) return std::unexpected(ViewFailure{ViewError::capture_failed, std::move(png.error())});
         return std::move(*png);
     };
-    options.capture_svg = std::move(page.svg);
-    return std::make_unique<PagePort>(runtime, std::move(options));
+    options.capture_svg = [&runtime, resources = std::move(page.resources), scale = std::move(page.scale)](Rect region) {
+        return vector_capture(runtime, resources(), region, scale(), std::nullopt);
+    };
+    CaptureSvgFn vectors = options.capture_svg;
+    return std::make_unique<PagePort>(runtime, std::move(options), std::move(vectors));
 }
 
 }  // namespace omui::agent

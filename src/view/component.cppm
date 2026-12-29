@@ -517,7 +517,8 @@ public:
     // Text input (input methods): where the caret is, so the candidate
     // window follows it.
     virtual void text_input(NodeId node, std::optional<Rect> caret) = 0;
-    [[nodiscard]] virtual std::string clipboard_text() = 0;
+    // What was copied, given to `take`: at once, or — another program has it — a moment later, on the thread of the interface.
+    virtual void read_clipboard(std::function<void(std::string)> take) = 0;
     virtual void set_clipboard_text(std::string_view text) = 0;
     // What others did here (a panel of another actor's actions): the
     // journal, oldest first; the scope whose `undo` takes an entry back now
@@ -623,6 +624,9 @@ struct EventContext {
     bool      stopped = false;
     // Whose input this is (openas): what a component acts on their behalf as. Null for an event no one gave.
     const Actor* actor = nullptr;
+    // Of a key pressed: what it writes follows it, as text or as what an input method is writing. For who gives keys
+    // on to a program that is given the text as well.
+    bool writes = false;
 
     void stop() noexcept { stopped = handled = true; }
     void emit(std::string_view event, const Value& args = {}) { services.emit(node, event, args); }
@@ -718,6 +722,13 @@ enum class WindowArea : std::uint8_t {
     resize_bottom_right, resize_bottom, resize_bottom_left, resize_left,
 };
 
+// One of the rectangles of a framework-drawn window that are the system's to act on, logical pixels.
+struct WindowPart {
+    WindowArea area = WindowArea::client;
+    Rect       rect;
+    friend bool operator==(const WindowPart&, const WindowPart&) = default;
+};
+
 // The function table of a component type.
 struct ComponentType {
     std::string_view          name;
@@ -748,9 +759,10 @@ struct ComponentType {
     // effect over it (neon lights them, metaball merges them, D-69); none:
     // its box. Answers how many it wrote.
     std::size_t (*effect_shapes)(const void*, Size, Rect content, std::span<mrender::EffectShape> out) = nullptr;
-    // A window's frame (D-75): what a point of its box is — its title bar
-    // moves the window, its edges resize it — or nothing, for what is beneath.
-    std::optional<WindowArea> (*window_area)(const void*, Point local, Size) = nullptr;
+    // A window's frame (D-75): the parts of its box — its title bar moves
+    // the window, its edges resize it; of two that share a point the first is
+    // meant, and a point in none is what lies beneath.
+    std::vector<WindowPart> (*window_parts)(const void*, Size) = nullptr;
     // Which points of its box take the pointer (a figure over a page: only
     // where it is drawn, the page beneath elsewhere); none: all of it.
     bool (*hits)(const void*, Point local, Size) = nullptr;
@@ -889,8 +901,8 @@ template <class C>
             x.paint = [](const void* p, PaintContext& ctx) { static_cast<const C*>(p)->paint(ctx); };
         if constexpr (requires(const C& c, Size sz, Rect r, std::span<mrender::EffectShape> o) { { c.effect_shapes(sz, r, o) } -> std::same_as<std::size_t>; })
             x.effect_shapes = [](const void* p, Size sz, Rect r, std::span<mrender::EffectShape> o) { return static_cast<const C*>(p)->effect_shapes(sz, r, o); };
-        if constexpr (requires(const C& c, Point p, Size sz) { { c.window_area(p, sz) } -> std::same_as<std::optional<WindowArea>>; })
-            x.window_area = [](const void* p, Point at, Size sz) { return static_cast<const C*>(p)->window_area(at, sz); };
+        if constexpr (requires(const C& c, Size sz) { { c.window_parts(sz) } -> std::same_as<std::vector<WindowPart>>; })
+            x.window_parts = [](const void* p, Size sz) { return static_cast<const C*>(p)->window_parts(sz); };
         if constexpr (requires(const C& c, Point p, Size sz) { { c.hits(p, sz) } -> std::same_as<bool>; })
             x.hits = [](const void* p, Point at, Size sz) { return static_cast<const C*>(p)->hits(at, sz); };
         if constexpr (requires(const C& c, Point p, Size sz) { { c.hits_first(p, sz) } -> std::same_as<bool>; })

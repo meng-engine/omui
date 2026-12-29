@@ -12,6 +12,7 @@ export module omui.agent:endpoint;
 import std;
 import omui.core;
 import omui.view;
+import meng.agent;
 import :protocol;
 
 export namespace omui::agent {
@@ -29,6 +30,10 @@ struct EndpointOptions {
     // (<name>.secret, readable by this program's user alone), else it is closed.
     std::optional<std::uint16_t> loopback;
 };
+
+// A conversation that was brought to the program, and who is at its other end (meng.agent).
+using meng::agent::Caller;
+using meng::agent::Wire;
 
 // The per-user directory endpoints live in: the runtime directory (XDG),
 // else a temporary one, plus "openmui".
@@ -63,6 +68,10 @@ public:
     // On the loopback (EndpointOptions::loopback): its port and the secret a connection gives first.
     [[nodiscard]] std::optional<std::uint16_t> loopback_port() const noexcept;
     [[nodiscard]] const std::string& secret() const noexcept;
+
+    // A conversation brought to the program (whoever has its windows brings one who reads it), listening or not; from any
+    // thread. Its requests are the caller's and do no more than they may.
+    void admit(std::unique_ptr<Wire> wire, Caller caller);
 
     // Serves what arrived and checks pending waits; call once per frame on
     // the UI thread. Answers how many requests it served.

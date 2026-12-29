@@ -7,6 +7,7 @@ import omui.view;
 import omui.ui.base;
 import meng.agent;
 import hanim.timeline;
+import mcpplibs.os;
 
 namespace omui::generate {
 
@@ -297,6 +298,8 @@ void Replayer::present() {
     bottom.prop("pointer_events", through("children"));
     // The step's maker: the host's presence where a window has one (its default, D-160), else its own.
     std::vector<Element> layers;
+    // A page's comes with its agents: here it is wanted before one asked.
+    if constexpr (mcpplibs::os::is_emscripten) show_agent_presence(runtime_);
     if (!runtime_.valid(runtime_.find(agent_presence_slot)))
         layers.push_back(agent_presence({.id = "presence", .actors = "agent:", .trail = 0, .width = window.width, .height = window.height}));
     // The course on the application's node (the site's O): the steps on its shape where it is drawn, the node's own

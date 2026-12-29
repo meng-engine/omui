@@ -344,8 +344,7 @@ std::optional<RuntimeLauncher> runtime_launcher(std::ostream& err) {
 // TypeScript application whose player is this release's (`omui.entry.player = "0.1.0"`) runs through it — `omui new`
 // then `omui dev` call no compiler. A checkout's paths, or another version, and nothing is found: mcpp builds the
 // project's own player, as before.
-std::optional<std::filesystem::path> shipped_player() {
-    if (!names_shipped_player(mcpplibs::os::fs::read("mcpp.toml").value_or(""))) return std::nullopt;
+std::optional<std::filesystem::path> player_beside() {
     const auto found = mcpplibs::os::env::find_executable("omui-player");
     if (!found) return std::nullopt;
     // What it says it is: another release's on PATH is not this one's.
@@ -360,6 +359,7 @@ std::optional<std::filesystem::path> shipped_player() {
     if (version != release_version) return std::nullopt;
     return *found;
 }
+std::optional<std::filesystem::path> shipped_player() { return names_shipped_player(mcpplibs::os::fs::read("mcpp.toml").value_or("")) ? player_beside() : std::nullopt; }
 
 // What fills a development role in this project (D-313): the first package of its graph that offers it to omui —
 // Meng Studio's development player (`dev-player`) and host (`dev-host`), its designer (`designer`). omui depends on
@@ -392,8 +392,26 @@ Ran run_contribution(const mlibs::project::Contribution& contribution, std::vect
 // agent endpoint), saying how to add Meng Studio. run and build: mcpp; a release links a designer only where the
 // application depends on one itself (a design tool that ships it, omui.config.ts `designer.release`). A TypeScript
 // application of this release runs through the player the tool ships (nothing built); a build compiles.
-int launch(std::string_view name, bool release, bool headless, std::vector<std::string> rest, bool json, std::ostream& out, std::ostream& err) {
+int launch(std::string_view name, const std::optional<std::string>& app, bool release, bool headless, std::vector<std::string> rest, bool json, std::ostream& out, std::ostream& err) {
     Ran ran;
+    // One that says itself what it is needs no project: the player beside this program shows it.
+    if (const auto described = described_application(app); !described) {
+        err << std::format("omui {}: {}\n", name, described.error());
+        return 2;
+    } else if (!described->empty()) {
+        const auto player = player_beside();
+        if (!player) {
+            err << std::format("omui {}: omui-player {}, which comes with omui, is not found\n", name, release_version);
+            return 1;
+        }
+        std::vector<std::string> args{"--manifest", mcpplibs::os::fs::utf8(*described)};
+        if (name == "dev") args.push_back("--dev");
+        if (headless) args.push_back("--serve");
+        std::ranges::move(rest, std::back_inserter(args));
+        ran = run_tool(mcpplibs::os::fs::utf8(*player), std::move(args), err);
+        record(out, json, name, ran);
+        return ran.code;
+    }
     if (name == "dev") {
         const auto config = read_config();
         if (!config) {
@@ -626,11 +644,12 @@ int operation(std::string_view op, const meng::agent::Arguments& a, std::ostream
         return ran.code;
     }
     // What holds the terminal (dev, run, connect, mcp): a person's command line runs it; an agent's session refuses it.
-    if (name == "dev" || name == "run") return launch(name, a.flag("release"), a.flag("headless"), a.values("rest"), true, out, err);
+    if (name == "dev" || name == "run") return launch(name, a.value("app"), a.flag("release"), a.flag("headless"), a.values("rest"), true, out, err);
+    if (name.starts_with("app.")) return application(name.substr(4), a, out, err);
     if (name == "connect") return connect(a, out, err);
     if (name == "mcp") return serve_mcp(a, err);
     if (name == "build" && a.flag("web")) return build_web(a.value("lang").value_or(""), a.flag("look"), a.values("rest"), out, err);
-    if (name == "build") return launch(name, a.flag("release"), false, a.values("rest"), true, out, err);
+    if (name == "build") return launch(name, std::nullopt, a.flag("release"), false, a.values("rest"), true, out, err);
     if (name == "deps") return deps(true, out, err);
     if (name == "tools") return tools(true, out, err);
     if (name == "config") return config(true, out, err);

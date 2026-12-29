@@ -122,40 +122,126 @@ bool window_drags_at(const Services& services, Point p) {
     return window_area_at(rt, p, rt.size()) == WindowArea::drag;
 }
 
+std::vector<WindowPart> window_edges(Size size, float reach, float corner) {
+    if (reach <= 0) return {};
+    corner = std::max(corner, reach);
+    const float right = size.width - reach, bottom = size.height - reach, far = size.width - corner, low = size.height - corner;
+    const float side = corner - reach;
+    using enum WindowArea;
+    // A corner is two bands: along the edge above or beneath, and along the side.
+    return {{resize_top_left, {0, 0, corner, reach}},       {resize_top_left, {0, reach, reach, side}},
+            {resize_top_right, {far, 0, corner, reach}},    {resize_top_right, {right, reach, reach, side}},
+            {resize_bottom_left, {0, bottom, corner, reach}}, {resize_bottom_left, {0, low, reach, side}},
+            {resize_bottom_right, {far, bottom, corner, reach}}, {resize_bottom_right, {right, low, reach, side}},
+            {resize_top, {corner, 0, far - corner, reach}}, {resize_bottom, {corner, bottom, far - corner, reach}},
+            {resize_left, {0, corner, reach, low - corner}}, {resize_right, {right, corner, reach, low - corner}}};
+}
+
+namespace {
+
+bool resizes(WindowArea a) { return a != WindowArea::client && a != WindowArea::drag; }
+
+// From its left and top on, and to its right and bottom but for them: rectangles beside each other share no point.
+bool holds(const Rect& r, Point p) { return p.x >= r.x && p.y >= r.y && p.x < r.x + r.width && p.y < r.y + r.height; }
+
+std::optional<WindowArea> part_at(std::span<const WindowPart> parts, Point p) {
+    const auto found = std::ranges::find_if(parts, [&](const WindowPart& part) { return holds(part.rect, p); });
+    return found == parts.end() ? std::nullopt : std::optional(found->area);
+}
+
+}  // namespace
+
 WindowArea window_area_at(const Runtime& rt, Point p, Size size, float margin) {
     // From the deepest node out: whether something under the point can be
     // operated, is marked to drag, or is a frame that says what it is.
     bool operated = false, marked = false, framed = false;
     std::optional<WindowArea> frame;
-    for (NodeId n = rt.hit_test(p); rt.valid(n); n = rt.parent(n)) {
+    for (NodeId n = rt.hit_test(p); rt.valid(n) && !framed; n = rt.parent(n)) {
         const ComponentType& type = rt.type(n);
-        if (type.window_area && !framed) {
+        if (type.window_parts) {
             framed = true;
             const Rect b = rt.bounds(n);
-            frame = type.window_area(rt.instance_of(n, type), {p.x - b.x, p.y - b.y}, {b.width, b.height});
+            frame = part_at(type.window_parts(rt.instance_of(n, type), {b.width, b.height}), {p.x - b.x, p.y - b.y});
+            break;
         }
-        if (framed) continue;
         if (!operated && operable(rt.semantic_node(n))) operated = true;
         if (!operated && rt.get(n, "window_area").as_string() == "drag") marked = true;
     }
-    const auto resizing = [](WindowArea a) { return a != WindowArea::client && a != WindowArea::drag; };
-    if (window().state() != WindowState::normal && frame && resizing(*frame)) frame = WindowArea::client;
+    if (window().state() != WindowState::normal && frame && resizes(*frame)) frame = WindowArea::client;
     // A frame's edges resize, whatever reaches them; without a frame, the window's do.
-    if (frame && resizing(*frame)) return *frame;
-    if (!framed && window().state() == WindowState::normal && margin > 0) {
-        const bool left = p.x < margin, right = p.x >= size.width - margin, top = p.y < margin, bottom = p.y >= size.height - margin;
-        if (top && left) return WindowArea::resize_top_left;
-        if (top && right) return WindowArea::resize_top_right;
-        if (bottom && left) return WindowArea::resize_bottom_left;
-        if (bottom && right) return WindowArea::resize_bottom_right;
-        if (top) return WindowArea::resize_top;
-        if (bottom) return WindowArea::resize_bottom;
-        if (left) return WindowArea::resize_left;
-        if (right) return WindowArea::resize_right;
-    }
+    if (frame && resizes(*frame)) return *frame;
+    if (!framed && window().state() == WindowState::normal)
+        if (const auto edge = part_at(window_edges(size, margin, margin), p)) return *edge;
     if (operated) return WindowArea::client;
     if (frame) return *frame;
     return marked ? WindowArea::drag : WindowArea::client;
+}
+
+std::vector<WindowPart> window_parts(const Runtime& rt, Size size, float margin) {
+    std::vector<WindowPart> parts;
+    std::vector<Rect>       bars, kept;  // what may move the window, and what may be operated there
+    bool                    framed = false;
+    const auto each = [&](const auto& self, NodeId n, const auto& visit) -> void {
+        visit(n);
+        for (const NodeId child : rt.children(n)) self(self, child, visit);
+    };
+    each(each, rt.root(), [&](NodeId n) {
+        const ComponentType& type = rt.type(n);
+        if (type.window_parts && !framed) {
+            framed = true;
+            const Rect b = rt.bounds(n);
+            for (WindowPart part : type.window_parts(rt.instance_of(n, type), {b.width, b.height})) {
+                part.rect.x += b.x, part.rect.y += b.y;
+                if (part.area == WindowArea::drag) bars.push_back(part.rect);
+                else if (window().state() == WindowState::normal) parts.push_back(part);
+            }
+        }
+        if (rt.get(n, "window_area").as_string() == "drag") bars.push_back(rt.bounds(n));
+    });
+    if (!framed && window().state() == WindowState::normal) parts = window_edges(size, margin, margin);
+    if (bars.empty()) return parts;
+    const auto meets = [](const Rect& a, const Rect& b) { return a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height; };
+    each(each, rt.root(), [&](NodeId n) {
+        const Rect b = rt.bounds(n);
+        if (std::ranges::any_of(bars, [&](const Rect& bar) { return meets(bar, b); }) && operable(rt.semantic_node(n))) kept.push_back(b);
+    });
+    // The lines all of these begin and end at cut the window into cells, each of which is one thing throughout: what it is,
+    // its middle says. Cells of a row that move the window are one rectangle, and so are rows that are alike.
+    std::vector<float> across{0, size.width}, down{0, size.height};
+    const auto lines = [&](const Rect& r) { across.push_back(r.x), across.push_back(r.x + r.width), down.push_back(r.y), down.push_back(r.y + r.height); };
+    for (const Rect& r : bars) lines(r);
+    for (const Rect& r : kept) lines(r);
+    for (const WindowPart& part : parts) lines(part.rect);
+    for (auto* const cuts : {&across, &down}) {
+        const float most = cuts == &across ? size.width : size.height;
+        for (float& cut : *cuts) cut = std::clamp(cut, 0.0f, most);
+        std::ranges::sort(*cuts);
+        cuts->erase(std::ranges::unique(*cuts).begin(), cuts->end());
+    }
+    const auto resizing = static_cast<std::ptrdiff_t>(parts.size());
+    for (std::size_t row = 0; row + 1 < down.size(); ++row) {
+        const float top = down[row], height = down[row + 1] - top, middle = top + height / 2;
+        std::optional<Rect> run;
+        const auto ends = [&] {
+            if (!run) return;
+            const auto above = std::ranges::find_if(parts.begin() + resizing, parts.end(), [&](const WindowPart& part) {
+                return part.rect.x == run->x && part.rect.width == run->width && part.rect.y + part.rect.height == run->y;
+            });
+            if (above != parts.end()) above->rect.height += run->height;
+            else parts.push_back({WindowArea::drag, *run});
+            run.reset();
+        };
+        for (std::size_t column = 0; column + 1 < across.size(); ++column) {
+            const float left = across[column], width = across[column + 1] - left;
+            const Point at{left + width / 2, middle};
+            const bool  bar = std::ranges::any_of(bars, [&](const Rect& r) { return holds(r, at); });
+            if (!bar || window_area_at(rt, at, size, margin) != WindowArea::drag) ends();
+            else if (run) run->width += width;
+            else run = Rect{left, top, width, height};
+        }
+        ends();
+    }
+    return parts;
 }
 
 }  // namespace omui

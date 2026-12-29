@@ -140,6 +140,8 @@ namespace omui {
 }
 == omui:app
 namespace omui {
+  [[nodiscard]] std::unique_ptr<agent::AgentPort> make_page_port(Runtime& runtime, agent::PageOptions options);
+  template <bool page = mcpplibs::os::is_emscripten> [[nodiscard]] constexpr agent::PortFactory port_of_a_page() noexcept {…} class ApplicationBar {…};
   struct VerbSpec {
     VerbDesc desc;
     VerbFn fn;
@@ -159,7 +161,7 @@ namespace omui {
     std::string title = "openmui";
     Size size{…};
     std::function<View()> view;
-    std::function<View()> bar;
+    ApplicationBar bar;
     std::vector<VerbSpec> verbs;
     std::vector<TaskDesc> tasks;
     void (*components)() = &register_base_components;
@@ -179,7 +181,7 @@ namespace omui {
     std::vector<std::pair<std::string, std::string_view>> catalogs;
     std::string agent = "external";
     bool agent_input = true;
-    agent::PortFactory page_agents = agent::page_port;
+    agent::PortFactory page_agents = port_of_a_page();
     bool agent_players = false;
     bool agent_presence = true;
     std::vector<std::string> grants;

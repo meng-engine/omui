@@ -24,6 +24,7 @@ import meng.agent;
 import meng.agent.control;
 import mcpplibs.os;
 import mlibs.image;
+import mrender.vector;
 import omui.core;
 import omui.semantic;
 import :catalog;
@@ -110,6 +111,7 @@ private:
 
     Runtime&         runtime_;
     std::string      default_actor_;
+    std::string      bound_actor_;  // whose every request is (ProtocolOptions::bound_actor)
     // The connection's latest answer from the kernel's side, kept across its requests (a kernel session is made
     // for each): what `{"$last": pointer}` reads.
     std::shared_ptr<std::string> last_ = std::make_shared<std::string>();
@@ -132,6 +134,9 @@ public:
     [[nodiscard]] virtual std::optional<AgentInput> take_input() = 0;
     // After a frame: what waits is judged. How many answers are still owed.
     [[nodiscard]] virtual std::size_t poll() = 0;
+    // The region (logical) as SVG, what the application's own Runtime::capture_svg asks of a page too: the writer is
+    // this port's, so that a page nobody asks carries none.
+    [[nodiscard]] virtual std::expected<VectorCapture, ViewFailure> vectors(Rect region) = 0;
 };
 
 // What the page gives its port.
@@ -140,7 +145,9 @@ struct PageOptions {
     bool        input = false;   // ProtocolOptions::input
     // The pixels the page shows in a region (logical), which a capture makes a PNG of.
     std::function<std::expected<mlibs::image::View, ViewFailure>(Rect region)> pixels;
-    CaptureSvgFn svg;            // the same region as SVG
+    // What the same region is drawn again from as SVG: the pictures and faces it uses, and the scale its islands have.
+    std::function<mrender::Resources()> resources;
+    std::function<float()>              scale;
 };
 
 using PortFactory = std::unique_ptr<AgentPort> (*)(Runtime& runtime, PageOptions options);

@@ -13,6 +13,7 @@ import std;
 import mlibs.stats;
 import mlibs.text.harfbuzz;
 import mcpplibs.os;
+import omui.host.desktop;
 import omui.host.sdl3;
 import omui.host.sdl3.gpu;
 import omui.devtools.x11;
@@ -63,6 +64,7 @@ static UTest cases{"devtools.pacing.viewport", resource{"machine"}, [] {
         const double seconds = os::env::get("OMUI_PACE_SECONDS") ? std::stod(*os::env::get("OMUI_PACE_SECONDS")) : 90.0;  // what the 0.1% low takes (D-402)
         const double hz = os::env::get("OMUI_PACE_HZ") ? std::stod(*os::env::get("OMUI_PACE_HZ")) : 120.0;
         agent::install();
+        host::sdl3::install();
         host::sdl3::gpu::install();
         struct Run {
             std::vector<double> steps, intervals;
