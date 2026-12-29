@@ -1283,6 +1283,15 @@ namespace omui::parts {
   [[nodiscard]] const KeyEvent* key_down(const InputEvent& e) noexcept;
   [[nodiscard]] std::optional<int> tab_step(const KeyEvent& key) noexcept;
   [[nodiscard]] std::optional<Point> arrow_direction(Key key) noexcept;
+  class CaretBlink {
+    CaretBlink() = default;
+    ~CaretBlink();
+    CaretBlink(const CaretBlink&) = delete;
+    CaretBlink& operator=(const CaretBlink&) = delete;
+    void begin(Services& services, NodeId node);
+    void stop();
+    [[nodiscard]] float level() const noexcept;
+  };
   inline constexpr float command_row = 34, command_rows = 8, said_row = 22;
   void palette_style(mlibs::layout::Style& s, bool open, float width, std::size_t commands, bool said);
   float palette_surface(PaintContext& ctx, std::size_t commands, bool said);
@@ -2040,7 +2049,6 @@ namespace omui {
     TextBox() = default;
     TextBox(const TextBox&) = delete;
     TextBox& operator=(const TextBox&) = delete;
-    ~TextBox();
     void mounted();
     void prop_changed(TextBoxProp p);
     void restyle();

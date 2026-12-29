@@ -44,24 +44,24 @@ sources = ["src/native/browser/*.cpp"]
 sources = ["src/native/elsewhere/*.cpp"]
 
 [dependencies]
-"mrender.text" = { git = "https://github.com/meng-engine/mrender", rev = "59ed3dc4ac58290485b7248117c1beeb541f285d" }
+"mrender.text" = { git = "https://github.com/meng-engine/mrender", rev = "2e169bbeda4995b2b7680088f01aaaa7053c6617" }
 omui.core = { path = "../../../." }
 omui.agent = { path = "../../agent" }
 omui.native = { path = "../../native" }
-mrender = { git = "https://github.com/meng-engine/mrender", rev = "59ed3dc4ac58290485b7248117c1beeb541f285d" }
+mrender = { git = "https://github.com/meng-engine/mrender", rev = "2e169bbeda4995b2b7680088f01aaaa7053c6617" }
 # The frame's entry: the host hands its layers to the renderer, which composes (D-162).
-"mrender.frame" = { git = "https://github.com/meng-engine/mrender", rev = "59ed3dc4ac58290485b7248117c1beeb541f285d" }
-mlibs.rhi = { git = "https://github.com/meng-engine/mlibs", rev = "eb9f197adfa7bbe02324a17d43b82310ae8a35de" }
-"mrender.rhi.webgpu" = { git = "https://github.com/meng-engine/mrender", rev = "59ed3dc4ac58290485b7248117c1beeb541f285d" }
-"mrender.rhi.webgl" = { git = "https://github.com/meng-engine/mrender", rev = "59ed3dc4ac58290485b7248117c1beeb541f285d" }
-mlibs.text = { git = "https://github.com/meng-engine/mlibs", rev = "eb9f197adfa7bbe02324a17d43b82310ae8a35de" }
-mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "eb9f197adfa7bbe02324a17d43b82310ae8a35de" }
-mlibs.image = { git = "https://github.com/meng-engine/mlibs", rev = "eb9f197adfa7bbe02324a17d43b82310ae8a35de" }
-meng.agent = { git = "https://github.com/meng-engine/magent", rev = "11d07b2f718680cc7b04fe03e10459874beab00f" }    # the answer of a page without agents; a subject beside the interface (web_test)
+"mrender.frame" = { git = "https://github.com/meng-engine/mrender", rev = "2e169bbeda4995b2b7680088f01aaaa7053c6617" }
+mlibs.rhi = { git = "https://github.com/meng-engine/mlibs", rev = "310af8699dda4c65c93207699ee51333f5077f23" }
+"mrender.rhi.webgpu" = { git = "https://github.com/meng-engine/mrender", rev = "2e169bbeda4995b2b7680088f01aaaa7053c6617" }
+"mrender.rhi.webgl" = { git = "https://github.com/meng-engine/mrender", rev = "2e169bbeda4995b2b7680088f01aaaa7053c6617" }
+mlibs.text = { git = "https://github.com/meng-engine/mlibs", rev = "310af8699dda4c65c93207699ee51333f5077f23" }
+mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "310af8699dda4c65c93207699ee51333f5077f23" }
+mlibs.image = { git = "https://github.com/meng-engine/mlibs", rev = "310af8699dda4c65c93207699ee51333f5077f23" }
+meng.agent = { git = "https://github.com/meng-engine/magent", rev = "5036c424dd30ae927a42c4a5bf92555ff18d51f3" }    # the answer of a page without agents; a subject beside the interface (web_test)
 mcpplibs.os      = "0.4.27"
 openlifa.openas  = "0.2.8"  # src/toy: Toy's errors in openas's words
 
 [dev-dependencies]
 mcpplibs.mtest = "0.11.7"
-meng.agent.control = { git = "https://github.com/meng-engine/magent", rev = "11d07b2f718680cc7b04fe03e10459874beab00f" }
-mlibs.text.harfbuzz = { git = "https://github.com/meng-engine/mlibs", rev = "eb9f197adfa7bbe02324a17d43b82310ae8a35de" }  # the shaper drawing_test's words are drawn with (mlibs.text's slot: the program installs it)
+meng.agent.control = { git = "https://github.com/meng-engine/magent", rev = "5036c424dd30ae927a42c4a5bf92555ff18d51f3" }
+mlibs.text.harfbuzz = { git = "https://github.com/meng-engine/mlibs", rev = "310af8699dda4c65c93207699ee51333f5077f23" }  # the shaper drawing_test's words are drawn with (mlibs.text's slot: the program installs it)

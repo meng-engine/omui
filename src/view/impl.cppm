@@ -1177,6 +1177,8 @@ struct Runtime::Impl {
     void   set_focus(NodeId id, bool keyboard);
     [[nodiscard]] bool is_focusable(NodeId id) const;
     [[nodiscard]] std::vector<NodeId> focus_order() const;
+    bool key_writes = false;  // the key being given out writes: text follows it (EventContext::writes)
+    [[nodiscard]] bool leaves_focus(NodeId id) const;  // the control pressed was told not to take it
     [[nodiscard]] NodeId focusable_ancestor(NodeId id) const;
     [[nodiscard]] NodeId dismissable() const;
     [[nodiscard]] bool pressable(NodeId id) const;  // a press is something to it: it may be activated

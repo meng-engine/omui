@@ -190,6 +190,9 @@ void Runtime::Impl::input_frame(const FrameInput& input) {
             Point& there = std::get<PointerEvent>(*moved).position;
             there = {there.x + dispatching->shift->x, there.y + dispatching->shift->y};
         }
+        const auto* key = std::get_if<KeyEvent>(&event);
+        const InputEvent* after = index + 1 < input.events.size() ? &input.events[index + 1] : nullptr;
+        key_writes = key && key->kind == KeyKind::down && after && (std::holds_alternative<TextEvent>(*after) || std::holds_alternative<PreeditEvent>(*after));
         batch([&] {
             // A press or a key may open a modal overlay: whose focus it then takes.
             if (std::holds_alternative<KeyEvent>(event) || (pointer && (pointer->kind == PointerKind::down || pointer->kind == PointerKind::up))) note_opener();
@@ -760,7 +763,10 @@ void Runtime::Impl::pointer_event(const PointerEvent& e) {
             target = self.hit_test(e.position);
             set_hover(target);
             NodeId f = focusable_ancestor(target);
-            if (f) set_focus(f, false);
+            // A control told not to take the focus (a button with `focusable` false: a key drawn on the screen beside
+            // what is typed in) leaves it where it is.
+            if (leaves_focus(target)) {}
+            else if (f) set_focus(f, false);
             else if (alive(dispatching->focus)) set_focus({}, false);
             if (primary_press) {
                 dispatching->pressed = activatable_ancestor(target);
@@ -982,6 +988,7 @@ bool Runtime::Impl::key_at(NodeId cur, const KeyEvent& e) {
     Node& n = at(cur);
     EventContext ctx{self, cur, {}};
     ctx.actor = &dispatching->actor;
+    ctx.writes = key_writes;
     if (!n.state.disabled && n.type->event) {
         auto use = use_theme(cur);
         if (n.type->event(n.instance, ctx, InputEvent(e))) ctx.handled = true;
@@ -1243,6 +1250,12 @@ std::vector<NodeId> Runtime::Impl::focus_order() const {
     const NodeId modal = topmost_modal();
     walk(walk, modal && !(still && still->shown && !named_in(modal, still->live)) ? modal : root);
     return out;
+}
+
+bool Runtime::Impl::leaves_focus(NodeId id) const {
+    for (NodeId c = id; alive(c); c = at(c).parent)
+        if (at(c).type->focusable) return !at(c).state.disabled && at(c).focusable && !*at(c).focusable;
+    return false;
 }
 
 NodeId Runtime::Impl::focusable_ancestor(NodeId id) const {

@@ -34,21 +34,21 @@ sources = ["src/*.cppm", "src/*.cpp"]
 services = { sources = ["src/services/*.cpp"] }
 
 [feature-deps.services]
-mcpplibs.mpal = { git = "https://github.com/meng-engine/mpal", rev = "59ad116276a1d6881c53a7433be1e65568ad6273" }
+mcpplibs.mpal = { git = "https://github.com/meng-engine/mpal", rev = "7131514c9388dbcd087b6a8aa33b4b0f523f4afe" }
 
 [dependencies]
-"mrender.text" = { git = "https://github.com/meng-engine/mrender", rev = "59ed3dc4ac58290485b7248117c1beeb541f285d" }
+"mrender.text" = { git = "https://github.com/meng-engine/mrender", rev = "2e169bbeda4995b2b7680088f01aaaa7053c6617" }
 omui.core = { path = "../../../." }
 omui.agent = { path = "../../agent" }
 omui.accessibility = { path = "../../accessibility" }
-mrender = { git = "https://github.com/meng-engine/mrender", rev = "59ed3dc4ac58290485b7248117c1beeb541f285d" }
+mrender = { git = "https://github.com/meng-engine/mrender", rev = "2e169bbeda4995b2b7680088f01aaaa7053c6617" }
 # The frame's entry: the host hands its layers to the renderer, which composes (D-162).
-"mrender.frame" = { git = "https://github.com/meng-engine/mrender", rev = "59ed3dc4ac58290485b7248117c1beeb541f285d" }
-mlibs.text = { git = "https://github.com/meng-engine/mlibs", rev = "eb9f197adfa7bbe02324a17d43b82310ae8a35de" }
-mlibs.image = { git = "https://github.com/meng-engine/mlibs", rev = "eb9f197adfa7bbe02324a17d43b82310ae8a35de" }
-mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "eb9f197adfa7bbe02324a17d43b82310ae8a35de" }
+"mrender.frame" = { git = "https://github.com/meng-engine/mrender", rev = "2e169bbeda4995b2b7680088f01aaaa7053c6617" }
+mlibs.text = { git = "https://github.com/meng-engine/mlibs", rev = "310af8699dda4c65c93207699ee51333f5077f23" }
+mlibs.image = { git = "https://github.com/meng-engine/mlibs", rev = "310af8699dda4c65c93207699ee51333f5077f23" }
+mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "310af8699dda4c65c93207699ee51333f5077f23" }
 # The device's interface; the SDL_GPU backend and the renderer on it are a provider's (omui.host.sdl3.gpu, at gpu_slot).
-mlibs.rhi = { git = "https://github.com/meng-engine/mlibs", rev = "eb9f197adfa7bbe02324a17d43b82310ae8a35de" }
-mlibs.compose = { git = "https://github.com/meng-engine/mlibs", rev = "eb9f197adfa7bbe02324a17d43b82310ae8a35de" }
-"mrender.effect" = { git = "https://github.com/meng-engine/mrender", rev = "59ed3dc4ac58290485b7248117c1beeb541f285d" }
+mlibs.rhi = { git = "https://github.com/meng-engine/mlibs", rev = "310af8699dda4c65c93207699ee51333f5077f23" }
+mlibs.compose = { git = "https://github.com/meng-engine/mlibs", rev = "310af8699dda4c65c93207699ee51333f5077f23" }
+"mrender.effect" = { git = "https://github.com/meng-engine/mrender", rev = "2e169bbeda4995b2b7680088f01aaaa7053c6617" }
 mcpplibs.os      = "0.4.27"

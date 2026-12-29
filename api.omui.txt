@@ -994,6 +994,7 @@ namespace omui {
     bool handled = false;
     bool stopped = false;
     const Actor* actor = nullptr;
+    bool writes = false;
     void stop() noexcept;
     void emit(std::string_view event, const Value& args = {…});
     void repaint();

@@ -33,15 +33,15 @@ sources  = ["src/*.cppm", "src/*.cpp", "src/generated/*.cppm", "src/generated/*.
 cxxflags = ["-ffp-contract=off", "-fno-fast-math"]
 
 [dependencies]
-"mrender.text" = { git = "https://github.com/meng-engine/mrender", rev = "59ed3dc4ac58290485b7248117c1beeb541f285d" }
-mrender = { git = "https://github.com/meng-engine/mrender", rev = "59ed3dc4ac58290485b7248117c1beeb541f285d" }  # the window frame's and liquid glass's own drawing
+"mrender.text" = { git = "https://github.com/meng-engine/mrender", rev = "2e169bbeda4995b2b7680088f01aaaa7053c6617" }
+mrender = { git = "https://github.com/meng-engine/mrender", rev = "2e169bbeda4995b2b7680088f01aaaa7053c6617" }  # the window frame's and liquid glass's own drawing
 omui.core = { path = "../../../.", default-features = false, features = ["view"] }
-mlibs.unicode = { git = "https://github.com/meng-engine/mlibs", rev = "eb9f197adfa7bbe02324a17d43b82310ae8a35de" }
-mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "eb9f197adfa7bbe02324a17d43b82310ae8a35de" }
+mlibs.unicode = { git = "https://github.com/meng-engine/mlibs", rev = "310af8699dda4c65c93207699ee51333f5077f23" }
+mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "310af8699dda4c65c93207699ee51333f5077f23" }
 # agent_presence shows who holds which part: the claims are the agent kernel's (D-160, D-173).
-meng.agent = { git = "https://github.com/meng-engine/magent", rev = "11d07b2f718680cc7b04fe03e10459874beab00f" }
+meng.agent = { git = "https://github.com/meng-engine/magent", rev = "5036c424dd30ae927a42c4a5bf92555ff18d51f3" }
 # A drawer let go mid-drag stays or closes by where its fling would come to rest (hanim's glide, B5).
-sunrisepeak.hanim = { git = "https://github.com/Sunrisepeak/hanim", rev = "e504a3bca4b41d7a6328c3f1e59d872fef649ae4", default-features = false }
+sunrisepeak.hanim = { git = "https://github.com/Sunrisepeak/hanim", rev = "7d895027d57565bc255b413ab77b14afbf451f89", default-features = false }
 
 [build-dependencies]
 omui.build = { path = "../../../tools/build", host-module = true }
@@ -59,9 +59,9 @@ features = ["palette"]
 palette = { sources = ["src/palette/*.cppm", "src/palette/*.cpp"] }
 
 [feature-deps.palette]
-mlibs.json = { git = "https://github.com/meng-engine/mlibs", rev = "eb9f197adfa7bbe02324a17d43b82310ae8a35de", features = ["reader"] }
-mlibs.xdef = { git = "https://github.com/meng-engine/mlibs", rev = "eb9f197adfa7bbe02324a17d43b82310ae8a35de" }  # a snapshot's format checked first (D-209)
-meng.agent.control = { git = "https://github.com/meng-engine/magent", rev = "11d07b2f718680cc7b04fe03e10459874beab00f" }
+mlibs.json = { git = "https://github.com/meng-engine/mlibs", rev = "310af8699dda4c65c93207699ee51333f5077f23", features = ["reader"] }
+mlibs.xdef = { git = "https://github.com/meng-engine/mlibs", rev = "310af8699dda4c65c93207699ee51333f5077f23" }  # a snapshot's format checked first (D-209)
+meng.agent.control = { git = "https://github.com/meng-engine/magent", rev = "5036c424dd30ae927a42c4a5bf92555ff18d51f3" }
 openlifa.openas     = "0.2.8"
 
 # The declared data kind this package owns (mlibs.xdef registry, D-209): keymap@1, key bindings as data, read by
@@ -71,19 +71,19 @@ kinds = { keymap = 1 }
 modules = { "omui/define" = ["keymap"] }  # `defineKeymap` (omui.lang.ts:define declares it)
 
 [dev-dependencies]
-mlibs.text.harfbuzz = { git = "https://github.com/meng-engine/mlibs", rev = "eb9f197adfa7bbe02324a17d43b82310ae8a35de" }  # the shaper its tests draw text with (mlibs.text's slot)
+mlibs.text.harfbuzz = { git = "https://github.com/meng-engine/mlibs", rev = "310af8699dda4c65c93207699ee51333f5077f23" }  # the shaper its tests draw text with (mlibs.text's slot)
 mcpplibs.mtest = "0.11.7"
 mcpplibs.os = "0.4.27"
-mrender.text = { git = "https://github.com/meng-engine/mrender", rev = "59ed3dc4ac58290485b7248117c1beeb541f285d" }
+mrender.text = { git = "https://github.com/meng-engine/mrender", rev = "2e169bbeda4995b2b7680088f01aaaa7053c6617" }
 omui.host.headless = { path = "../../host/headless" }
 # tests/agent, headless_test: the agent's endpoint and the headless host with these components in them. They are
 # tested here, above both: tests that reached up from below made a circle of packages.
 omui.agent = { path = "../../agent" }
 omui.core = { path = "../../../." }
-meng.agent.cts = { git = "https://github.com/meng-engine/magent", rev = "11d07b2f718680cc7b04fe03e10459874beab00f" }
+meng.agent.cts = { git = "https://github.com/meng-engine/magent", rev = "5036c424dd30ae927a42c4a5bf92555ff18d51f3" }
 # platform_styles_test: the platform packs (fluent, cupertino, material) over the components.
 omui.theme = { path = "../../theme" }
 # acts_strips_test: its strips beside the kept picture's.
-mlibs.image = { git = "https://github.com/meng-engine/mlibs", rev = "eb9f197adfa7bbe02324a17d43b82310ae8a35de" }
+mlibs.image = { git = "https://github.com/meng-engine/mlibs", rev = "310af8699dda4c65c93207699ee51333f5077f23" }
 # window_test: the window's strings in every language.
-mlibs.i18n.cldr = { git = "https://github.com/meng-engine/mlibs", rev = "eb9f197adfa7bbe02324a17d43b82310ae8a35de" }
+mlibs.i18n.cldr = { git = "https://github.com/meng-engine/mlibs", rev = "310af8699dda4c65c93207699ee51333f5077f23" }

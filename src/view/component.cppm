@@ -624,6 +624,9 @@ struct EventContext {
     bool      stopped = false;
     // Whose input this is (openas): what a component acts on their behalf as. Null for an event no one gave.
     const Actor* actor = nullptr;
+    // Of a key pressed: what it writes follows it, as text or as what an input method is writing. For who gives keys
+    // on to a program that is given the text as well.
+    bool writes = false;
 
     void stop() noexcept { stopped = handled = true; }
     void emit(std::string_view event, const Value& args = {}) { services.emit(node, event, args); }

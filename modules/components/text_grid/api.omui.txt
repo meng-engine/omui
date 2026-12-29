@@ -1,0 +1,117 @@
+== omui.ui.text_grid
+export import :source;
+export import :shapes;
+export import :text_grid_contract;
+export import :view;
+== omui.ui.text_grid:shapes
+namespace omui::cells {
+  [[nodiscard]] bool is_shape(char32_t character) noexcept;
+  void draw_shape(mrender::DisplayList& list, char32_t character, const mrender::Rect& cell, float scale, int line, const mrender::Color& color);
+}
+== omui.ui.text_grid:source
+namespace omui::cells {
+  using mrender::cells::Cell;
+  namespace style {
+    using mrender::cells::style::bold, mrender::cells::style::italic, mrender::cells::style::underline, mrender::cells::style::strikethrough, mrender::cells::style::inverse;
+  }
+  [[nodiscard]] Cell blank();
+  [[nodiscard]] std::vector<Cell> cells_of(std::string_view text, const Cell& look = blank());
+  struct Place {
+    std::int64_t row = 0;
+    int column = 0;
+    [[nodiscard]] bool operator==(const Place& other) const noexcept;
+    [[nodiscard]] bool operator<(const Place& other) const noexcept;
+  };
+  struct Rows {
+    std::int64_t first = 0, end = 0;
+    [[nodiscard]] std::int64_t count() const noexcept;
+    [[nodiscard]] bool holds(std::int64_t row) const noexcept;
+  };
+  enum class CursorShape : std::uint8_t { block, bar, underline };
+  struct Cursor {
+    Place at;
+    CursorShape shape = CursorShape::block;
+    bool blinks = true;
+    std::optional<Color> color;
+  };
+  class Source {
+    virtual ~Source() = default;
+    [[nodiscard]] virtual int columns() const = 0;
+    [[nodiscard]] virtual Rows rows() const = 0;
+    [[nodiscard]] virtual std::uint64_t revision(std::int64_t row) const = 0;
+    virtual void read(std::int64_t row, std::span<Cell> cells) const = 0;
+    [[nodiscard]] virtual bool continues(std::int64_t) const;
+    [[nodiscard]] virtual std::optional<Cursor> cursor() const;
+  };
+  class Lines final : public Source {
+    explicit Lines(int columns, std::size_t kept = 10'000);
+    void put(std::int64_t row, std::string_view text, const Cell& look = blank());
+    void put(std::int64_t row, std::span<const Cell> cells, bool continues = false);
+    std::int64_t add(std::string_view text, const Cell& look = blank());
+    void set_cursor(std::optional<Cursor> cursor);
+    void clear();
+    [[nodiscard]] int columns() const override;
+    [[nodiscard]] Rows rows() const override;
+    [[nodiscard]] std::uint64_t revision(std::int64_t row) const override;
+    void read(std::int64_t row, std::span<Cell> cells) const override;
+    [[nodiscard]] bool continues(std::int64_t row) const override;
+    [[nodiscard]] std::optional<Cursor> cursor() const override;
+  };
+  struct Selection {
+    Place from, to;
+    bool block = false;
+    [[nodiscard]] bool operator==(const Selection& other) const noexcept;
+    [[nodiscard]] bool empty() const noexcept;
+    [[nodiscard]] Place begin() const noexcept;
+    [[nodiscard]] Place end() const noexcept;
+    [[nodiscard]] std::pair<int, int> columns_of(std::int64_t row, int columns) const noexcept;
+  };
+  [[nodiscard]] std::pair<int, int> whole(std::span<const Cell> cells, std::pair<int, int> columns) noexcept;
+  [[nodiscard]] std::string text_of(const Source& source, std::int64_t row);
+  [[nodiscard]] std::string text_of(const Source& source, const Selection& chosen);
+  [[nodiscard]] Selection word_at(const Source& source, Place place);
+  [[nodiscard]] Selection line_at(const Source& source, std::int64_t row);
+}
+== omui.ui.text_grid:view
+namespace omui {
+  class TextGrid : public TextGridContract<TextGrid> {
+    static constexpr bool focusable = true;
+    static constexpr bool clips = true;
+    void use(std::shared_ptr<const cells::Source> source);
+    [[nodiscard]] const cells::Source* source() const noexcept;
+    void mounted();
+    void prop_changed(TextGridProp p);
+    void restyle();
+    void laid_out();
+    void style(const Theme& theme, mlibs::layout::Style& s) const;
+    [[nodiscard]] std::vector<Element> compose();
+    void paint_over(PaintContext& ctx) const;
+    bool on_event(EventContext& ctx, const InputEvent& e);
+    void semantics(SemanticsContext& ctx, spec::SemanticNode& node) const;
+    [[nodiscard]] std::optional<TextLayout> text_layout() const;
+    ActResult read(ActContext& ctx, const ReadArgs& args);
+    ActResult find(ActContext& ctx, const FindArgs& args);
+    ActResult scroll_to(ActContext& ctx, const Value& row);
+    ActResult scroll_by(ActContext& ctx, const Value& rows);
+    ActResult select(ActContext& ctx, const SelectArgs& args);
+    ActResult select_all(ActContext& ctx);
+    ActResult select_none(ActContext& ctx);
+    ActResult copy(ActContext& ctx);
+    ActResult paste(ActContext& ctx);
+    [[nodiscard]] bool takes_key(std::string_view action) const;
+    [[nodiscard]] const cells::Selection& chosen() const noexcept;
+    void choose(const cells::Selection& chosen);
+    [[nodiscard]] Size cell_size() const;
+    [[nodiscard]] std::pair<std::int64_t, int> in_view() const;
+    [[nodiscard]] cells::Place cell_at(Point window) const;
+    [[nodiscard]] Rect box_of(cells::Place place) const;
+    [[nodiscard]] std::uint64_t rows_made() const noexcept;
+    void paint_rows(PaintContext& ctx) const;
+    Size measure_rows(std::optional<float> width, mlibs::layout::Available available) const;
+    bool on_pointer(EventContext& ctx, const PointerEvent& e);
+    bool on_wheel(EventContext& ctx, const WheelEvent& e);
+    void place(NodeId rows) noexcept;
+  };
+  [[nodiscard]] Element text_grid(TextGridOptions options, std::shared_ptr<const cells::Source> source, std::source_location where = std::source_location::current());
+  void register_text_grid();
+}

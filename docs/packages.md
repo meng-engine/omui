@@ -52,6 +52,7 @@ One row a package, with its label (`maturity`, D-189). Each package's README is 
 | [omui.ui.graph](../modules/components/graph) | preview | Graphs edited by hand: nodes with ports, edges, a layered layout, selection, pan and zoom, the keyboard |
 | [omui.ui.manipulate](../modules/components/manipulate) | preview | Boxes moved, resized, aligned and chosen by hand: handles, snapping with guides, align and distribute, a marquee |
 | [omui.ui.markdown](../modules/components/markdown) | stable | CommonMark and GFM as semantic nodes; links, tasks, code, tables, streaming |
+| [omui.ui.text_grid](../modules/components/text_grid) | preview | Text in cells of one size: a terminal's screen, a log, a file in hexadecimal; only changed rows drawn, chosen and copied by cells |
 | [omui.ui.timeline](../modules/components/timeline) | stable | A timeline to edit: tracks of clips, a playhead, every edit undone exactly |
 
 ## The component works, samples and examples

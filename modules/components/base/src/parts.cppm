@@ -183,6 +183,31 @@ void caption(PaintContext& ctx, const std::string& words, Point at, Color color)
 // The way an arrow key moves something in a view's coordinates (y down), a step of one; none for another key.
 [[nodiscard]] std::optional<Point> arrow_direction(Key key) noexcept;
 
+// Where typing goes, blinking: whole when it moved, then off and on, each eased over a few steps of the runtime's timers
+// (frames only at the edges; component quality B6); with less motion asked for, a hard cut. One rule for every caret.
+class CaretBlink {
+public:
+    CaretBlink() = default;
+    ~CaretBlink() { stop(); }
+    CaretBlink(const CaretBlink&) = delete;
+    CaretBlink& operator=(const CaretBlink&) = delete;
+    // Whole now, and blinking from here on: `node` is painted again as it does.
+    void begin(Services& services, NodeId node);
+    void stop();
+    // How much of it shows, 0 … 1.
+    [[nodiscard]] float level() const noexcept { return level_; }
+
+private:
+    void turn();
+    void fade(int step);
+
+    Services*     services_ = nullptr;
+    NodeId        node_;
+    std::uint64_t timer_ = 0;
+    bool          on_ = true;
+    float         level_ = 1;
+};
+
 // A command palette: a field on top, the commands listed under it in the room kept for them, what the last said under those.
 inline constexpr float command_row = 34, command_rows = 8, said_row = 22;
 void palette_style(mlibs::layout::Style& s, bool open, float width, std::size_t commands, bool said);

@@ -496,6 +496,8 @@ struct ScrollNode {
     mutable std::optional<hanim::Drive<double>> cx, cy;
     // touch drags
     bool      dragging = false;
+    bool      carried = false;  // the finger moved it, or stopped it gliding: else it is a tap, and what is around may take it
+    Point     pressed_at;
     Point     last;
     seconds   last_time{0};
     Point     velocity;
@@ -658,6 +660,8 @@ struct ScrollNode {
             switch (p->kind) {
                 case PointerKind::down: {
                     dragging = true;
+                    carried = (cx && !cx->settled(now).value_or(true)) || (cy && !cy->settled(now).value_or(true));
+                    pressed_at = p->position;
                     last = p->position;
                     last_time = now;
                     velocity = {};
@@ -674,7 +678,8 @@ struct ScrollNode {
                 case PointerKind::move:
                     if (!dragging) return false;
                     {
-                        const Point d{last.x - p->position.x, last.y - p->position.y};
+                        const Point d{last.x - p->position.x, last.y - p->position.y}, all{pressed_at.x - p->position.x, pressed_at.y - p->position.y};
+                        carried = carried || all.x * all.x + all.y * all.y > 16;  // four pixels: a finger is not still
                         const double dt = (now - last_time).count();
                         if (dt > 0) velocity = {static_cast<float>(d.x / dt), static_cast<float>(d.y / dt)};
                         last = p->position;
@@ -725,7 +730,7 @@ struct ScrollNode {
                         services->write_back(node, "y", Value(static_cast<double>(target.y)));
                         services->invalidate_paint(node);
                     }
-                    return true;
+                    return carried || p->kind == PointerKind::cancel;
                 default: return false;
             }
         }
