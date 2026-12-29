@@ -57,7 +57,8 @@ struct InstallOptions {
 };
 
 // The applications installed in a directory: `<name>/<version>/`, and `installed.json` (`installed@1`), which says which
-// version of each is the one. Two programs may have the same directory: it is read as it is at each call.
+// version of each is the one. Two programs may have the same directory: it is read as it is at each call, and what changes it
+// is done by one at a time (`.lock` in it; the others wait).
 class Applications {
 public:
     explicit Applications(std::filesystem::path directory) : directory_(std::move(directory)) {}

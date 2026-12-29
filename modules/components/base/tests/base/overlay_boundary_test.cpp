@@ -67,6 +67,30 @@ static UTest cases{"ui.base.overlay-boundary", [] {
         }
     };
 
+    "one wider than the window is as wide as the window has room, and in its middle"_test = [] {
+        for (const float width : {411.0f, 900.0f}) {
+            Headless h(options({width, 700}));
+            h.runtime().set_motion_level(MotionLevel::off);
+            h.mount("main", column({}, {command_palette({.id = "palette", .open = true}), dialog({.id = "dialog", .modal = false, .open = true, .title = "Review", .width = 560, .height = 120}, {})}));
+            h.settle();
+            for (const std::string_view each : {"main/palette", "main/dialog"}) {
+                const Rect shown = bounds(h, each);
+                expect(shown.x >= 0 && shown.right() <= width) << std::format("{} at {}: {} … {}", each, width, shown.x, shown.right());
+                near(shown.center().x, width / 2);
+                expect(width > 560 ? shown.width >= 480 : shown.width > 380) << std::format("{} at {}: {} wide", each, width, shown.width);
+            }
+            // The window turned over: what is open goes by its new width.
+            const float turned = width > 560 ? 411 : 900;
+            h.step({ResizeEvent{{turned, 700}, 1}});
+            h.settle();
+            for (const std::string_view each : {"main/palette", "main/dialog"}) {
+                const Rect shown = bounds(h, each);
+                near(shown.center().x, turned / 2);
+                expect(shown.x >= 0 && shown.right() <= turned && (turned < 560 || shown.width >= 480)) << std::format("{} turned to {}: {} wide", each, turned, shown.width);
+            }
+        }
+    };
+
     "a side drawer fills its boundary height and follows local resize"_test = [] {
         Headless h(options());
         h.runtime().set_motion_level(MotionLevel::off);

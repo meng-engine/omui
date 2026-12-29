@@ -61,6 +61,13 @@ std::expected<Offered, std::string> offered(std::string_view bytes) {
 
 std::filesystem::path Applications::place(std::string_view name, std::string_view version) const { return directory_ / os::fs::from_utf8(name) / os::fs::from_utf8(version); }
 
+// Who changes the applications of a directory does it alone (not held where the volume knows no locks).
+static os::fs::lock alone_in(const std::filesystem::path& directory) {
+    std::error_code error;
+    std::filesystem::create_directories(system(directory), error);
+    return os::fs::lock::acquire(directory / ".lock", os::fs::lock::kind::exclusive, true).value_or(os::fs::lock{});
+}
+
 std::vector<Installed> Applications::all() const {
     std::vector<Installed> out;
     const auto text = os::fs::read(directory_ / "installed.json");
@@ -101,6 +108,7 @@ std::expected<Installed, std::string> Applications::install(std::string_view byt
     // them (D-455).
     if (!dotted_name(bundle->name) || !parse_version(bundle->version))
         return std::unexpected(std::format("an application's name is words of lowercase letters and digits, its version major.minor.patch: `{}` `{}` are not", bundle->name, bundle->version));
+    const auto held = alone_in(directory_);
     auto       every = all();
     const auto known = std::ranges::find(every, bundle->name, &Installed::name);
     const auto to = place(bundle->name, bundle->version);
@@ -170,6 +178,7 @@ std::expected<Installed, std::string> Applications::install(std::string_view byt
 }
 
 std::expected<Installed, std::string> Applications::back(std::string_view name) {
+    const auto held = alone_in(directory_);
     auto       every = all();
     const auto found = std::ranges::find(every, name, &Installed::name);
     if (found == every.end()) return std::unexpected(std::format("no application `{}` is installed", name));
@@ -182,6 +191,7 @@ std::expected<Installed, std::string> Applications::back(std::string_view name) 
     return now;
 }
 std::expected<Installed, std::string> Applications::enable(std::string_view name, bool enabled) {
+    const auto held = alone_in(directory_);
     auto       every = all();
     const auto found = std::ranges::find(every, name, &Installed::name);
     if (found == every.end()) return std::unexpected(std::format("no application `{}` is installed", name));
@@ -191,7 +201,8 @@ std::expected<Installed, std::string> Applications::enable(std::string_view name
     return now;
 }
 std::expected<void, std::string> Applications::remove(std::string_view name) {
-    auto every = all();
+    const auto held = alone_in(directory_);
+    auto       every = all();
     if (std::erase_if(every, [&](const Installed& one) { return one.name == name; }) == 0) return std::unexpected(std::format("no application `{}` is installed", name));
     if (const auto kept = record(every); !kept) return kept;
     std::error_code error;

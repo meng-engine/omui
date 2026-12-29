@@ -396,6 +396,7 @@ void palette_style(mlibs::layout::Style& s, bool open, float width, std::size_t 
     s.display = open ? mlibs::layout::Display::flex : mlibs::layout::Display::none;
     s.direction = mlibs::layout::Direction::column;
     s.width = mlibs::layout::pt(width);
+    s.max_width = mlibs::layout::pct(96);  // clear of the edges of a window narrower than it
     s.padding = {8, 8, 8 + commands_height(commands) + (said ? said_row : 0.0f), 8};
     s.border = Insets::all(1);
 }

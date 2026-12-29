@@ -12,7 +12,7 @@ A UI framework in which one semantic tree drives pixels, strong motion, accessib
 |---|---|---|
 | **一棵语义树**驱动像素、无障碍、Agent 与测试，它们不会不一致 | 稳定 | [semantic_test](tests/semantic/semantic_test.cpp) |
 | **Agent 原生**：事务、撤销、预演、区域像素与授权属于协议本身 | 稳定 | [agent_session_test](modules/agent/tests/agent/agent_session_test.cpp) |
-| **强动画，组件不写动画**：任何变化都能变形，可打断、可减弱，任意时刻可采样 | 稳定 | [motion_test](tests/view/motion_test.cpp) |
+| **强动画，组件不写动画**：任何变化都能变形，可打断、可减弱，任意时刻可采样 | 稳定 | [motion_test](tests/views/motion_test.cpp) |
 | **处处相同的像素**：无头画面在各平台与 Web 上逐字节一致 | 稳定 | [headless_test](modules/components/base/tests/headless_test.cpp) |
 | **多种渲染**：窗口、终端字符格、页面自己的 HTML，Markdown 可无损读回 | 稳定 | [ui.markdown](modules/components/markdown/README.md) |
 

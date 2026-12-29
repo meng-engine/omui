@@ -803,6 +803,9 @@ void Runtime::Impl::sync_style(NodeId id) {
         s.position = mlibs::layout::Position::absolute;
         s.left = s.top = mlibs::layout::pt(0);
         s.right = s.bottom = mlibs::layout::Length::automatic();
+        // Never wider than the window, whatever it asks for (a dialog, a palette on a telephone); looked at again as the
+        // window's size changes (resize).
+        if (s.max_width.is_auto() || (s.max_width.unit == mlibs::layout::Length::Unit::points && s.max_width.value > size.width)) s.max_width = mlibs::layout::pct(100);
         // Along a whole edge: from the window's top to its bottom.
         if (n.type->placement)
             if (const auto side = n.type->placement(n.instance).side; side == Placement::Side::left || side == Placement::Side::right) s.bottom = mlibs::layout::pt(0);

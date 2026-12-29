@@ -449,8 +449,12 @@ void Runtime::resize(Size size, float scale) {
     Impl& d = *impl_;
     if (size.width == d.size.width && size.height == d.size.height && scale == d.scale) return;
     constraints_changed(d.root);
+    const bool wide = size.width != d.size.width;
     d.size = size;
     d.scale = scale;
+    if (wide)
+        for (const NodeId over : d.overlays)
+            if (d.alive(over)) d.sync_style(over);  // as wide as it asks, or as the window is
     d.layout.mark_dirty(d.at(d.root).layout);
     d.touch(dirty_layout | dirty_paint | dirty_semantics);
 }

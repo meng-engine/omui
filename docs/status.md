@@ -6,7 +6,7 @@ Each package's manifest says its label (`maturity`); lint `maturity` holds stabl
 
 | Capability | Label | Packages | Evidence |
 |---|---|---|---|
-| The semantic tree, views, layout, signals, themes | stable | `omui.core`, `omui.view`, `omui.semantic`, `omui.theme` | [semantic_test](../tests/semantic/semantic_test.cpp), [view tests](../tests/view) |
+| The semantic tree, views, layout, signals, themes | stable | `omui.core`, `omui.view`, `omui.semantic`, `omui.theme` | [semantic_test](../tests/semantic/semantic_test.cpp), [view tests](../tests/views) |
 | Components (base, window, markdown, canvas) | stable | `omui.ui.*` | [base components' tests](../modules/components/base/tests/base) |
 | TypeScript and JavaScript, view documents | stable | `omui.lang.*`, `omui.viewdoc`, `omui.expr` | [define_test](../modules/lang/ts/tests/define_test.cpp), [viewdoc_test](../modules/viewdoc/tests/viewdoc_test.cpp) |
 | Desktop and Web hosts, headless | stable; the desktop host's system notifications go through `mpal` (preview, `lower`) | `omui.host.desktop` (on `omui.host.sdl3`), `omui.host.web`, `omui.host.headless` | [sdl3_test](../modules/host/sdl3/tests/sdl3/sdl3_test.cpp), [headless_test](../modules/components/base/tests/headless_test.cpp), [the Web's drawing_test](../modules/host/web/tests/drawing_test.cpp) |
