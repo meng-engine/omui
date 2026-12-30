@@ -39,7 +39,7 @@ Steps set_element(const std::string& file, const std::string& at, const Node& ro
     if (now.is_object()) {
         // A new text of an expression, a binding or a message is written inside it, as its author wrote it.
         if (value.is_string())
-            for (const std::string_view key : {"expr", "bind", "tr"})
+            for (const std::string_view key : {"expr", "bind", "signal", "tr"})
                 if (now[key]) return std::vector{set_request(file, std::format("{}/{}", pointer, key), written)};
         if (now["value"] && !value.is_object() && !value.is_null()) pointer += "/value";
     }

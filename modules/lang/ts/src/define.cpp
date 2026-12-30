@@ -24,11 +24,11 @@ mlibs::ts::DataOptions data_options(mlibs::ts::DataOptions options) {
     std::vector<mlibs::ts::DefinedKind> foundation;
     for (const auto kind : foundation_kinds) foundation.push_back({kind, 1});
     options.modules.push_back({"mlibs/define", mlibs::ts::define_module(foundation)});
-    return options;
+    return view_options(std::move(options));
 }
 
 std::expected<std::string, std::string> data_text(const std::filesystem::path& file) {
-    if (file.filename().generic_u8string().ends_with(u8".xdef.ts")) {
+    if (file.filename().generic_u8string().ends_with(u8".ts")) {
         auto data = evaluate(file);
         if (!data) return std::unexpected(data.error().text());
         return data->snapshot();
@@ -50,7 +50,7 @@ export interface Defined<Kind extends string> {
 
 // ── an application by its own description (omui.app, app@1; <name>.app.xdef.ts) ──
 
-/** A view of the application's: a view document (`ui/notes.view.xdef.ts`), from its directory. */
+/** A view of the application's, from its directory: the module that makes it (`ui/notes.ts`), or a view document as data. */
 export interface AppView {
     id: string;
     view: string;
@@ -74,7 +74,7 @@ export interface App {
     summary?: string;
     /** Who wrote it, as openas writes an actor: `person:ana`, `agent:helper`. */
     author?: string;
-    /** `openmui`: the specification it is written against, "0.5"; `apps`: other applications beside it, `name@^0.1`. */
+    /** `openmui`: the specification it is written against, "0.6"; `apps`: other applications beside it, `name@^0.1`. */
     needs?: { openmui?: string; apps?: string[] };
     /** The most it does. */
     effects?: ("read" | "reversible" | "irreversible" | "external")[];
@@ -106,7 +106,7 @@ export interface App {
 export interface AppWords {
     [key: string]: string | AppWords;
 }
-/** `export default defineApp({ name: "notes", version: "0.1.0", places: { windows: [{ id: "notes", view: "ui/notes.view.xdef.ts" }] } })`. */
+/** `export default defineApp({ name: "notes", version: "0.1.0", places: { windows: [{ id: "notes", view: "ui/notes.ts" }] } })`. */
 export declare function defineApp(app: App): Defined<"app">;
 
 // ── an application's configuration (omui.config.ts) ──────────────────────

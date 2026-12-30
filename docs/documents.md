@@ -1,19 +1,19 @@
 # Interfaces as data
 
-Both kinds are TypeScript data modules: the default export is one `define…` call, evaluated to JSON, which the library reads and checks. Every mistake is reported in one reading, with its pointer, its line and, where known, its correction. A file saved again replaces what it declared, whole or not at all.
+Both are TypeScript modules evaluated to JSON, which the library reads and checks: a view is written with omui's builders and exported by `view(name, tree)`, a theme is one `define…` call. Every mistake is reported in one reading, with its pointer, its line and, where known, its correction. A file saved again replaces what it declared, whole or not at all.
 
 ## View documents
 
-`omui.viewdoc` reads `*.view.xdef.ts`: signals, models, an interface of properties, and a tree of components.
+`omui.viewdoc` reads a view module (`ui/<name>.ts`, `export default view(…)`) or its data (`*.view.xdef.json`): signals, models, an interface of properties, and a tree of components.
 
-| Form | Means |
-|---|---|
-| a constant | the property's value |
-| `{ expr: … }` | a reactive expression over signals, models and the document's properties; `event` in handlers |
-| `{ bind: … }` | two-way with a signal |
-| `{ tr: … }` | a text of the catalogue |
-| `if`/`then`/`else`, `for`/`body` | regions |
-| `on: { activated: [ … ] }` | `set`, `emit` or a verb |
+| In a module | In the document | Means |
+|---|---|---|
+| a constant | the same | the property's value |
+| `count.add(1)`, `fmt(…)`, `select(…)`, `expr("…")` | `{ expr: … }` | a reactive expression over signals, models and the document's properties; `event` in handlers |
+| a `signal(…)` or `given(…)` | `{ signal: … }` | follows the signal, and writes it where the property is one a person changes |
+| `tr("…", …)` | `{ tr: … }` | a text of the catalogue |
+| `when(…)`, `each(…)`, `slot(…)` | `if`/`then`/`else`, `for`/`body`, `slot` | regions |
+| `onActivated: set(…)`, `emit(…)`, `run(…)` | `on: { activated: [ … ] }` | a signal set, an event raised, an operation asked for |
 
 A document makes the elements a builder makes: its tree and its pixels are the builder's. The checker reports unknown components, properties, events, signals and names, wrong types and choices, a binding on what is not bindable, missing and repeated ids, two verbs on one activation, and expressions that do not parse or evaluate.
 

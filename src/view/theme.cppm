@@ -180,7 +180,7 @@ static_assert(motion_slots.size() > ambient_slot && motion_slots[ambient_slot] =
 // the same to draw; `hot` is the place in its box that points.
 struct MarkFigure {
     std::string path;                 // SVG path data, in the box's units
-    std::string picture;              // or a picture's source, where there is no path
+    std::string picture;              // or a picture the program stored ("image:<n>"), in its own colours, where there is no path
     Size        box{20, 20};          // logical pixels
     Point       hot{0, 0};            // an arrow's tip, a finger's, a crosshair's middle
     float       edge = 1;             // a line about it, so that it is seen on any ground (0: none) …

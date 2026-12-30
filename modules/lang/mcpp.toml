@@ -33,10 +33,10 @@ sources = ["src/native/web/*.cpp"]
 
 [dependencies]
 omui.abi = { path = "../abi" }
-mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "310af8699dda4c65c93207699ee51333f5077f23" }
+mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "a41a60505eea6bf278fd30af7b561f7cfa485452" }
 nlohmann.json = "3.12.0"
 
 [dev-dependencies]
 mcpplibs.mtest = "0.11.7"
-mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "310af8699dda4c65c93207699ee51333f5077f23" }
+mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "a41a60505eea6bf278fd30af7b561f7cfa485452" }
 omui.ui.base = { path = "../components/base" }

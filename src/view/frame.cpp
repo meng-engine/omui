@@ -837,7 +837,7 @@ void Runtime::Impl::paint() {
             // On the overlay's own timeline (B5): as it appears the scrim darkens, as it vanishes it clears.
             float shown = std::clamp(n.visual[Field::opacity], 0.0f, 1.0f);
             if (n.morph && n.morph_presence != 0) {
-                const auto progress = static_cast<float>(std::clamp(n.morph->progress(n.clock.local(now().count())), 0.0, 1.0));
+                const auto progress = static_cast<float>(n.morph->held(n.clock.local(now().count())));
                 shown *= n.morph_presence > 0 ? progress : 1 - progress;
             }
             if (bounded) list.fill_rect(n.overlay_area, scrim.with_alpha(scrim.a * shown));

@@ -1,7 +1,7 @@
-// The view documents' operations (VD1): what an Agent does with a directory's interfaces written as data —
-// `*.view.xdef.ts` and `*.view.xdef.json` — as the subject `view` (omui.viewdoc.design), a designed subject
-// (meng.agent.design@1) whose tree, properties and picture a generic editor shows. A change is spliced into the
-// document's own text where the value is written, and the whole document read before anything is written. ops-gen makes
+// The views' operations (VD1): what an Agent does with a directory's views — modules that build them
+// (`ui/<name>.ts`, D-598) and documents as data (`*.view.xdef.json`) — as the subject `view` (omui.viewdoc.design), a
+// designed subject (meng.agent.design@1) whose tree, properties and picture a generic editor shows. A change is spliced
+// into the file's own text where the value is written, and the whole view read before anything is written. ops-gen makes
 // the catalog (src/design/catalog.cppm), the listing and the reference (src/design/view.ops.json, view.ops.md);
 // effects are openas's.
 import { defineOps } from "mlibs/define";
@@ -11,15 +11,15 @@ export default defineOps({
   module: "omui.viewdoc.design",
   namespace: "omui::viewdoc::design",
   generated: "src/design",
-  doc: "Design interfaces written as data: a directory's view documents (`*.view.xdef.ts`, `*.view.xdef.json`, and those below `ui/` and `plugins/<name>/ui/`), read as a tree of addressed elements — `<document>/<id>/…`, with `if`/`else`, `for`, `slot`, signals and models as nodes of their own kinds — each with its properties typed by its component's contract, and changed where each value is written: TypeScript kept as its author wrote it, comments and all. A document that would not read is refused whole, each problem at its place with the way out.",
+  doc: "Design a directory's views — modules written with omui's builders (`ui/<name>.ts`, a plugin's `plugins/<name>/ui/<name>.ts`) and documents as data (`*.view.xdef.json`) — read as a tree of addressed elements — `<document>/<id>/…`, with `if`/`else`, `for`, `slot`, signals and models as nodes of their own kinds — each with its properties typed by its component's contract, and changed where each value is written: what is put in is written as builder calls, the rest kept as its author wrote it, comments and all. A view that would not read is refused whole, each problem at its place with the way out.",
   operations: [
     {
       name: "view.check",
       effect: "read",
       summary: "A document read: its kind, its elements by node with type and id, its signals and models, its warnings — or every problem at its line, column and pointer with the way out",
-      params: [{ name: "file", type: "path", doc: "a <name>.view.xdef.ts or .json of the directory" }],
+      params: [{ name: "file", type: "path", doc: "a view's file, from the directory: ui/<name>.ts, or a <name>.view.xdef.json" }],
       result: "json",
-      examples: [{ op: "view.check", file: "counter.view.xdef.ts" }],
+      examples: [{ op: "view.check", file: "ui/counter.ts" }],
       keywords: "read list interface layout elements validate compile",
     },
     {
@@ -38,7 +38,7 @@ export default defineOps({
       undo: "the answer's `undo`",
       examples: [
         { op: "view.set", node: "counter/root/go", property: "text", value: "Start" },
-        { op: "view.set", file: "counter.view.xdef.ts", pointer: "/view/root/props/gap", value: 12 },
+        { op: "view.set", file: "ui/counter.ts", pointer: "/view/root/props/gap", value: 12 },
       ],
       keywords: "change edit text colour size label style property",
     },
@@ -123,9 +123,9 @@ export default defineOps({
       summary: "Read an interface, change a property or add an element, and check it",
       doc: "`tree` lists a document's elements by address; `props` gives an element's properties with the request that sets each. Set a text, a size or a colour by `view.set`; add an element with `view.insert` into the one that holds it. What would not read is refused with its place and the way out, the file as it was. The answer's `undo` is the request that takes it back.",
       steps: [
-        { op: "view.check", file: "counter.view.xdef.ts" },
+        { op: "view.check", file: "ui/counter.ts" },
         { op: "view.set", node: "counter/root/go", property: "text", value: "Start" },
-        { op: "view.check", file: "counter.view.xdef.ts" },
+        { op: "view.check", file: "ui/counter.ts" },
       ],
     },
     {
@@ -140,7 +140,7 @@ export default defineOps({
             { op: "view.insert", node: "counter/root/bar", value: { type: "button", id: "reset", props: { text: "Reset" } } },
           ],
         },
-        { op: "view.check", file: "counter.view.xdef.ts" },
+        { op: "view.check", file: "ui/counter.ts" },
       ],
     },
   ],

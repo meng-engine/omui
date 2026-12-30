@@ -194,9 +194,8 @@ std::function<std::expected<Theme, std::string>(std::string_view)> customized(st
     };
 }
 
-// Code that makes a generated view document (generation's `limited` and `all`): a TypeScript
-// data module, `export default defineView({…})` (from "openmui/define": a view document is the
-// specification's format), evaluated as data modules are — no I/O, no
+// Code that makes a generated view document (generation's `limited` and `all`): a TypeScript module that
+// makes a view with openmui's builders (`export default view("plans", column({ … }, [ … ]))`), evaluated once — no I/O, no
 // real time, no randomness, a bounded heap and time — and imports by path only inside an empty
 // directory.
 generate::EvaluateFn generated_views(const std::filesystem::path& base) {
@@ -204,13 +203,13 @@ generate::EvaluateFn generated_views(const std::filesystem::path& base) {
         if (language != "ts" && language != "js") return std::unexpected(std::format("generated code is TypeScript (ts) here, not {}", language));
         std::error_code error;
         std::filesystem::create_directories(scratch, error);
-        auto data = lang::ts::evaluate_source(code, utf8(scratch / "draft.view.xdef.ts"),
+        auto data = lang::ts::evaluate_source(code, utf8(scratch / "draft.ts"),
                                               {.root = scratch, .memory_bytes = 16 * 1024 * 1024, .time = std::chrono::milliseconds(500)});
         if (!data)
-            return std::unexpected(std::format("{} (a generated view is `import {{ defineView }} from \"openmui/define\"; export default defineView({{ omui: \"0.1\", view: {{ root: … }} }});`)",
+            return std::unexpected(std::format("{} (a generated view is `import {{ column, text, view }} from \"openmui\"; export default view(\"plans\", column({{ id: \"plans\" }}, [text({{ text: \"…\" }})]));`)",
                                                data.error().text()));
         if (data->kind != "view")
-            return std::unexpected(std::format("the code's default export is defineView(…) from \"openmui/define\", not a {}", data->kind));
+            return std::unexpected(std::format("the code's default export is no view but a {}: export default view(\"plans\", column({{ … }}, [ … ]))", data->kind));
         return std::move(data->json);
     };
 }

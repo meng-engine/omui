@@ -35,7 +35,7 @@ std::string major_minor(std::string_view version) {
 
 // The specification, the runtime line and that line's capabilities this launcher was released with: where they
 // satisfy an application, the command installs that line; else the newest runtime (its runtime.json says).
-constexpr std::string_view released_openmui = "0.5";
+constexpr std::string_view released_openmui = "0.6";
 constexpr std::string_view released_runtime = "0.1";
 constexpr std::array<std::string_view, 4> released_capabilities{"accessibility-bridge", "agent", "generate", "gpu"};
 
@@ -51,12 +51,12 @@ std::expected<Declared, std::string> declared(std::string_view snapshot, std::st
     const std::string section = "/package/metadata/openmui/runtime";
     const auto present = [&](const std::string& pointer) { return mlibs::json::locate(snapshot, pointer).has_value(); };
     if (!present(section))
-        return fail("no runtime declared: [package.metadata.openmui.runtime] with openmui = \"0.4\" (the specification its scripts are "
+        return fail("no runtime declared: [package.metadata.openmui.runtime] with openmui = \"0.6\" (the specification its scripts are "
                     "written against)");
     Declared out;
     out.openmui = scan->text(section + "/openmui").value_or("");
     if (out.openmui.find('.') == std::string::npos)
-        return fail("[package.metadata.openmui.runtime] openmui is the specification's major and minor version: openmui = \"0.4\"");
+        return fail("[package.metadata.openmui.runtime] openmui is the specification's major and minor version: openmui = \"0.6\"");
     if (const std::string at = section + "/needs"; present(at)) {
         // A list of names and nothing else: an element the scanner left out of its strings is one that is no string.
         const auto needs = scan->texts(at);

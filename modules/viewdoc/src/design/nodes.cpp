@@ -114,7 +114,7 @@ struct Gathered {
     // A property as an element gives it: a constant, or an expression, a binding or a message, shown by its text.
     void add_given(std::string_view name, const Shape& shape, const Node& value) {
         if (value.is_object())
-            for (const std::string_view key : {"expr", "bind", "tr"})
+            for (const std::string_view key : {"expr", "bind", "signal", "tr"})
                 if (const Node text = value[key]) {
                     add(name, {ValueType::text, {}, {}}, text, true).unit = key;
                     return;

@@ -26,18 +26,18 @@ cxxflags = ["-ffp-contract=off", "-fno-fast-math"]
 
 [dependencies]
 omui.core = { path = "../../../.", default-features = false, features = ["view"] }
-mrender = { git = "https://github.com/meng-engine/mrender", rev = "2e169bbeda4995b2b7680088f01aaaa7053c6617" }
+mrender = { git = "https://github.com/meng-engine/mrender", rev = "9d15c93013ed8f3c2926e28b9f4944fe5c60e814" }
 omui.ui.base = { path = "../base" }
 
 [build-dependencies]
 omui.build = { path = "../../../tools/build", host-module = true }
-openlifa.openmui = { git = "https://github.com/openlifa/openmui", rev = "97b469b3bba61b33b827029452d4efe1b1bf3917" }  # its registry/: what the contracts are generated against
+openlifa.openmui = { git = "https://github.com/openlifa/openmui", rev = "1d5679b7949ec0173c442dacc537433fecc141c4" }  # its registry/: what the contracts are generated against
 
 [dev-dependencies]
-mlibs.text.harfbuzz = { git = "https://github.com/meng-engine/mlibs", rev = "310af8699dda4c65c93207699ee51333f5077f23" }  # the shaper its tests draw text with (mlibs.text's slot)
+mlibs.text.harfbuzz = { git = "https://github.com/meng-engine/mlibs", rev = "a41a60505eea6bf278fd30af7b561f7cfa485452" }  # the shaper its tests draw text with (mlibs.text's slot)
 mcpplibs.mtest = "0.11.7"
-mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "310af8699dda4c65c93207699ee51333f5077f23" }
+mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "a41a60505eea6bf278fd30af7b561f7cfa485452" }
 omui.host.headless = { path = "../../host/headless" }
 omui.core = { path = "../../../." }
 omui.accessibility = { path = "../../accessibility" }  # the tree as a screen reader reads it
-mlibs.i18n.cldr = { git = "https://github.com/meng-engine/mlibs", rev = "310af8699dda4c65c93207699ee51333f5077f23" }
+mlibs.i18n.cldr = { git = "https://github.com/meng-engine/mlibs", rev = "a41a60505eea6bf278fd30af7b561f7cfa485452" }

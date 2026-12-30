@@ -8,7 +8,7 @@ import { defineApp } from "omui/define";
 export default defineApp({
   name: "notes", version: "0.1.0", summary: "Notes, found as you type",
   entry: "main.ts", catalogs: ["notes.ops.xdef.ts"], effects: ["read", "reversible"],
-  places: { windows: [{ id: "notes", view: "ui/notes.view.xdef.ts" }], cards: [{ id: "today", view: "ui/today.view.xdef.ts" }] },
+  places: { windows: [{ id: "notes", view: "ui/notes.ts" }], cards: [{ id: "today", view: "ui/today.ts" }] },
 });
 ```
 

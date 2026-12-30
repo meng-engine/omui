@@ -8,7 +8,6 @@ import omui.abi;
 import omui.lang;
 import omui.lang.ts;
 import :natives;
-import :prelude;
 
 namespace omui::lang::js {
 
@@ -260,7 +259,7 @@ std::string openmui_module(Session& session) {
         (void)abi::omuiCatalog(session.host().runtime(), [](void* u, const char* d, std::size_t k) { static_cast<std::string*>(u)->append(d, k); },
                                &catalog);
     });
-    std::string source(prelude);
+    std::string source = ts::openmui_of_a_runtime();
     const Json c = Json::parse(catalog, nullptr, false);
     if (c.is_object() && c.contains("components"))
         for (auto it = c["components"].begin(); it != c["components"].end(); ++it) {

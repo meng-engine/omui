@@ -24,6 +24,10 @@ export namespace omui::viewdoc {
 // The version of the format this reader writes and reads.
 inline constexpr std::string_view format_version = "0.1";
 
+// Whether a file is a view, by its path in its project or its plugin: `ui/<name>.ts`, a module that makes one, or
+// `<name>.view.xdef.json`, one as data.
+[[nodiscard]] bool is_view_file(std::string_view path);
+
 struct Diagnostic {
     enum class Level : std::uint8_t { error, warning };
     Level         level = Level::error;

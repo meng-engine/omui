@@ -170,7 +170,7 @@ static UTest cases{"cli.project", [] {
         }
         // A sound one: no finding of it, and the runtime it takes — the directory of one installed, or why none is and
         // the command that installs one; never required (omui run falls back to the tool's player).
-        const auto sound = doctor("openmui = \"0.5\"\nneeds = [\"agent\"]\n");  // the specification this runtime line was released with
+        const auto sound = doctor("openmui = \"0.6\"\nneeds = [\"agent\"]\n");  // the specification this runtime line was released with
         const auto record = runtime_record(sound);
         expect(!finding(sound) && record.has_value()) << sound.out;
         if (!record) return;

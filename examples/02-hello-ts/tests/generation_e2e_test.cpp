@@ -46,13 +46,13 @@ export default defineConfig({ agent: { release: "dual-user" } });
 constexpr std::string_view misspelt_config = R"(import { defineConfig } from "omui/define";
 export default defineConfig({ agent: { release: "everyone" } });
 )";
-constexpr std::string_view plans = R"(import { defineView } from "openmui/define";
+constexpr std::string_view plans = R"js(import { column, text, view } from "openmui";
 const plans = [["Pro", 9], ["Team", 29]];
-export default defineView({ omui: "0.1", view: { root: { type: "column", children: plans.map(([name, price]) => ({ type: "text", id: name.toLowerCase(), props: { text: `${name}, ${price} a month` } })) } } });
-)";
-constexpr std::string_view later = R"(import { defineView } from "openmui/define";
-export default defineView({ omui: "0.1", view: { root: { type: "text", id: "later", props: { text: "Made in the background" } } } });
-)";
+export default view("plans", column(plans.map(([name, price]) => text({ id: name.toLowerCase(), text: `${name}, ${price} a month` }))));
+)js";
+constexpr std::string_view later = R"js(import { text, view } from "openmui";
+export default view("later", text({ id: "later", text: "Made in the background" }));
+)js";
 
 // The application running, and an agent's connection to it.
 struct Running {

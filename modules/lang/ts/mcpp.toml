@@ -36,20 +36,21 @@ sources = ["src/evaluate/*.cpp"]
 sources = ["src/native/web/*.cpp"]
 
 [dependencies]
-mlibs.ts = { git = "https://github.com/meng-engine/mlibs", rev = "310af8699dda4c65c93207699ee51333f5077f23" }  # the tool kernel's TypeScript: blanking, evaluation
-mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "310af8699dda4c65c93207699ee51333f5077f23" }  # mlibs.error: why a call cannot be edited
+mlibs.ts = { git = "https://github.com/meng-engine/mlibs", rev = "a41a60505eea6bf278fd30af7b561f7cfa485452" }  # the tool kernel's TypeScript: blanking, evaluation
+mlibs.json = { git = "https://github.com/meng-engine/mlibs", rev = "a41a60505eea6bf278fd30af7b561f7cfa485452" }  # a view document's values, written as code
+mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "a41a60505eea6bf278fd30af7b561f7cfa485452" }  # mlibs.error: why a call cannot be edited
 mcpplibs.os = "0.4.27"  # a data file read as every platform reads one
-sunrisepeak.hanim = { git = "https://github.com/Sunrisepeak/hanim", rev = "7d895027d57565bc255b413ab77b14afbf451f89", default-features = false, features = ["timeline"] }  # "hanim/define": its kinds
+sunrisepeak.hanim = { git = "https://github.com/Sunrisepeak/hanim", rev = "101482354ce4f2ec7de5e33fe6d7512816487485", default-features = false, features = ["timeline"] }  # "hanim/define": its kinds
 
 [dev-dependencies]
 # Tests are mtest's (D-147).
 mcpplibs.mtest = "0.11.7"
-mlibs.cts = { git = "https://github.com/meng-engine/mlibs", rev = "310af8699dda4c65c93207699ee51333f5077f23" }
-mlibs.xdef.tool = { git = "https://github.com/meng-engine/mlibs", rev = "310af8699dda4c65c93207699ee51333f5077f23" }  # registry_test: the manifest registers what the define modules define
+mlibs.cts = { git = "https://github.com/meng-engine/mlibs", rev = "a41a60505eea6bf278fd30af7b561f7cfa485452" }
+mlibs.xdef.tool = { git = "https://github.com/meng-engine/mlibs", rev = "a41a60505eea6bf278fd30af7b561f7cfa485452" }  # registry_test: the manifest registers what the define modules define
 
 
 # The declared data kinds this package owns (mlibs.xdef registry, D-209): each kind and its major
 # version, and the define module a data module imports each from (none: only tools write it).
 [package.metadata.openmui.xdef]
 kinds = { contract = 1, native = 1, view = 1, config = 1, theme = 1, style = 1, motion = 1, subtitles = 1, behavior = 1, messages = 1, matter = 1, appearance = 1, scenario = 1, acts = 1 }
-modules = { "openmui/define" = ["contract", "native", "view"], "omui/define" = ["config", "theme", "style", "motion", "subtitles", "behavior", "messages", "matter", "appearance", "acts"] }
+modules = { "openmui/define" = ["contract", "native"], "omui/define" = ["config", "theme", "style", "motion", "subtitles", "behavior", "messages", "matter", "appearance", "acts"] }

@@ -633,7 +633,7 @@ void paint_mark(PaintContext& ctx, const ParticipantMark& mark, parts::Label& la
         // At rest (or a figure that does not read): a dot at the place pointed at.
         const bool resting = style.stay > 0 && mark.rested >= style.stay;
         const Rect drawn{at.x - figure.hot.x, at.y - figure.hot.y, figure.box.width, figure.box.height};
-        ctx.part({.role = "pointer", .id = id, .allocation = drawn}, [&] { paint_figure(out, theme, style, ink, at, look.pose, static_cast<float>(look.opacity), resting ? 1.0f : 0.0f); });
+        ctx.part({.role = "pointer", .id = id, .allocation = drawn}, [&] { paint_figure(ctx, style, ink, at, look.pose, static_cast<float>(look.opacity), resting ? 1.0f : 0.0f); });
         // The name stands off the figure's box, never over the place pointed at; a dot at rest goes unnamed.
         if (!resting) name(pointing_words(mark), drawn);
         return;

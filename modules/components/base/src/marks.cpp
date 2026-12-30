@@ -53,18 +53,25 @@ void paint_frame(mrender::DisplayList& out, const Theme& theme, const MarkStyle&
     });
 }
 
-void paint_figure(mrender::DisplayList& out, const Theme& theme, const MarkStyle& style, Color ink, Point at, const hanim::PresencePose& pose, float opacity, float dot) {
+void paint_figure(PaintContext& ctx, const MarkStyle& style, Color ink, Point at, const hanim::PresencePose& pose, float opacity, float dot) {
+    mrender::DisplayList& out = ctx.list;
     const MarkFigure& figure = style.figure;
-    const Color edge = theme.color(figure.edge_color, Color::white());
+    const Color edge = ctx.theme.color(figure.edge_color, Color::white());
     const std::optional<mrender::Path> shape = figure.path.empty() ? std::nullopt : parts::shape_of(figure.path);
-    if (!shape) dot = 1;
+    const std::optional<mrender::ImageRef> picture = shape ? std::nullopt : stored_image(ctx.services.images(), figure.picture);
+    if (!shape && !picture) dot = 1;
     if (dot < 1) {
         const float left = opacity * (1 - dot);
         const float size = 1 - 0.5f * dot;
         with_pose(out, pose, at, [&] {
             out.push_transform(mlibs::geom::Affine::translate(at.x, at.y) * mlibs::geom::Affine::scale(size, size) * mlibs::geom::Affine::translate(-figure.hot.x, -figure.hot.y));
-            if (figure.edge > 0) out.stroke_path(*shape, {.width = 2 * figure.edge, .join = mrender::LineJoin::round}, mrender::Paint::solid(faded(edge, left)));
-            out.fill_path(*shape, mrender::FillRule::nonzero, mrender::Paint::solid(faded(ink, left)));
+            if (picture) {  // in its own colours
+                const auto* const drawn = ctx.services.images().get(*picture);
+                out.draw_image(*picture, {0, 0, static_cast<float>(drawn->width()), static_cast<float>(drawn->height())}, {0, 0, figure.box.width, figure.box.height}, mrender::Sampling::linear, left);
+            } else {
+                if (figure.edge > 0) out.stroke_path(*shape, {.width = 2 * figure.edge, .join = mrender::LineJoin::round}, mrender::Paint::solid(faded(edge, left)));
+                out.fill_path(*shape, mrender::FillRule::nonzero, mrender::Paint::solid(faded(ink, left)));
+            }
             out.pop_transform();
         });
     }

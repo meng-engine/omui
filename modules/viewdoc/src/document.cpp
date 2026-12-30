@@ -11,6 +11,13 @@ import mlibs.ascii;
 
 namespace omui::viewdoc {
 
+bool is_view_file(std::string_view path) {
+    const auto slash = path.rfind('/');
+    const std::string_view name = path.substr(slash == std::string_view::npos ? 0 : slash + 1), place = path.substr(0, slash == std::string_view::npos ? 0 : slash);
+    if (name.ends_with(".view.xdef.json")) return true;
+    return (place == "ui" || place.ends_with("/ui")) && name.ends_with(".ts") && !name.ends_with(".d.ts") && !name.contains(".xdef.");
+}
+
 namespace {
 
 using Level = Diagnostic::Level;
@@ -438,16 +445,24 @@ private:
             if (auto e = expression(*v.get("expr"), at(p, "expr"), scope)) b.expr = std::move(*e);
             return b;
         }
-        if (only({"bind"})) {
+        // A signal as a builder gives it: two-way where the property is bindable, else read.
+        const bool given = only({"signal"}), two_way = given && (!info || info->bindable);
+        if (given && !two_way) {
+            b.kind = Binding::Kind::expr;
+            if (auto e = expression(*v.get("signal"), at(p, "signal"), scope)) b.expr = std::move(*e);
+            return b;
+        }
+        if (only({"bind"}) || given) {
             b.kind = Binding::Kind::bind;
-            const Value& name = *v.get("bind");
+            const std::string_view written = given ? "signal" : "bind";
+            const Value& name = *v.get(written);
             b.name = name.type() == Value::Type::text ? std::string(name.as_string()) : "";
             const bool signal = doc_.signal(b.name) != nullptr;
             const InterfaceProp* iface = doc_.interface.prop(b.name);
             if (!signal && !iface)
-                error(at(p, "bind"), "unknown-signal", std::format("`{}` is not a signal of this document", b.name), nearest(b.name, scope.names));
+                error(at(p, written), "unknown-signal", std::format("`{}` is not a signal of this document", b.name), nearest(b.name, scope.names));
             else if (iface && !iface->bindable)
-                error(at(p, "bind"), "not-bindable", std::format("the interface property `{}` is not bindable", b.name),
+                error(at(p, written), "not-bindable", std::format("the interface property `{}` is not bindable", b.name),
                       R"(declare it "bindable": true, or read it with {"expr": …})");
             if (info && !info->bindable)
                 error(at(p, "bind"), "not-bindable", std::format("`{}` is not a bindable property", prop),

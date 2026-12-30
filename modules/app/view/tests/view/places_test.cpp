@@ -87,15 +87,15 @@ static UTest cases{"omui.app.view.places", [] {
     "a view written anew stands at the next frame, what its code holds kept; one that names what is not there is refused"_test = [] {
         Stands at{"windows"};
         expect(at.ask(R"({"op":"tally.add","by":3})"));
-        const fs::path file = at.directory / "ui" / "tally.view.xdef.ts";
+        const fs::path file = at.directory / "ui" / "tally.ts";
         const std::string was = mcpplibs::os::fs::read(file).value_or("");
         std::string       now = was;
-        now.replace(now.find("format('{}', own.count)"), std::string_view("format('{}', own.count)").size(), "format('{} so far', own.count)");
+        now.replace(now.find("fmt(\"{}\", count)"), std::string_view("fmt(\"{}\", count)").size(), "fmt(\"{} so far\", count)");
         expect(mcpplibs::os::fs::write_atomic(file, now).has_value() && at.alone->reload().has_value());
         (void)at.window.settle();
         expect(at.shown("tally.count") == "3 so far") << at.shown("tally.count");
         now = was;
-        now.replace(now.find("own: {"), std::string_view("own: {").size(), "weather: { type: \"map\", provided: true }, own: {");
+        now.insert(now.find("const own ="), "const weather = given(\"weather\", {});\n");
         expect(mcpplibs::os::fs::write_atomic(file, now).has_value());
         const auto wrong = at.places->shows(at.alone->app(), at.directory);
         expect(!wrong && wrong.error().contains("weather")) << (wrong ? "it would be shown" : wrong.error());

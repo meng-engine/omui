@@ -56,24 +56,6 @@ std::optional<std::pair<Kind, std::string>> next_message(std::string& pending) {
     return out;
 }
 
-// Every image a list refers to: drawn, painted with, or a material's normal map.
-void images_of(const mrender::DisplayList& list, std::set<std::uint32_t>& out) {
-    const auto paint = [&](const mrender::Paint& p, auto& self) -> void {
-        if (p.kind == mrender::Paint::Kind::image || p.kind == mrender::Paint::Kind::image_mask) out.insert(p.image.id);
-        if (p.material && p.material->normal.id) out.insert(p.material->normal.id);
-        for (const auto& term : p.mix) self(term.paint, self);
-    };
-    for (const auto& command : list.commands())
-        std::visit(
-            [&](const auto& c) {
-                using T = std::decay_t<decltype(c)>;
-                if constexpr (requires { c.paint; }) paint(c.paint, paint);
-                if constexpr (std::same_as<T, mrender::DrawImage>) out.insert(c.image.id);
-            },
-            command);
-    out.erase(0);
-}
-
 // Whether two names of a source file name the same one: equal, or one the other's
 // trailing components (separators either way).
 bool same_source(std::string_view one, std::string_view other) {
@@ -106,11 +88,10 @@ Presenter::Presenter(Runtime& runtime, mcpplibs::os::ipc::connection connection)
 
 bool Presenter::send(const FrameOutput& frame) {
     if (!frame.list || !connection_.valid()) return false;
-    std::set<std::uint32_t> wanted;
-    images_of(*frame.list, wanted);
+    const std::vector<mrender::ImageRef> wanted = mrender::uses(*frame.list).images;
     std::string out;
-    for (const std::uint32_t id : wanted) {
-        const mrender::ImageRef ref{id};
+    for (const mrender::ImageRef ref : wanted) {
+        const std::uint32_t id = ref.id;
         const auto revision = runtime_.images().revision(ref);
         if (const auto known = sent_.find(id); known != sent_.end() && known->second == revision) continue;
         const auto* surface = runtime_.images().get(ref);
@@ -127,7 +108,7 @@ bool Presenter::send(const FrameOutput& frame) {
     }
     // One the application let go is let go there: of no size.
     std::erase_if(sent_, [&](const auto& known) {
-        if (wanted.contains(known.first) || runtime_.images().get({known.first})) return false;
+        if (std::ranges::contains(wanted, known.first, &mrender::ImageRef::id) || runtime_.images().get({known.first})) return false;
         std::string image;
         put32(image, known.first), put64(image, 0), put32(image, 0), put32(image, 0);
         out += message(Kind::image, image);

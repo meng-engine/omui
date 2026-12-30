@@ -1,15 +1,16 @@
-// omui.viewdoc.design — a directory's view documents (`<name>.view.xdef.ts` and `.json`, the kind view@1) as an agent's
-// subject, `view` (VD1): its catalog's operations (view.ops.xdef.ts), and a designed subject (meng.agent.design@1) a
+// omui.viewdoc.design — a directory's views as an agent's subject, `view` (VD1): the modules that make one with openmui's
+// builders (`ui/<name>.ts`, D-598), and documents as data (`<name>.view.xdef.json`, the kind view@1): its catalog's operations (view.ops.xdef.ts), and a designed subject (meng.agent.design@1) a
 // generic editor shows and edits.
 //
-// The documents are the directory's own, its `data/`'s, those of its `ui/` and of its plugins' (`plugins/<name>/ui/`);
+// They are those of its `ui/` and of its plugins' (`plugins/<name>/ui/`), and data beside them or in the directory itself;
 // of two of one name the first counts. Its nodes: `<document>`, then elements by their ids as the document nests them —
 // one without an id by its place among what is beside it —, with `then` and `else` under an `if`, the body under a
 // `for`, and `<document>/signals/<name>`, `/models/<name>` and, of a component, `/props/<name>`.
 //
 // A change is spliced into the author's own text (meng.agent.documents), comments and all, and the document read
-// (omui::viewdoc::read) before anything is written. A value the module computes is not guessed at: its property says
-// where it is computed and takes no write.
+// (omui::viewdoc::read) before anything is written: in a module, at the builder that makes the element
+// (omui.lang.ts:view_source). A value the module computes, or a function of its own makes, is not guessed at: its property
+// says where and takes no write.
 //
 // A picture (VD2) is the document mounted in a headless runtime of its own, in a state: its fixture
 // (`fixtures/<document>.<state>.fixture.xdef.{ts,json}` beside it: theme, language, width, height, scale, the provided

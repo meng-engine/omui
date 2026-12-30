@@ -1,7 +1,7 @@
 // tally: counts, wherever it stands: a window of its own on any system, a window upon a desktop, a card in a studio.
 import { defineApp } from "omui/define";
 
-const view = "ui/tally.view.xdef.ts";
+const view = "ui/tally.ts";
 
 export default defineApp({
   name: "tally",

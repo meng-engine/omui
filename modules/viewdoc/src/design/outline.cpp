@@ -17,6 +17,7 @@ std::string shown(const Node& value) {
     if (value.is_object()) {
         if (const auto expr = value["expr"].text()) return "= " + *expr;
         if (const auto bind = value["bind"].text()) return "bind " + *bind;
+        if (const auto signal = value["signal"].text()) return "signal " + *signal;
         if (const auto key = value["tr"].text()) return "tr " + *key;
         if (const Node constant = value["value"]) return shown(constant);
     }

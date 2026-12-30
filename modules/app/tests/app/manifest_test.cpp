@@ -61,7 +61,7 @@ static UTest cases{"omui.app.manifest", [] {
         const auto service = read(R"({"name":"a.tool","version":"0.1.0","entry":"main.ts","acts":{"tool.run":"none"}})");
         expect(fatal(service.has_value())) << why(service);
         expect(service->role == app::Role::service && service->tier == app::Tier::script && !service->has_face() && service->acts.contains("tool.run") && service->interfaces.empty());
-        const auto view = read(R"({"name":"a.view","version":"0.1.0","places":{"cards":[{"id":"c","view":"c.view.xdef.ts"}]}})");
+        const auto view = read(R"({"name":"a.view","version":"0.1.0","places":{"cards":[{"id":"c","view":"c.ts"}]}})");
         expect(view && view->role == app::Role::view && view->interfaces.empty()) << "a card is anybody's";
         const auto domain = read(R"({"name":"hanim.design","version":"0.1.0","entry":"main.ts","design":"meng.agent.design@1"})");
         expect(domain && domain->role == app::Role::domain);

@@ -9,8 +9,8 @@
 //       name: "notes", version: "0.1.0", summary: "Notes, found as you type",
 //       entry: "main.ts", catalogs: ["notes.ops.xdef.ts"], effects: ["read", "reversible"],
 //       places: {
-//         windows: [{ id: "notes", view: "ui/notes.view.xdef.ts", width: 960, height: 620 }],
-//         cards: [{ id: "today", view: "ui/today.view.xdef.ts" }],
+//         windows: [{ id: "notes", view: "ui/notes.ts", width: 960, height: 620 }],
+//         cards: [{ id: "today", view: "ui/today.ts" }],
 //       },
 //     });
 //
@@ -34,7 +34,7 @@ struct Interface {
 };
 inline constexpr std::array<std::string_view, 2> common_places{"cards", "windows"};
 inline constexpr std::array<std::string_view, 5> studio_places{"bar", "editors", "exporters", "importers", "widgets"};
-inline constexpr std::array<std::string_view, 6> desk_places{"bar", "find", "ground", "heads", "notices", "views"};
+inline constexpr std::array<std::string_view, 8> desk_places{"bar", "find", "ground", "heads", "notices", "pointer", "pointer_effects", "views"};
 inline constexpr std::array<Interface, 2> interfaces{{{"studio@1", "a program where things are made", studio_places}, {"desk@1", "a desktop", desk_places}}};
 // The one of a name; null: none is called so.
 [[nodiscard]] const Interface* interface_of(std::string_view name) noexcept;
@@ -98,7 +98,8 @@ struct WidgetPlace {
     std::string type, view;  // a property type of meng.agent.design@1 it shows instead of the generic one
 };
 // A view of a desktop's (`places.desk`): `bar` the strip over it, `find` what is looked for and done, `views` a whole page,
-// `notices` what is told, `heads` a window's frame, `ground` what the plane lies on.
+// `notices` what is told, `heads` a window's frame, `ground` what the plane lies on, `pointer` the person's pointer (drawn to
+// pictures the screen itself moves), `pointer_effects` what follows it, a frame behind.
 struct DeskPlace {
     std::string place, id, view;
 };

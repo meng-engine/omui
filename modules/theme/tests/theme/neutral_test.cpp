@@ -45,10 +45,12 @@ static UTest cases{"theme.neutral", [] {
                 expect(ge(contrast(theme->color("text"), theme->color(under)), 7.0)) << name << "text on" << under;
                 expect(ge(contrast(theme->color("text_muted"), theme->color(under)), 4.5)) << name << "text_muted on" << under;
                 expect(ge(contrast(theme->color("ghost"), theme->color(under)), 4.5)) << name << "ghost on" << under;
-                expect(ge(contrast(theme->color("accent"), theme->color(under)), 4.5)) << name << "accent on" << under;
+                for (const std::string_view words : {"accent", "danger", "warning", "success"})
+                    expect(ge(contrast(theme->color(words), theme->color(under)), 4.5)) << name << words << "on" << under;
             }
             expect(ge(contrast(theme->color("accent"), theme->color("accent_subtle")), 4.5)) << name << "a chosen row";
             expect(ge(contrast(theme->color("on_accent"), theme->color("accent")), 4.5)) << name << "a primary button";
+            expect(ge(contrast(theme->color("on_danger"), theme->color("danger")), 4.5)) << name << "a button that takes away";
         }
     };
 

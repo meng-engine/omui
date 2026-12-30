@@ -25,6 +25,7 @@ export default defineProject({
             "modules/lang": "lang",
             "modules/sdk": "sdk",
             "modules/components": "components",
+            "modules/app/view": "sdk",  // an application's views as a program shows them: the runtime and the language they are written in
             apps: "tools",
             "apps/omui-player": "app",
             "apps/omui-launch": "app",
