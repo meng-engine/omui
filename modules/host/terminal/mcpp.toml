@@ -34,7 +34,7 @@ sources = ["src/*.cppm", "src/*.cpp"]
 [dependencies]
 omui.core = { path = "../../../." }
 omui.agent = { path = "../../agent" }  # the endpoint, through the agent surface's slot (installed by the program's root)
-mrender.cells = { git = "https://github.com/meng-engine/mrender", rev = "9d15c93013ed8f3c2926e28b9f4944fe5c60e814" }
+mrender.cells = { git = "https://github.com/meng-engine/mrender", rev = "1cee95e44cbc097a84f174964bc228175081b2ba" }
 mlibs.text = { git = "https://github.com/meng-engine/mlibs", rev = "a41a60505eea6bf278fd30af7b561f7cfa485452" }  # the cell measure, its own
 mlibs.compose = { git = "https://github.com/meng-engine/mlibs", rev = "a41a60505eea6bf278fd30af7b561f7cfa485452" }
 meng.agent = { git = "https://github.com/meng-engine/magent", rev = "3a944faf93075af1a4e3ce854159c7570a8d6a8b" }

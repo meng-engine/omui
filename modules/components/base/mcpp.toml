@@ -33,8 +33,8 @@ sources  = ["src/*.cppm", "src/*.cpp", "src/generated/*.cppm", "src/generated/*.
 cxxflags = ["-ffp-contract=off", "-fno-fast-math"]
 
 [dependencies]
-"mrender.text" = { git = "https://github.com/meng-engine/mrender", rev = "9d15c93013ed8f3c2926e28b9f4944fe5c60e814" }
-mrender = { git = "https://github.com/meng-engine/mrender", rev = "9d15c93013ed8f3c2926e28b9f4944fe5c60e814" }  # the window frame's and liquid glass's own drawing
+"mrender.text" = { git = "https://github.com/meng-engine/mrender", rev = "1cee95e44cbc097a84f174964bc228175081b2ba" }
+mrender = { git = "https://github.com/meng-engine/mrender", rev = "1cee95e44cbc097a84f174964bc228175081b2ba" }  # the window frame's and liquid glass's own drawing
 omui.core = { path = "../../../.", default-features = false, features = ["view"] }
 mlibs.unicode = { git = "https://github.com/meng-engine/mlibs", rev = "a41a60505eea6bf278fd30af7b561f7cfa485452" }
 mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "a41a60505eea6bf278fd30af7b561f7cfa485452" }
@@ -45,7 +45,7 @@ sunrisepeak.hanim = { git = "https://github.com/Sunrisepeak/hanim", rev = "10148
 
 [build-dependencies]
 omui.build = { path = "../../../tools/build", host-module = true }
-openlifa.openmui = { git = "https://github.com/openlifa/openmui", rev = "1d5679b7949ec0173c442dacc537433fecc141c4" }  # its registry/: what the contracts are generated against
+openlifa.openmui = { git = "https://github.com/openlifa/openmui", rev = "12f11ef2ed57ee339d08d63a80e3944982efd86a" }  # its registry/: what the contracts are generated against
 
 # The files of tests/base/ are one program, run a file at a time: one link of the closure for all of them.
 [test]
@@ -74,7 +74,7 @@ modules = { "omui/define" = ["keymap"] }  # `defineKeymap` (omui.lang.ts:define 
 mlibs.text.harfbuzz = { git = "https://github.com/meng-engine/mlibs", rev = "a41a60505eea6bf278fd30af7b561f7cfa485452" }  # the shaper its tests draw text with (mlibs.text's slot)
 mcpplibs.mtest = "0.11.7"
 mcpplibs.os = "0.4.27"
-mrender.text = { git = "https://github.com/meng-engine/mrender", rev = "9d15c93013ed8f3c2926e28b9f4944fe5c60e814" }
+mrender.text = { git = "https://github.com/meng-engine/mrender", rev = "1cee95e44cbc097a84f174964bc228175081b2ba" }
 omui.host.headless = { path = "../../host/headless" }
 # tests/agent, headless_test: the agent's endpoint and the headless host with these components in them. They are
 # tested here, above both: tests that reached up from below made a circle of packages.

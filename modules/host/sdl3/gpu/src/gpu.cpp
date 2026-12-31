@@ -58,6 +58,7 @@ std::unique_ptr<GpuMaking> begin(const GpuDeviceOptions& asked) {
 mlibs::rhi::Result<std::unique_ptr<mlibs::rhi::Device>> create(const GpuDeviceOptions& asked) { return mrender::rhi::sdl::create(options_of(asked)); }
 
 mlibs::rhi::Result<void> claim(mlibs::rhi::Device& device, mlibs::rhi::Target window, bool vsync) { return mrender::rhi::sdl::claim(device, static_cast<std::uint32_t>(window.value), vsync); }
+void release(mlibs::rhi::Device& device) { mrender::rhi::sdl::release(device); }
 
 struct Ending final : GpuEnding {
     explicit Ending(mrender::rhi::sdl::Ending ending) : ending_(std::move(ending)) {}
@@ -76,7 +77,7 @@ std::unique_ptr<GpuEnding> end(std::unique_ptr<mlibs::rhi::Device> device, std::
 // Made when installed, not when the program starts (mlibs.compose: a table initialised at start-up would keep
 // the backend and the renderer in a program that never installs them).
 const GpuService& service() {
-    static const GpuService made{"sdl-gpu", &begin, &create, &claim, &end, &gpu_renderer, &gpu_effects};
+    static const GpuService made{"sdl-gpu", &begin, &create, &claim, &end, &gpu_renderer, &gpu_effects, &release};
     return made;
 }
 void install() { (void)mlibs::compose::process().install(gpu_slot, service(), service().name); }

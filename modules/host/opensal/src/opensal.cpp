@@ -134,6 +134,9 @@ public:
     void stop() override;
     std::expected<std::unique_ptr<SystemWindow>, std::string> open(const Opening& opening) override;
     bool own_framebuffer() override { return true; }
+    // A border of the program's own is drawn clear around: a surface without the system's border keeps its picture's
+    // opacity (`SurfaceWindow::transparent`), the CPU's pictures and the card's.
+    bool claims_see_through() override { return true; }
     std::vector<Polled> poll(std::span<SystemWindow* const> windows, bool wait, std::optional<std::chrono::milliseconds> timeout) override;
     bool input_waiting() override;
     void wake() override;

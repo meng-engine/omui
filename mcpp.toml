@@ -46,7 +46,7 @@ sources = ["src/core/native/web/*.cpp"]
 [dependencies]
 meng.agent.control = { git = "https://github.com/meng-engine/magent", rev = "3a944faf93075af1a4e3ce854159c7570a8d6a8b" }
 mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "a41a60505eea6bf278fd30af7b561f7cfa485452" }
-openlifa.openmui = { git = "https://github.com/openlifa/openmui", rev = "1d5679b7949ec0173c442dacc537433fecc141c4" }
+openlifa.openmui = { git = "https://github.com/openlifa/openmui", rev = "12f11ef2ed57ee339d08d63a80e3944982efd86a" }
 sunrisepeak.hanim = { git = "https://github.com/Sunrisepeak/hanim", rev = "101482354ce4f2ec7de5e33fe6d7512816487485", default-features = false }
 mlibs.geom = { git = "https://github.com/meng-engine/mlibs", rev = "a41a60505eea6bf278fd30af7b561f7cfa485452" }
 mlibs.input = { git = "https://github.com/meng-engine/mlibs", rev = "a41a60505eea6bf278fd30af7b561f7cfa485452" }
@@ -76,8 +76,8 @@ mlibs.i18n = { git = "https://github.com/meng-engine/mlibs", rev = "a41a60505eea
 mlibs.compose = { git = "https://github.com/meng-engine/mlibs", rev = "a41a60505eea6bf278fd30af7b561f7cfa485452" }  # the morphs' slot (and mrender's effects and mlibs.image's decoder, read at theirs)
 # A world drawn on the host's device and shown as it is (Services::device, add_device_picture).
 mlibs.rhi = { git = "https://github.com/meng-engine/mlibs", rev = "a41a60505eea6bf278fd30af7b561f7cfa485452" }
-mrender = { git = "https://github.com/meng-engine/mrender", rev = "9d15c93013ed8f3c2926e28b9f4944fe5c60e814" }
-"mrender.text" = { git = "https://github.com/meng-engine/mrender", rev = "9d15c93013ed8f3c2926e28b9f4944fe5c60e814" }
+mrender = { git = "https://github.com/meng-engine/mrender", rev = "1cee95e44cbc097a84f174964bc228175081b2ba" }
+"mrender.text" = { git = "https://github.com/meng-engine/mrender", rev = "1cee95e44cbc097a84f174964bc228175081b2ba" }
 sunrisepeak.hanim = { git = "https://github.com/Sunrisepeak/hanim", rev = "101482354ce4f2ec7de5e33fe6d7512816487485", default-features = false, features = ["engine"] }
 "sunrisepeak.hanim.visual" = { git = "https://github.com/Sunrisepeak/hanim", rev = "101482354ce4f2ec7de5e33fe6d7512816487485" }
 # What else a process holds for agents beside the interface (Services::add_subject): the kernel's Subject (D-173).

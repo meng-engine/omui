@@ -302,6 +302,51 @@ UTest cases{"host.sdl3.gpu.host", [] {
         expect(!d.gpu_pending()) << "taken, or let go, within 20 s";
     };
 
+    "a window being resized: its device draws and its own framebuffer shows, and it is claimed again once it rests"_test = [] {
+        DesktopOptions o = offscreen("sdl3-resizing");
+        o.renderer = DesktopOptions::Renderer::gpu;
+        o.render_driver.clear();
+        if (auto lib = mcpplibs::os::env::get("OMUI_VULKAN_LIBRARY")) o.vulkan_library = *lib;
+        if (auto video = mcpplibs::os::env::get("OMUI_GPU_VIDEO_DRIVER")) o.video_driver = *video;
+        Desktop d(o);
+        auto opened = d.open();
+        if (!opened || !d.gpu()) {
+            std::println("  no device here: {}", opened ? "the CPU draws" : opened.error().text());
+            return;
+        }
+        auto colour = signal(std::string("#ff0000"));
+        d.mount("main", column({.padding = 20}, {box({.id = "swatch", .width = 40, .height = 40,
+                                                       .background = Prop<Fill>(Source{std::nullopt, [colour] { return Value(colour.get()); }, {}})})}));
+        expect(d.step(false));
+        const auto size_to = [&](float width) {
+            const std::array<InputEvent, 1> resized{ResizeEvent{.size = {width, 160}, .scale = d.scale()}};
+            d.synthesize(resized);
+            expect(d.step(false));
+        };
+        mlibs::trace::start();
+        size_to(250);
+        size_to(260);  // a second new size at once: it is being resized
+        colour.set("#0000ff");
+        expect(d.step(false));
+        const int at = static_cast<int>(40 * d.scale());
+        auto during = d.window_pixels();
+        expect(during && during->width() == static_cast<int>(260 * d.scale()) && during->at(at, at).b == 255) << "the frames go on at the new size";
+        d.runtime().after(omui::seconds(2), [] {});  // a loop that does not wake itself to claim again still ends
+        const auto from = std::chrono::steady_clock::now();
+        while (std::chrono::steady_clock::now() - from < std::chrono::milliseconds(700)) (void)d.step(true);
+        const auto spans = mlibs::trace::stop().summary();
+        const auto times = [&](std::string_view name) {
+            const auto found = std::ranges::find(spans, name, [](const mlibs::trace::Stat& stat) { return std::string_view(stat.name); });
+            return found == spans.end() ? std::size_t{0} : static_cast<std::size_t>(found->count);
+        };
+        expect(times("resize.release") == 1u) << times("resize.release");
+        expect(times("resize.claim") == 1u) << times("resize.claim");
+        colour.set("#00ff00");
+        expect(d.step(false));
+        auto after = d.window_pixels();
+        expect(after && after->at(at, at).g == 255 && d.gpu()) << "claimed again: the device draws and shows";
+    };
+
     "no device to be made: the CPU's frames go into the window's own framebuffer — shown, read back exactly, at the rate the loop wants"_test = [] {
         DesktopOptions o = offscreen("sdl3-framebuffer");
         o.renderer = DesktopOptions::Renderer::automatic;

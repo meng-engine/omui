@@ -39,7 +39,7 @@ sunrisepeak.hanim = { git = "https://github.com/Sunrisepeak/hanim", rev = "10148
 mlibs.ts = { git = "https://github.com/meng-engine/mlibs", rev = "a41a60505eea6bf278fd30af7b561f7cfa485452" }  # the script host, and TypeScript blanked (re-exported: what a script binding compiles with)
 omui.abi = { path = "../../abi" }
 omui.player = { path = "../../player" }
-openlifa.openmui = { git = "https://github.com/openlifa/openmui", rev = "1d5679b7949ec0173c442dacc537433fecc141c4" }
+openlifa.openmui = { git = "https://github.com/openlifa/openmui", rev = "12f11ef2ed57ee339d08d63a80e3944982efd86a" }
 mcpplibs.os       = "0.4.27"
 nlohmann.json     = "3.12.0"
 

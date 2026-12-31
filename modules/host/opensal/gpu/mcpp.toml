@@ -28,7 +28,7 @@ sources = ["src/*.cppm", "src/*.cpp"]
 [dependencies]
 omui.host.opensal = { path = ".." }
 omui.host.desktop = { path = "../../desktop" }
-mrender.rhi.vulkan = { git = "https://github.com/meng-engine/mrender", rev = "9d15c93013ed8f3c2926e28b9f4944fe5c60e814" }
+mrender.rhi.vulkan = { git = "https://github.com/meng-engine/mrender", rev = "1cee95e44cbc097a84f174964bc228175081b2ba" }
 mlibs.compose = { git = "https://github.com/meng-engine/mlibs", rev = "a41a60505eea6bf278fd30af7b561f7cfa485452" }
 mlibs.rhi = { git = "https://github.com/meng-engine/mlibs", rev = "a41a60505eea6bf278fd30af7b561f7cfa485452" }
 mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "a41a60505eea6bf278fd30af7b561f7cfa485452" }  # mlibs.trace
@@ -41,7 +41,7 @@ programs = "directory"
 [dev-dependencies]
 mcpplibs.mtest = "0.11.7"
 mcpplibs.os    = "0.4.27"
-mrender.cts = { git = "https://github.com/meng-engine/mrender", rev = "9d15c93013ed8f3c2926e28b9f4944fe5c60e814" }
+mrender.cts = { git = "https://github.com/meng-engine/mrender", rev = "1cee95e44cbc097a84f174964bc228175081b2ba" }
 mlibs.rhi.cts = { git = "https://github.com/meng-engine/mlibs", rev = "a41a60505eea6bf278fd30af7b561f7cfa485452" }
 omui.agent = { path = "../../../agent" }
 "mlibs.text" = { git = "https://github.com/meng-engine/mlibs", rev = "a41a60505eea6bf278fd30af7b561f7cfa485452" }

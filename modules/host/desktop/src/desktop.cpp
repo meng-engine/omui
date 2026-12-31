@@ -180,6 +180,12 @@ struct DesktopWindow::Impl final : WindowHost {
     bool                                     handed_back = false;  // handed back, and not begun again since
     std::uint64_t                            kept_for = 0;     // the picture the CPU was too slow to take over
     bool                                     resend = false;   // the framebuffer is not whole: sent again at the next turn
+    // A window being resized is shown through its own framebuffer, the device drawing and its frame read back: a
+    // swapchain is made anew at every new size, 16–460 ms of the loop each, measured under X11. Claimed again at rest.
+    std::chrono::steady_clock::time_point    resized_at{};        // the last new size
+    bool                                     unclaimed = false;   // the device draws, the framebuffer shows
+    static constexpr std::chrono::milliseconds kResizing{250};    // another size within this: it is being resized
+    static constexpr std::chrono::milliseconds kResizeRest{400};  // … and this long after the last, it rests
     std::vector<std::unique_ptr<GpuEnding>>  endings;          // devices handed back, ending on their own threads
 
     // What the program asked of motion, before the system's (the host reads the system's: follow_system).
@@ -479,7 +485,40 @@ struct DesktopWindow::Impl final : WindowHost {
     // The device let go: what the components made on it first (`Runtime::set_device`: each is told), then the host's, then
     // the device. A component that made something there and says nothing of `device_leaves` would later destroy it on a
     // device that is gone: the device is then kept to the program's end, and who wrote the component is told.
+    // A new size of the window.
+    void resized(std::chrono::steady_clock::time_point now) {
+        const bool live = now - resized_at < kResizing;
+        resized_at = now;
+        const GpuService* service = gpu_service();
+        // Only where the window has a framebuffer of its own (asked first: cocoa and Wayland have none, and there the
+        // device keeps the window).
+        if (!live || unclaimed || !gpu || cpu_on_screen || !service || !service->release || !window->take_framebuffer()) return;
+        mlibs::trace::Span span("resize.release", "host");
+        service->release(*device);
+        unclaimed = true;
+        frame = mrender::raster::Surface();
+    }
+
+    // The resized window at rest: claimed for the device again, the next frame presented to it.
+    void claim_again() {
+        mlibs::trace::Span span("resize.claim", "host");
+        unclaimed = false;
+        frame = mrender::raster::Surface();
+        window->release_framebuffer();
+        shown = 0;
+        const GpuService* service = gpu_service();
+        if (!service) return;
+        if (auto claimed = service->claim(*device, window->device_target(), options.vsync); !claimed) {
+            warn("the GPU device does not take the window again ({}): the CPU draws", claimed.error().message);
+            drop_device();
+            static_cast<void>(window->take_framebuffer());
+            damage = mrender::DamageTracker();
+            runtime->set_renderer("cpu");
+        }
+    }
+
     void drop_device() {
+        unclaimed = false;
         if (runtime) runtime->set_device(nullptr);
         making.reset();  // one still being made: waited for, then let go
         if (device && gpu_frame) device->destroy(gpu_frame);
@@ -549,7 +588,7 @@ struct DesktopWindow::Impl final : WindowHost {
 
     // GP5: whether the window may hand its device back once it has rested (DesktopOptions::device_rest says which may).
     [[nodiscard]] bool may_release() {
-        return options.device_rest > 0 && cpu_first && gpu && !taking_over && !closed_at && shown != kept_for && window &&
+        return options.device_rest > 0 && cpu_first && gpu && !taking_over && !unclaimed && !closed_at && shown != kept_for && window &&
                !window->transparent() && !runtime->has_device_pictures();
     }
 
@@ -786,8 +825,17 @@ struct DesktopWindow::Impl final : WindowHost {
             }
         }
         mlibs::trace::Span span("present", "host");
-        auto p = device->present(gpu_frame);
-        if (!p) {
+        if (unclaimed) {
+            auto bytes = device->read(gpu_frame, mlibs::rhi::Region{0, 0, uw, uh});
+            if (!bytes) {
+                if (bytes.error().code == mlibs::rhi::Errc::device_lost) return lost("reading the frame back", bytes.error().message);
+                warn("reading the frame back: {}", bytes.error().message);
+                return;
+            }
+            if (frame.width() != w || frame.height() != hgt) frame = mrender::raster::Surface(w, hgt);
+            std::memcpy(frame.row(0), bytes->data(), bytes->size());
+            window->present(frame);
+        } else if (auto p = device->present(gpu_frame); !p) {
             if (p.error().code == mlibs::rhi::Errc::device_lost) return lost("present", p.error().message);
             warn("present: {}", p.error().message);
         }
@@ -1388,6 +1436,11 @@ Plan plan_of(DesktopWindow::Impl& d, bool wait) {
                 std::max(std::chrono::steady_clock::duration::zero(), *due - std::chrono::steady_clock::now()));
             timeout = std::min(timeout.value_or(left), left);
         }
+    // A resized window not yet claimed again: the loop looks once it has rested.
+    if (sleep && d.unclaimed) {
+        const auto left = std::max(std::chrono::milliseconds(0), std::chrono::ceil<std::chrono::milliseconds>(d.resized_at + d.kResizeRest - std::chrono::steady_clock::now()));
+        timeout = std::min(timeout.value_or(left), left);
+    }
     // A device the window may hand back (GP5): the loop looks again when the rest is long enough.
     if (sleep && d.may_release()) {
         const auto due = d.stirred + std::chrono::duration_cast<std::chrono::steady_clock::duration>(std::chrono::duration<double>(d.rest));
@@ -1406,7 +1459,11 @@ void turn(DesktopWindow::Impl& d, host::Polled& polled, bool was_idle, const Pla
     d.take_over(was_idle && polled.events.empty());  // the device, when it became ready meanwhile (UI9)
     if (polled.state) d.ui_window->set_state(*polled.state);
     // A side or a quarter of the screen taken or left: the window manager says so by the window's size.
-    if (polled.state || std::ranges::any_of(polled.events, [](const InputEvent& event) { return std::holds_alternative<ResizeEvent>(event); })) d.tile_state();
+    const bool new_size = std::ranges::any_of(polled.events, [](const InputEvent& event) { return std::holds_alternative<ResizeEvent>(event); });
+    if (polled.state || new_size) d.tile_state();
+    if (new_size) d.resized(std::chrono::steady_clock::now());
+    const bool rested = d.unclaimed && std::chrono::steady_clock::now() - d.resized_at >= d.kResizeRest;
+    if (rested) d.claim_again();
     if (polled.shown) d.ui_window->set_shown(*polled.shown);
     if (polled.quit || d.close_requested) {
         d.close_requested = false;
@@ -1441,7 +1498,7 @@ void turn(DesktopWindow::Impl& d, host::Polled& polled, bool was_idle, const Pla
     // A window with nothing to do is let alone while others move (an idle window's frame is a frame for nothing); one
     // that is the only window, or stepped by hand, or served to assistive technology, runs one each turn.
     const bool due = d.runtime->next_timer() && *d.runtime->next_timer() <= d.runtime->now();
-    if (!always && !polled.events.size() && !d.closed_at && !d.mirror && !given && !owed && !served && !due && d.idle && d.frames_shown > 0 &&
+    if (!always && !rested && !polled.events.size() && !d.closed_at && !d.mirror && !given && !owed && !served && !due && d.idle && d.frames_shown > 0 &&
         d.runtime->queue().approximate_size() == 0 && !d.runtime->owes_frame())
         return;
     d.finish_endings(false);

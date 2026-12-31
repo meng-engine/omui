@@ -161,6 +161,7 @@ void ToolButton::prop_changed(ToolButtonProp) {
 void ToolButton::style(const Theme& theme, mlibs::layout::Style& s) const {
     const float beside = theme.scaled(tool_padding);
     s.align_items = mlibs::layout::Align::center;
+    s.justify = mlibs::layout::Justify::center;  // in the middle of a width it is given, also where that is less than its padding leaves
     s.padding = {0, beside, 0, beside};
     s.column_gap = theme.scaled(tool_gap);
     s.height = mlibs::layout::pt(std::max(least_target, theme.scaled(tool_height)));
@@ -168,15 +169,24 @@ void ToolButton::style(const Theme& theme, mlibs::layout::Style& s) const {
     s.overflow_x = mlibs::layout::Overflow::fold;
 }
 
+// The corners of what it draws of its state: the node's `radius` where it says one (a round button's wash is round),
+// else the theme's.
+static CornerRadii tool_corners(const PaintContext& ctx) {
+    const Value own = ctx.services.get(ctx.node, "radius");
+    const float round = own.is_null()     ? ctx.theme.corner("medium", 8)
+                        : own.is_number() ? static_cast<float>(own.as_double())
+                                          : ctx.theme.corner(own.as_string(), 8);  // a theme's corner by name
+    return CornerRadii::all(round).fitted(ctx.size);
+}
+
 void ToolButton::paint(PaintContext& ctx) const {
     if (props.disabled || !(props.selected || ctx.state.hovered || ctx.state.pressed)) return;
-    ctx.list.fill_round_rect({0, 0, ctx.size.width, ctx.size.height}, CornerRadii::all(ctx.theme.corner("medium", 8)).fitted(ctx.size),
+    ctx.list.fill_round_rect({0, 0, ctx.size.width, ctx.size.height}, tool_corners(ctx),
                              mrender::Paint::solid(ctx.theme.color(props.selected ? "accent_subtle" : "surface_pressed")));
 }
 
 void ToolButton::paint_over(PaintContext& ctx) const {
-    if (ctx.state.focused && ctx.state.focus_visible)
-        focus_ring(ctx, {0, 0, ctx.size.width, ctx.size.height}, CornerRadii::all(ctx.theme.corner("medium", 8)).fitted(ctx.size));
+    if (ctx.state.focused && ctx.state.focus_visible) focus_ring(ctx, {0, 0, ctx.size.width, ctx.size.height}, tool_corners(ctx));
 }
 
 void ToolButton::semantics(SemanticsContext&, spec::SemanticNode& node) const {

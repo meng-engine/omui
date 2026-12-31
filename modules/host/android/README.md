@@ -1,6 +1,6 @@
 # omui.host.android
 
-omui on Android (W10, G1): the framework draws every pixel (D-140) into the window the platform's `NativeActivity` gives it. There is no Java: an application is the shared library the platform loads.
+omui on Android (W10, G1): the framework draws every pixel (D-140) into the window the platform's `NativeActivity` gives it. An application is the shared library the platform loads; the package's Java (`android/java`) is what Java alone can answer.
 
 ![Example 01 on Android 7.0's emulator (720×1280, 320 dpi), its button tapped through the platform's input](media/hello-tapped.png)
 
@@ -13,13 +13,17 @@ omui on Android (W10, G1): the framework draws every pixel (D-140) into the wind
   - The display's density, which is the runtime's scale.
   - Pausing (frames stop) and resuming.
   - Touches, as touch pointers.
-  - Keys, as keys. Back is Escape: what is open closes, and when nothing changes the activity ends.
+  - Keys, as keys, and the text each writes (the device's key map). Back is Escape: what is open closes, and when nothing changes the application goes to the background and keeps what it holds.
   - The platform conventions are Android's (`Platform::android`): a touch held asks for the context menu, and a scroll stops at its edge.
+- **The soft keyboard** comes while the interface takes text (a text box, a terminal), and again at a tap in it. It writes into a view of the package's Java, so that what an input method composes (Chinese and others) is shown where the text is written and what it commits is written.
+- **Over other applications** (`android_overlay`): a round while the activity is not seen, carried by a finger and left at a side; a tap brings the application back, a press held still draws a ring, from 0.2 s and full 0.8 s later, and opens a card. The card has a window of its own about the round, drawn by omui a frame at a time, so what moves in it moves as in the application's window; it goes once put away and at rest. Both are drawn and pressed by omui; Java keeps the windows. The person allows it in the system's settings (`android_allow_overlay`).
+- **The network** (`android_on_network`): the name servers anew each time it changes.
+- **The manifest.** The package adds its classes (`[package.metadata.dist-apk]`); a manifest of the application's own says `android:hasCode="true"`. It adds no permission: an application that shows something over others (`android_overlay`) declares `android.permission.SYSTEM_ALERT_WINDOW` in its own manifest.
+- **The system's bars.** The interface is laid in what they and the keyboard leave, the ground drawn under them, and their icons dark on a light ground.
 - **Frames.** Each frame is drawn on the CPU (`mrender::CpuRenderer`) and shown in the window (`ANativeWindow`, RGBA). The host waits for events and does not spin: it draws while something moves, sleeps until the next timer, and draws nothing while paused or without a window.
 - **Why a package of its own.** It is built for Android alone and needs the NDK's libraries (`libandroid`, `liblog`); the NDK's headers appear in `src/native/activity.cpp` alone.
 
 Not yet:
 - the agent endpoint on the device (reached through `adb forward`);
-- the soft keyboard and input methods;
 - the GPU renderer;
 - lifecycle state kept across the activity being recreated.

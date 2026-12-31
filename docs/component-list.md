@@ -14,7 +14,7 @@ The Core components, contract-first:
 | `tabs`, `tab` | `tabs`, `tab` | `selected` is the tab's id; the indicator springs; arrows walk the strip, skipping disabled tabs |
 | `select` | `select` (role `combo_box`) | a composite: it builds its popup (an overlay as wide as the field) and its options; keys, pointer and `set_value` (checked against the options) |
 | `menu`, `menu_item` | `menu`, `menu_item` | an overlay below the element before it; the first item takes focus; arrows, Enter, Escape, a press outside; focus returns to the trigger |
-| `dialog` | `dialog` | modal: scrim, focus kept inside and given back, Escape or the scrim dismisses (`closed` says how) |
+| `dialog` | `dialog` | modal: scrim, focus kept inside and given back, Escape or the scrim dismisses (`closed` says how); not modal (`modal = false`), a press anywhere outside it dismisses it and reaches what was pressed — one that a button opens and closes is a `popover` |
 | `list`, `list_view` | `list` | virtualised: the rows in view are nodes, the rest are stated by the semantic tree and materialised when acted on; a scroll builds only the rows that come into view and keeps the others' nodes (what a row shows besides its data it binds; a signal its builder reads rebuilds them all); measured heights; roving focus; none, single or multiple selection |
 | `tooltip` | `tooltip` | describes the element before it; shown after `delay` on hover or focus, on the runtime's timers |
 

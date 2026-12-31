@@ -138,6 +138,24 @@ static UTest cases{"ui.base", [] {
         expect(eq(bounds(h, "main/alone").width, 29.0f) && eq(bounds(h, "main/alone").height, 29.0f)) << bounds(h, "main/alone").width;
     };
 
+    "tool button: what it holds stands in the middle of a width it is given, also one wider than its padding leaves"_test = [] {
+        Headless h(options());
+        const auto held = [](std::string id, float side) { return box({.id = std::move(id), .width = side, .height = side}); };
+        h.mount("main", row({.gap = 8}, {
+                                tool_button({.id = "wide", .label = "Wide", .width = 30.0f, .height = 30.0f}, {held("mark", 24)}),
+                                tool_button({.id = "roomy", .label = "Roomy", .width = 40.0f, .height = 30.0f}, {held("dot", 10)}),
+                                tool_button({.id = "fitted", .label = "Fitted"}, {held("word", 20)}),
+                            }));
+        h.settle();
+        const auto off = [&](std::string_view button, std::string_view held_in_it) {
+            const Rect outer = bounds(h, button), inner = bounds(h, held_in_it);
+            return (inner.x + inner.width / 2) - (outer.x + outer.width / 2);
+        };
+        expect(eq(off("main/wide", "main/wide/mark"), 0.0f)) << off("main/wide", "main/wide/mark");
+        expect(eq(off("main/roomy", "main/roomy/dot"), 0.0f)) << off("main/roomy", "main/roomy/dot");
+        expect(eq(off("main/fitted", "main/fitted/word"), 0.0f)) << off("main/fitted", "main/fitted/word");
+    };
+
     "toggle and checkbox: long labels wrap to their available width and keep their full accessible name"_test = [] {
         for (const std::string label : {std::string("Review the release notes with the design and accessibility teams"), std::string("与设计和无障碍团队一起检查这一轮发布说明和待办事项")}) {
             Headless h(options({220, 360}));
@@ -644,6 +662,32 @@ static UTest cases{"ui.base", [] {
         expect(h.click("main/confirm/actions/cancel"));
         h.settle();
         expect(!open.peek() && results.size() == 3);
+    };
+
+    "dialog: one that is not modal is dismissed by a press outside it, wherever it hangs, and the press goes on"_test = [] {
+        Headless h(options({640, 480}));
+        auto open = signal(true);
+        int closed = 0, pressed = 0;
+        // Its parent is the whole window, as an application's root is.
+        h.mount("main", column({.width = 640, .height = 480, .padding = 12, .gap = 8}, {
+                                   button({.id = "other", .text = "Other", .on_activated = [&] { ++pressed; }}),
+                                   dialog({.id = "card", .modal = false, .open = open, .title = "Card",
+                                           .on_closed = [&](std::string) { ++closed; }},
+                                          {text({.id = "body", .text = "What it says."})}),
+                               }));
+        h.settle();
+        h.click("main/card/body");
+        h.settle();
+        expect(open.peek() && closed == 0) << "a press inside keeps it";
+        expect(h.click("main/other"));
+        h.settle();
+        expect(!open.peek() && closed == 1) << "a press outside dismisses it";
+        expect(pressed == 1) << "and reaches what was pressed";
+        open.set(true);
+        h.settle();
+        h.click(Point{620, 460});
+        h.settle();
+        expect(!open.peek() && closed == 2) << "on nothing too";
     };
 
     "tooltip: the person's alone — an agent's own pointer on the button shows none, and takes the person's away from no one"_test = [] {

@@ -1338,6 +1338,10 @@ void SdlWindow::synthesize(std::span<const InputEvent> events) {
                     } else {
                         push = false;
                     }
+                } else if constexpr (std::same_as<T, ResizeEvent>) {
+                    // The window made that size, as a window manager makes it: what it then says comes back as the event.
+                    SDL_SetWindowSize(window_, static_cast<int>(std::lround(x.size.width / k)), static_cast<int>(std::lround(x.size.height / k)));
+                    push = false;
                 } else if constexpr (std::same_as<T, WheelEvent>) {
                     e.type = SDL_EVENT_MOUSE_WHEEL;
                     e.wheel.windowID = id;
