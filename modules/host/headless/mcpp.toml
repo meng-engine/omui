@@ -31,13 +31,13 @@ kind = "lib"
 sources = ["src/*.cppm", "src/*.cpp"]
 
 [dependencies]
-"mrender.text" = { git = "https://github.com/meng-engine/mrender", rev = "9d15c93013ed8f3c2926e28b9f4944fe5c60e814" }
+"mrender.text" = { git = "https://github.com/meng-engine/mrender", rev = "1cee95e44cbc097a84f174964bc228175081b2ba" }
 omui.core = { path = "../../../." }
 omui.agent = { path = "../../agent" }
 mlibs.compose = { git = "https://github.com/meng-engine/mlibs", rev = "a41a60505eea6bf278fd30af7b561f7cfa485452" }  # the agent surface's slot, read where a session opens
-mrender = { git = "https://github.com/meng-engine/mrender", rev = "9d15c93013ed8f3c2926e28b9f4944fe5c60e814" }
+mrender = { git = "https://github.com/meng-engine/mrender", rev = "1cee95e44cbc097a84f174964bc228175081b2ba" }
 # The frame's entry: the host hands its layers to the renderer, which composes, captures and traces (D-162).
-"mrender.frame" = { git = "https://github.com/meng-engine/mrender", rev = "9d15c93013ed8f3c2926e28b9f4944fe5c60e814" }
+"mrender.frame" = { git = "https://github.com/meng-engine/mrender", rev = "1cee95e44cbc097a84f174964bc228175081b2ba" }
 mlibs.text = { git = "https://github.com/meng-engine/mlibs", rev = "a41a60505eea6bf278fd30af7b561f7cfa485452" }
 # The text measure it brings where a program installed none (terminal design §9: the host installs its shaper).
 "mlibs.text.harfbuzz" = { git = "https://github.com/meng-engine/mlibs", rev = "a41a60505eea6bf278fd30af7b561f7cfa485452" }

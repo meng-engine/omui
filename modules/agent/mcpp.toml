@@ -44,7 +44,7 @@ openlifa.openas = "0.2.8"
 mlibs.pipeline = { git = "https://github.com/meng-engine/mlibs", rev = "a41a60505eea6bf278fd30af7b561f7cfa485452" }
 # `capture` as SVG (vector_capture): the display list written by mrender, its
 # islands' pixels encoded as PNG.
-mrender = { git = "https://github.com/meng-engine/mrender", rev = "9d15c93013ed8f3c2926e28b9f4944fe5c60e814" }
+mrender = { git = "https://github.com/meng-engine/mrender", rev = "1cee95e44cbc097a84f174964bc228175081b2ba" }
 mlibs.image = { git = "https://github.com/meng-engine/mlibs", rev = "a41a60505eea6bf278fd30af7b561f7cfa485452" }
 mcpplibs.os      = "0.4.27"
 

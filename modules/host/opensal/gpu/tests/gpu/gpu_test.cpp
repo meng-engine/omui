@@ -161,6 +161,36 @@ static UTest cases{"host.opensal.gpu", [] {
         expect(until([&] { return !desktop.step(false); }));
     };
 
+    "a border of the program's own is clear around: what is behind the window shows there"_test = [] {
+        using namespace omui;
+        (void)card();
+        Shown       shown;
+        auto* const person = shown.person.get();
+        auto        options = asked();
+        options.title = "A clear one";
+        options.app = "opensal-gpu-clear";
+        options.frame = DesktopOptions::Frame::framework;
+        options.transparent_frame = true;
+        Desktop    desktop(options);
+        const auto opened = desktop.open();
+        expect(fatal(opened.has_value())) << (opened ? "" : opened.error().text());
+        desktop.mount("main", column({.padding = 20}, {box({.id = "swatch", .width = 40, .height = 40, .background = "#ff0000"})}));    // the corner is bare
+        const auto number = [&] {
+            for (int i = 0; i < 500; ++i, std::this_thread::sleep_for(10ms))
+                for (const auto& window : person->windows())
+                    if (window.title == "A clear one") return window.surface;
+            return 0u;
+        }();
+        const auto corner = [&]() -> std::uint32_t {
+            const auto seen = person->sees(number);
+            return seen && seen->frames && desktop.gpu() ? seen->pixels.front() : 0xffffffffu;
+        };
+        for (int i = 0; i < 1000 && corner() != 0; ++i) (void)desktop.step(false), std::this_thread::sleep_for(5ms);
+        expect(eq(corner(), 0u)) << std::format("{:x}", corner());
+        person->closes(number);
+        for (int i = 0; i < 1000 && desktop.step(false); ++i) std::this_thread::sleep_for(5ms);
+    };
+
     "a window its device does not take is refused, and what was made for it ends in order"_test = [] {
         using namespace omui;
         (void)card();

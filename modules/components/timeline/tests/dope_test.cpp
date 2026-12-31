@@ -279,7 +279,7 @@ UTest cases{"ui.timeline.dope", [] {
         Sheet s;
         expect(s.act("select", Value{}.set("items", Value::List{Value("opacity.k1"), Value("x.k1")})));
         s.h.step();
-        expect(s.h.save_png(scratch_dir("ui-timeline") / "dope-sheet.png").has_value());
+        expect(s.h.save_png(scratch_dir("ui-dope-sheet") / "dope-sheet.png").has_value());
         const std::uint64_t px = s.pixels();
         std::println("    dope sheet {:016x}", px);
         expect(eq(px, std::uint64_t{0xf0ee6d46747e6246}));

@@ -133,14 +133,26 @@ int android(const fs::path& root, const fs::path& out) {
     pause(2);
     screen(out / "tapped.png");
     if (mcpplibs::os::fs::read(out / "hello.png").value_or("") == mcpplibs::os::fs::read(out / "tapped.png").value_or("")) return failed("a tap on the button changed nothing on the screen");
-    // Back with nothing open: the activity ends, the program returns.
+    // Back with nothing open: the application goes behind, its program still running, and is the same one on return.
+    const auto shown = [&] {
+        const std::string activities = adb({"shell", "dumpsys", "activity", "activities"});
+        for (auto line : std::views::split(activities, '\n'))
+            if (const std::string_view text(line.begin(), line.end()); text.contains("mResumedActivity")) return text.contains("org.openmui.hello");
+        return false;
+    };
     adb({"shell", "input", "keyevent", "4"});
-    if (!said("the program ended (0)", 15)) {
-        std::cout << adb({"logcat", "-d", "-s", "omui:I"}) << '\n';
-        return failed("Back did not end the application");
+    pause(3);
+    if (shown()) return failed("Back did not put the application behind");
+    adb({"shell", "am", "start", "-n", "org.openmui.hello/android.app.NativeActivity"});
+    pause(3);
+    const std::string since = adb({"logcat", "-d", "-s", "omui:I"});
+    const auto started_once = since.find("running") == since.rfind("running");
+    if (!shown() || since.contains("the program ended") || !started_once) {
+        std::cout << since << '\n';
+        return failed("the application did not keep its program while it was behind");
     }
     for (auto part : std::views::split(adb({"logcat", "-d", "-s", "omui:I"}), '\n')) std::cout << "android: " << std::string_view(part.begin(), part.end()) << '\n';
-    std::cout << std::format("android: started, drawn ({}), a tap took ({}), Back ended it\n", mcpplibs::os::fs::utf8(out / "hello.png"),
+    std::cout << std::format("android: started, drawn ({}), a tap took ({}), Back put it behind and it went on\n", mcpplibs::os::fs::utf8(out / "hello.png"),
                              mcpplibs::os::fs::utf8(out / "tapped.png"));
     return 0;
 }

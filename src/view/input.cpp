@@ -78,9 +78,9 @@ bool is_pointer_kind(const InputEvent& e, PointerKind k) {
 
 std::span<const std::string_view> runtime_events() noexcept {
     // handler_name's events, the root's close request, and the activation handlers.
-    static constexpr std::array<std::string_view, 25> events{
+    static constexpr std::array<std::string_view, 26> events{
         "activate", "blur", "close_request", "context", "file_drop", "file_leave", "file_over", "focus", "gamepad_axis", "gamepad_connect",
-        "gamepad_disconnect", "gamepad_down", "gamepad_up", "key_down", "key_up", "pointer_cancel", "pointer_down", "pointer_enter",
+        "gamepad_disconnect", "gamepad_down", "gamepad_up", "hold", "key_down", "key_up", "pointer_cancel", "pointer_down", "pointer_enter",
         "pointer_leave", "pointer_move", "pointer_up", "preedit", "press", "text_input", "wheel"};
     return events;
 }
@@ -682,7 +682,7 @@ void Runtime::Impl::pointer_event(const PointerEvent& e) {
     }
     switch (e.kind) {
         case PointerKind::move: {
-            if (dispatching->long_press && e.type == PointerType::touch) {
+            if (dispatching->long_press) {
                 const float slop = platform_conventions().touch_slop;
                 const float dx = e.position.x - dispatching->pressed_at.x, dy = e.position.y - dispatching->pressed_at.y;
                 if (dx * dx + dy * dy > slop * slop) self.cancel(std::exchange(dispatching->long_press, 0));  // a drag, not a press held
@@ -747,7 +747,9 @@ void Runtime::Impl::pointer_event(const PointerEvent& e) {
                 }
                 // A press inside what it opened from keeps it: its parent (a select's field and popup), or the
                 // element before it when it is anchored there (a popover's button: the rest of the page dismisses it).
-                NodeId keeps = on.parent;
+                // One in the window's middle (a dialog that is not modal) opened from nothing: only a press in itself
+                // keeps it, whatever holds it in the tree.
+                NodeId keeps = p.side == Placement::Side::center ? o : on.parent;
                 if (p.anchor == Placement::Anchor::previous && alive(on.parent))
                     for (const NodeId c : at(on.parent).children) {
                         if (c == o) break;
@@ -780,15 +782,26 @@ void Runtime::Impl::pointer_event(const PointerEvent& e) {
             const bool took = deliver(target, e, e.position, true);
             if (e.type == PointerType::mouse && ((e.button == MouseButton::right && !conventions.context_on_release) || control_click))
                 context_event(target, e.position, "mouse");
-            // A touch held still asks for the context menu (the press then activates nothing).
-            if (e.type == PointerType::touch) {
+            // A press held still, of any pointer, on what takes a hold is a hold; a touch held still elsewhere asks
+            // for the context menu. Either way the press then activates nothing.
+            NodeId holder{};
+            if (primary_press)
+                for (NodeId c = target; alive(c) && !at(c).state.disabled; c = at(c).parent)
+                    if (has_handler(c, "hold")) {
+                        holder = c;
+                        break;
+                    }
+            if (e.type == PointerType::touch || alive(holder)) {
                 if (dispatching->long_press) self.cancel(dispatching->long_press);
-                dispatching->long_press = self.after(seconds(conventions.long_press), [this, target, where = e.position, who = dispatching] {
+                dispatching->long_press = self.after(seconds(conventions.long_press), [this, target, holder, where = e.position, who = dispatching] {
                     who->long_press = 0;  // one that left cancelled it
                     if (!who->held || !alive(target)) return;
-                    as_participant(*who, [&] {  // whose touch it was
+                    as_participant(*who, [&] {  // whose press it was
                         unpress();
-                        context_event(target, where, "touch");
+                        if (!alive(holder)) return context_event(target, where, "touch");
+                        const Point local = local_point(at(holder), where);
+                        record(RecordLevel::interactions, "hold", holder, "the press was held still", where);
+                        call_handlers(holder, "hold", heard(Value{}.set("x", local.x).set("y", local.y)));
                     });
                 });
             }

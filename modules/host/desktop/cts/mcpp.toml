@@ -24,5 +24,5 @@ sources = ["src/*.cppm", "src/*.cpp"]
 [dependencies]
 omui.host.desktop = { path = ".." }
 omui.core = { path = "../../../../." }
-mrender = { git = "https://github.com/meng-engine/mrender", rev = "9d15c93013ed8f3c2926e28b9f4944fe5c60e814" }
+mrender = { git = "https://github.com/meng-engine/mrender", rev = "1cee95e44cbc097a84f174964bc228175081b2ba" }
 mlibs.cts = { git = "https://github.com/meng-engine/mlibs", rev = "a41a60505eea6bf278fd30af7b561f7cfa485452" }

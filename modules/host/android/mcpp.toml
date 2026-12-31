@@ -2,7 +2,9 @@
 # pixel (D-140) into the window Android's NativeActivity gives it, the
 # person's touches and keys are its input, and an application is the shared
 # library the platform loads (mcpp's `kind = "app"` on an Android row,
-# packed into an APK by mcpp.plugins' dist-apk; no Java). A package of its
+# packed into an APK by mcpp.plugins' dist-apk). Its Java (android/) is what only
+# Java can answer: an input method's composition, a window over other
+# applications, the network's changes. A package of its
 # own: it is built for Android alone, and only Android's applications reach it
 # (the SDK's `cfg(env = "android")` branch).
 [package]
@@ -17,6 +19,11 @@ repo        = "https://github.com/meng-engine/omui"
 maturity = "preview"  # release plan §2.1: stable, preview or experimental (lint maturity)
 separate = "platform: Android's activity and surface"
 agent = { part = "omui.agent" }
+
+# What every application that depends on this one carries in its package (dist-apk, 0.12.0+). The application's own
+# manifest says hasCode="true", or a manifest it does not write is generated so.
+[package.metadata.dist-apk]
+java_sources = ["android/java"]
 
 [targets.openmui-host-android]
 kind = "lib"
@@ -41,9 +48,10 @@ link_library_dirs = ["link"]
 [dependencies]
 omui.core = { path = "../../../." }
 omui.agent = { path = "../../agent" }
-mrender = { git = "https://github.com/meng-engine/mrender", rev = "9d15c93013ed8f3c2926e28b9f4944fe5c60e814" }
+mrender = { git = "https://github.com/meng-engine/mrender", rev = "1cee95e44cbc097a84f174964bc228175081b2ba" }
 # The frame's entry: the host hands its layers to the renderer, which composes (D-162).
-"mrender.frame" = { git = "https://github.com/meng-engine/mrender", rev = "9d15c93013ed8f3c2926e28b9f4944fe5c60e814" }
-"mrender.text" = { git = "https://github.com/meng-engine/mrender", rev = "9d15c93013ed8f3c2926e28b9f4944fe5c60e814" }
+"mrender.frame" = { git = "https://github.com/meng-engine/mrender", rev = "1cee95e44cbc097a84f174964bc228175081b2ba" }
+"mrender.text" = { git = "https://github.com/meng-engine/mrender", rev = "1cee95e44cbc097a84f174964bc228175081b2ba" }
 mlibs.text = { git = "https://github.com/meng-engine/mlibs", rev = "a41a60505eea6bf278fd30af7b561f7cfa485452" }
 mcpplibs.os    = "0.4.27"
+mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "a41a60505eea6bf278fd30af7b561f7cfa485452" }  # utf8

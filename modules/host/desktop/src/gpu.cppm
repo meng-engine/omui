@@ -96,6 +96,9 @@ struct GpuService {
     // compiled to), reading effect modules through `data` (empty: `.effect.xdef.json` alone).
     std::unique_ptr<GpuEffects> (*effects)(const mlibs::rhi::Device* device,
                                            std::function<std::expected<std::string, std::string>(const std::filesystem::path&)> data) = nullptr;
+    // The window a device of this provider's claimed let go, the device kept: a window being resized is shown through
+    // its own framebuffer until it rests, and claimed again then. Null where the provider cannot.
+    void (*release)(mlibs::rhi::Device& device) = nullptr;
 };
 
 // What a provider's `renderer` and `effects` are where its backend has nothing of its own to say: mrender's renderer on the

@@ -965,6 +965,32 @@ static UTest cases{"view", [] {
         expect(heard == std::vector<std::string>{"pointer_down", "pointer_move", "pointer_cancel"}) << heard.size();
     };
 
+    "a press held still on what takes a hold is one, of a mouse or a finger, and activates nothing"_test = [] {
+        for (const PointerType type : {PointerType::mouse, PointerType::touch}) {
+            Runtime rt(options({200, 100}));
+            int pressed = 0, held = 0, asked = 0;
+            rt.mount("main", row({}, {box({.id = "new", .width = 50, .height = 50,
+                                           .on = {{"press", [&](const Value&) { ++pressed; }},
+                                                  {"hold", [&](const Value&) { ++held; }},
+                                                  {"context", [&](const Value&) { ++asked; }}}})}));
+            rt.frame({seconds(0), {}});
+            const auto at = [type](PointerKind kind) {
+                return PointerEvent{.kind = kind, .position = {25, 25}, .type = type, .button = MouseButton::left, .buttons = kind == PointerKind::up ? 0u : 1u};
+            };
+            rt.frame({seconds(0.01), {at(PointerKind::down)}});
+            rt.frame({seconds(0.02), {at(PointerKind::up)}});
+            expect(eq(pressed, 1) && eq(held, 0)) << "a press let go at once";
+            rt.frame({seconds(1), {at(PointerKind::down)}});
+            rt.frame({seconds(2.5), {}});
+            expect(eq(held, 1)) << "held still";
+            rt.frame({seconds(2.6), {at(PointerKind::up)}});
+            expect(eq(pressed, 1) && eq(asked, 0)) << "and let go of: nothing more";
+            rt.frame({seconds(3), {at(PointerKind::down), PointerEvent{.position = {90, 25}, .type = type, .buttons = 1}}});
+            rt.frame({seconds(4.5), {}});
+            expect(eq(held, 1)) << "one that moved off is a drag, not a hold";
+        }
+    };
+
     "two fingers press two buttons: each its own, let go in either order"_test = [] {
         for (const bool first_first : {true, false}) {
             Runtime rt(options({200, 100}));

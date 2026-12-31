@@ -42,7 +42,7 @@ omui.ui.base = { path = "../../modules/components/base" }
 
 [build-dependencies]
 omui.build = { path = "../../tools/build", host-module = true }
-openlifa.openmui = { git = "https://github.com/openlifa/openmui", rev = "1d5679b7949ec0173c442dacc537433fecc141c4" }  # its registry/: what the contracts are generated against
+openlifa.openmui = { git = "https://github.com/openlifa/openmui", rev = "12f11ef2ed57ee339d08d63a80e3944982efd86a" }  # its registry/: what the contracts are generated against
 
 [dev-dependencies]
 mcpplibs.mtest = "0.11.7"

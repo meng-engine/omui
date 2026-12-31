@@ -16,6 +16,7 @@ int main() {
 
 - **Windows**: `open_window`, `detach` a region into a window of its own and `attach` it back, its node addresses kept.
 - **Who draws**: the CPU for the first frames and at rest, a device when a window's frames need one ([gpu](../sdl3/gpu)). `DesktopOptions::renderer` insists on either.
+- **While a window is resized** the device draws and the window's own framebuffer shows the frames: a swapchain is made anew at every size (16–460 ms each, measured under X11 on a desktop). Claimed again 400 ms after the last size.
 - **The frame**: the system's, or the interface's own with the system still moving, resizing and closing it.
 - **The loop** sleeps until an event, a timer, an agent's request or work posted from another thread.
 
