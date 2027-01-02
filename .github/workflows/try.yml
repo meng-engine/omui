@@ -18,21 +18,30 @@ jobs:
       - uses: ./.github/actions/windows-of-a-system
       - name: The repository's tool, as the check builds it
         run: mcpp build -p tools/devtools --profile ci 2>&1 | grep -v "declared as git\|declare '" | tail -5
-      - name: The example
+      - name: Who starts whom, and with how large a stack
+        shell: pwsh
+        run: |
+          function Stack($file) {
+            $b = [IO.File]::ReadAllBytes($file); $at = [BitConverter]::ToInt32($b, 0x3c)
+            '{0,12:x} reserved {1,10:x} committed {2,12:n0} bytes  {3}' -f [BitConverter]::ToInt64($b, $at + 24 + 72), [BitConverter]::ToInt64($b, $at + 24 + 80), $b.Length, $file
+          }
+          $named = (Get-Command mcpp).Source
+          "mcpp is $named"
+          Stack $named
+          Get-ChildItem "$HOME\.xlings\data\xpkgs\xim-x-mcpp", "$HOME\.xlings\data\xpkgs\xim-x-okrun", "$HOME\.xlings\bin", "$HOME\.xlings\subos\current\bin" -Recurse -Force -File -Include *.exe, *.okb, *.cmd, *.json -ErrorAction SilentlyContinue | ForEach-Object { if ($_.Extension -eq '.exe') { Stack $_.FullName } else { "  $($_.FullName) $($_.Length)" } }
+      - name: The example, by either way in turn
         shell: pwsh
         run: |
           $payload = "$HOME\.xlings\data\xpkgs\xim-x-mcpp\2027.1.2.1"
           $program = (Get-ChildItem $payload -Recurse -Force -File | Sort-Object Length -Descending | Select-Object -First 1).FullName
-          "the program: $program"
           $okrun = (Get-ChildItem "$HOME\.xlings\data\xpkgs\xim-x-okrun" -Recurse -Force -File -Filter 'okrun*.exe' | Sort-Object Length -Descending | Select-Object -First 1).FullName
-          "its loader: $okrun"
-          foreach ($turn in 1..3) {
-            mcpp build -p omui.example.counter --profile release 2>&1 | Select-String -NotMatch 'declared as git|declare .m' | Select-Object -Last 8
-            "turn ${turn}: $LASTEXITCODE"
-            if ($LASTEXITCODE -eq 0) { exit 0 }
-          }
-          $cdb = 'C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\cdb.exe'
-          & $cdb -g -G -c '.echo STOPPED; .lastevent; !teb; r; kn 60; ~*k 12; lm; q' $okrun $program build -p omui.example.counter --profile release 2>&1 | Out-File -Encoding utf8 watched.txt
-          $at = (Select-String -Path watched.txt -Pattern 'STOPPED' | Select-Object -First 1).LineNumber
-          Get-Content watched.txt | Select-Object -Skip ([Math]::Max(0, $at - 30)) -First 330
+          $watch = Start-Job { foreach ($n in 1..40) { Get-CimInstance Win32_Process | Where-Object { $_.Name -match 'mcpp|okrun|xlings' } | ForEach-Object { '{0} {1} {2} {3}' -f $_.ProcessId, $_.ParentProcessId, $_.Name, $_.CommandLine }; $os = Get-CimInstance Win32_OperatingSystem; "-- free $($os.FreePhysicalMemory) KiB, commit left $($os.FreeVirtualMemory) KiB"; Start-Sleep 1 } }
+          mcpp build -p omui.example.counter --profile release 2>&1 | Select-String -NotMatch 'declared as git|declare .m' | Select-Object -Last 6
+          "by the name: $LASTEXITCODE"
+          Receive-Job $watch | Select-Object -Unique | Select-Object -First 60
+          & $okrun $program --version
+          mcpp build -p omui.example.counter --profile release 2>&1 | Select-String -NotMatch 'declared as git|declare .m' | Select-Object -Last 6
+          "by the name again: $LASTEXITCODE"
+          & $okrun $program build -p omui.example.counter --profile release 2>&1 | Select-String -NotMatch 'declared as git|declare .m' | Select-Object -Last 6
+          "by its loader: $LASTEXITCODE"
           exit 0
