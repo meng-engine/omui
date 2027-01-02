@@ -24,13 +24,15 @@ jobs:
           $payload = "$HOME\.xlings\data\xpkgs\xim-x-mcpp\2027.1.2.1"
           $program = (Get-ChildItem $payload -Recurse -Force -File | Sort-Object Length -Descending | Select-Object -First 1).FullName
           "the program: $program"
-          foreach ($turn in 1..2) {
-            & $program build -p omui.example.counter --profile release 2>&1 | Select-String -NotMatch 'declared as git|declare .m' | Select-Object -Last 8
+          $okrun = (Get-ChildItem "$HOME\.xlings\data\xpkgs\xim-x-okrun" -Recurse -Force -File -Filter 'okrun*.exe' | Sort-Object Length -Descending | Select-Object -First 1).FullName
+          "its loader: $okrun"
+          foreach ($turn in 1..3) {
+            mcpp build -p omui.example.counter --profile release 2>&1 | Select-String -NotMatch 'declared as git|declare .m' | Select-Object -Last 8
             "turn ${turn}: $LASTEXITCODE"
             if ($LASTEXITCODE -eq 0) { exit 0 }
           }
           $cdb = 'C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\cdb.exe'
-          & $cdb -g -G -c '.echo STOPPED; .lastevent; !teb; r; kn 60; ~*k 12; lm; q' $program build -p omui.example.counter --profile release 2>&1 | Out-File -Encoding utf8 watched.txt
+          & $cdb -g -G -c '.echo STOPPED; .lastevent; !teb; r; kn 60; ~*k 12; lm; q' $okrun $program build -p omui.example.counter --profile release 2>&1 | Out-File -Encoding utf8 watched.txt
           $at = (Select-String -Path watched.txt -Pattern 'STOPPED' | Select-Object -First 1).LineNumber
           Get-Content watched.txt | Select-Object -Skip ([Math]::Max(0, $at - 30)) -First 330
           exit 0
