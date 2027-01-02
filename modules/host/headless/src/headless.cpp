@@ -69,13 +69,13 @@ struct Headless::Impl {
         if (!have_pixels) damage.invalidate();
         mlibs::trace::Span span("render", "host");
         const mrender::Resources resources{&runtime->images(), glyphs.get()};
-        // Only the rows the new list can change: the same bytes as a full render.
-        const auto rows = damage.update(list, w, hgt, options.scale, resources);
+        // Only the rows the new list can change, those it only moved taken where they are: the same bytes as a full render.
+        const auto rows = damage.update(list, w, hgt, options.scale, resources, true);
         if (!rows.empty()) {
             const mrender::FrameLayer ui_layer{.name = "ui", .list = &list, .resources = resources, .scale = options.scale, .object_ids = true};
             mrender::FrameOptions how;
             how.background = options.background;
-            how.rows = rows;
+            how.rows = rows, how.moved = damage.moved();
             if (options.parallel_raster) how.parallel = &raster_parallel();
             how.external = [this](std::uint64_t number) { return runtime->picture(number); };
             (void)window.render({&ui_layer, 1}, surface, how);

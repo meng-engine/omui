@@ -519,11 +519,11 @@ OmuiResult omuiFrame(OmuiRuntime rt, const OmuiFrameInput* in, OmuiFrameOutput* 
         }
         const mrender::Resources resources{&r.images(), rt->glyphs.get()};
         if (!rt->have_pixels) rt->damage.invalidate();
-        const auto rows = rt->damage.update(r.display_list(), w, h, scale, resources);
+        const auto rows = rt->damage.update(r.display_list(), w, h, scale, resources, true);
         if (!rows.empty()) {
             mrender::CpuOptions o;
             o.scale = scale;
-            o.rows = rows;
+            o.rows = rows, o.moved = rt->damage.moved();
             (void)rt->renderer.render(r.display_list(), rt->surface, resources, o);
         }
         rt->have_pixels = true;

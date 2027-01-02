@@ -210,6 +210,6 @@ static UTest cases{"ui.base.showing", [] {
         const std::uint64_t pinned = hash_of(h.pixels());
         std::println("ui.base showing {:016x}", pinned);
         expect(h.save_png(scratch_dir("ui-base-showing") / "showing@2x.png").has_value());
-        expect(pinned == 0xc342e5b6bf2495b5ULL) << std::format("showing {:016x}", pinned);
+        expect(pinned == 0x714fe2d71bf8fbf1ULL) << std::format("showing {:016x}", pinned);
     };
 }};

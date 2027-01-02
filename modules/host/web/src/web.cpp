@@ -528,11 +528,11 @@ struct Web::Impl {
         {
             mlibs::trace::Span span("render", "host");
             const mrender::Resources resources{&runtime->images(), glyphs.get()};
-            const auto rows = damage.update(list, w, hgt, scale, resources);
+            const auto rows = damage.update(list, w, hgt, scale, resources, true);
             const mrender::FrameLayer ui_layer{.name = "ui", .list = &list, .resources = resources, .scale = scale};
             mrender::FrameOptions how;
             how.background = options.background;
-            how.rows = rows;
+            how.rows = rows, how.moved = damage.moved();
             how.external = [this](std::uint64_t number) { return runtime->picture(number); };  // a world in a viewport
             if (!rows.empty()) (void)composed.render({&ui_layer, 1}, frame, how);
         }

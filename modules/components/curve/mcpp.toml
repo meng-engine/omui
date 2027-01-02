@@ -25,19 +25,19 @@ cxxflags = ["-ffp-contract=off", "-fno-fast-math"]
 
 [dependencies]
 omui.core = { path = "../../../.", default-features = false, features = ["view"] }
-mrender = { git = "https://github.com/meng-engine/mrender", rev = "c499427c0c46c6b56189597886d6ad5f04af902a" }
+mrender = { git = "https://github.com/meng-engine/mrender", rev = "594f68b8a0c9a0d4876b20b0c184d53f118d792f" }
 omui.ui.base = { path = "../base" }
 sunrisepeak.hanim = { git = "https://github.com/Sunrisepeak/hanim", rev = "101482354ce4f2ec7de5e33fe6d7512816487485", default-features = false }  # `Ease`: hanim owns easing (the core only)
 
 [build-dependencies]
 omui.build = { path = "../../../tools/build", host-module = true }
-openlifa.openmui = { git = "https://github.com/openlifa/openmui", rev = "ea1f2976bf20db80dfa262e986e915258932df02" }  # its registry/: what the contracts are generated against
+openlifa.openmui = { git = "https://github.com/openlifa/openmui", rev = "a70da6399d60332aaee45a2118e8144de677f040" }  # its registry/: what the contracts are generated against
 
 [dev-dependencies]
-mlibs.text.harfbuzz = { git = "https://github.com/meng-engine/mlibs", rev = "6505c50b3659e0af5c30c224b13ef493eed41cbd" }  # the shaper its tests draw text with (mlibs.text's slot)
+mlibs.text.harfbuzz = { git = "https://github.com/meng-engine/mlibs", rev = "c43eb2bc021a96b687690c2ec8d2f3a77fa00932" }  # the shaper its tests draw text with (mlibs.text's slot)
 mcpplibs.mtest = "0.11.7"
-mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "6505c50b3659e0af5c30c224b13ef493eed41cbd" }
+mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "c43eb2bc021a96b687690c2ec8d2f3a77fa00932" }
 omui.host.headless = { path = "../../host/headless" }
 omui.core = { path = "../../../." }
 omui.accessibility = { path = "../../accessibility" }  # the tree as a screen reader reads it
-mlibs.i18n.cldr = { git = "https://github.com/meng-engine/mlibs", rev = "6505c50b3659e0af5c30c224b13ef493eed41cbd" }
+mlibs.i18n.cldr = { git = "https://github.com/meng-engine/mlibs", rev = "c43eb2bc021a96b687690c2ec8d2f3a77fa00932" }

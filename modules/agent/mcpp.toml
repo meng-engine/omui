@@ -33,19 +33,19 @@ sources = ["src/*.cppm", "src/*.cpp", "src/catalog/*.cppm"]
 omui.core = { path = "../../." }
 # The native modules' catalogue, for the API an application describes (:api).
 omui.native = { path = "../native" }
-mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "6505c50b3659e0af5c30c224b13ef493eed41cbd" }
-"meng.agent.control" = { git = "https://github.com/meng-engine/magent", rev = "3a944faf93075af1a4e3ce854159c7570a8d6a8b" }
+mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "c43eb2bc021a96b687690c2ec8d2f3a77fa00932" }
+"meng.agent.control" = { git = "https://github.com/meng-engine/magent", rev = "a7ea58ad9f8e6f82afb6412a4947301cb90494e7" }
 # The endpoint (where agents find a program and talk to it) is the agent kernel's (D-173).
-meng.agent = { git = "https://github.com/meng-engine/magent", rev = "3a944faf93075af1a4e3ce854159c7570a8d6a8b" }
-mlibs.compose = { git = "https://github.com/meng-engine/mlibs", rev = "6505c50b3659e0af5c30c224b13ef493eed41cbd" }  # the slot its endpoint and captures are installed at (:service)
+meng.agent = { git = "https://github.com/meng-engine/magent", rev = "a7ea58ad9f8e6f82afb6412a4947301cb90494e7" }
+mlibs.compose = { git = "https://github.com/meng-engine/mlibs", rev = "c43eb2bc021a96b687690c2ec8d2f3a77fa00932" }  # the slot its endpoint and captures are installed at (:service)
 # :subject — the interface among a process's subjects: the kernel's requests (openas actors) read and its records written.
-mlibs.json = { git = "https://github.com/meng-engine/mlibs", rev = "6505c50b3659e0af5c30c224b13ef493eed41cbd" }
+mlibs.json = { git = "https://github.com/meng-engine/mlibs", rev = "c43eb2bc021a96b687690c2ec8d2f3a77fa00932" }
 openlifa.openas = "0.2.8"
-mlibs.pipeline = { git = "https://github.com/meng-engine/mlibs", rev = "6505c50b3659e0af5c30c224b13ef493eed41cbd" }
+mlibs.pipeline = { git = "https://github.com/meng-engine/mlibs", rev = "c43eb2bc021a96b687690c2ec8d2f3a77fa00932" }
 # `capture` as SVG (vector_capture): the display list written by mrender, its
 # islands' pixels encoded as PNG.
-mrender = { git = "https://github.com/meng-engine/mrender", rev = "c499427c0c46c6b56189597886d6ad5f04af902a" }
-mlibs.image = { git = "https://github.com/meng-engine/mlibs", rev = "6505c50b3659e0af5c30c224b13ef493eed41cbd" }
+mrender = { git = "https://github.com/meng-engine/mrender", rev = "594f68b8a0c9a0d4876b20b0c184d53f118d792f" }
+mlibs.image = { git = "https://github.com/meng-engine/mlibs", rev = "c43eb2bc021a96b687690c2ec8d2f3a77fa00932" }
 mcpplibs.os      = "0.4.27"
 
 # The files of tests/agent/ are one program, run a file at a time: one link of the closure for all of them.
@@ -53,9 +53,9 @@ mcpplibs.os      = "0.4.27"
 programs = "directory"
 
 [dev-dependencies]
-mlibs.text.harfbuzz = { git = "https://github.com/meng-engine/mlibs", rev = "6505c50b3659e0af5c30c224b13ef493eed41cbd" }  # the shaper its tests draw text with (mlibs.text's slot)
+mlibs.text.harfbuzz = { git = "https://github.com/meng-engine/mlibs", rev = "c43eb2bc021a96b687690c2ec8d2f3a77fa00932" }  # the shaper its tests draw text with (mlibs.text's slot)
 # Tests are mtest's (D-147).
 mcpplibs.mtest = "0.11.7"
 # What a page of the official components is needed for (the contract's suite on the interface, claims, state,
 # several participants at once) is tested where those components are: ../components/base/tests/agent.
-mlibs.cts = { git = "https://github.com/meng-engine/mlibs", rev = "6505c50b3659e0af5c30c224b13ef493eed41cbd" }
+mlibs.cts = { git = "https://github.com/meng-engine/mlibs", rev = "c43eb2bc021a96b687690c2ec8d2f3a77fa00932" }

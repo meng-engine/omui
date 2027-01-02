@@ -76,7 +76,7 @@ UTest cases{"example.hello-ts", [] {
         for (int y = 0; y < px.height(); ++y) hash.bytes(std::as_bytes(std::span(px.row(y), static_cast<std::size_t>(px.width()))));
         std::println("example.hello-ts pixels {}", hash.hex());
         expect(h.save_png(scratch_dir("example-hello-ts") / "stats.png").has_value());
-        expect(eq(hash.hex(), std::string("871664f11753d877")));
+        expect(eq(hash.hex(), std::string("19e09ad797814ed7")));
 
         Invocation call;
         call.actor = {"agent", "test", {}};

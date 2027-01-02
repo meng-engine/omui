@@ -157,13 +157,15 @@ public:
     virtual void present(const mrender::raster::Surface& frame, std::optional<std::span<const mrender::RowSpan>> rows = std::nullopt) = 0;
     // The memory the next frame of this size is seen from, for a window that has one: the frame is drawn there, so nothing is
     // copied and the frame is kept once. `rows` are to be drawn, blue first (mrender::FrameOptions::blue_first); the others hold
-    // what was shown last, or none does (`whole`) and every row is to be drawn. Then it is `present_drawn`. None: no frame can be
-    // drawn there now, and one drawn elsewhere is given to `present`.
+    // what was shown last, those of `moved` where they are taken (mrender::DamageTracker::moved), or none does (`whole`) and every
+    // row is to be drawn. Then it is `present_drawn`. None: no frame can be drawn there now, and one drawn elsewhere is given to
+    // `present`.
     struct Canvas {
         mrender::raster::Surface pixels;  // over that memory
         bool                     whole = false;
     };
-    [[nodiscard]] virtual std::optional<Canvas> canvas([[maybe_unused]] int width, [[maybe_unused]] int height, [[maybe_unused]] std::span<const mrender::RowSpan> rows) { return std::nullopt; }
+    [[nodiscard]] virtual std::optional<Canvas> canvas([[maybe_unused]] int width, [[maybe_unused]] int height, [[maybe_unused]] std::span<const mrender::RowSpan> rows,
+                                                       [[maybe_unused]] const mrender::Moved& moved = {}) { return std::nullopt; }
     virtual void present_drawn() {}
     // The frame the window already shows, sent into its own framebuffer one band of rows at a time, top to bottom: the
     // framebuffer is whole, as after `present`, once the band ending at the last row is sent.

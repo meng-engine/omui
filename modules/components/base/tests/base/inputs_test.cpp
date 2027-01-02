@@ -254,6 +254,6 @@ static UTest cases{"ui.base.inputs", [] {
         const std::uint64_t pinned = hash_of(h.pixels());
         std::println("ui.base inputs {:016x}", pinned);
         expect(h.save_png(scratch_dir("ui-base-inputs") / "inputs@2x.png").has_value());
-        expect(pinned == 0xabb2a7eb4ee45138ULL) << std::format("inputs {:016x}", pinned);
+        expect(pinned == 0x63fc2a562f191c22ULL) << std::format("inputs {:016x}", pinned);
     };
 }};

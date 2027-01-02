@@ -36,10 +36,10 @@ sources = ["src/native/web/*.cpp"]
 omui.lang = { path = ".." }
 "omui.lang.ts" = { path = "../ts" }
 sunrisepeak.hanim = { git = "https://github.com/Sunrisepeak/hanim", rev = "101482354ce4f2ec7de5e33fe6d7512816487485", default-features = false, features = ["timeline"] }  # checker/: "hanim/define"'s declarations
-mlibs.ts = { git = "https://github.com/meng-engine/mlibs", rev = "6505c50b3659e0af5c30c224b13ef493eed41cbd" }  # the script host, and TypeScript blanked (re-exported: what a script binding compiles with)
+mlibs.ts = { git = "https://github.com/meng-engine/mlibs", rev = "c43eb2bc021a96b687690c2ec8d2f3a77fa00932" }  # the script host, and TypeScript blanked (re-exported: what a script binding compiles with)
 omui.abi = { path = "../../abi" }
 omui.player = { path = "../../player" }
-openlifa.openmui = { git = "https://github.com/openlifa/openmui", rev = "ea1f2976bf20db80dfa262e986e915258932df02" }
+openlifa.openmui = { git = "https://github.com/openlifa/openmui", rev = "a70da6399d60332aaee45a2118e8144de677f040" }
 mcpplibs.os       = "0.4.27"
 nlohmann.json     = "3.12.0"
 
@@ -49,7 +49,7 @@ programs = "directory"  # tests/js/: one program, each file run and filtered as 
 [dev-dependencies]
 # Tests are mtest's (D-147).
 mcpplibs.mtest     = "0.11.7"
-mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "6505c50b3659e0af5c30c224b13ef493eed41cbd" }
+mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "c43eb2bc021a96b687690c2ec8d2f3a77fa00932" }
 omui.cts = { path = "../../cts" }
 omui.native = { path = "../../native" }  # with its modules (fuzzy, store)
 omui.theme = { path = "../../theme" }  # with its packs
@@ -57,7 +57,7 @@ omui.ui.base = { path = "../../components/base" }
 # A stand-in as the entry makes one (Live Design's previews), drawn headless;
 # the designer slot's suite and its stand-in, the designer of a running TypeScript application in development mode.
 omui.host.headless = { path = "../../host/headless" }
-mlibs.text.harfbuzz = { git = "https://github.com/meng-engine/mlibs", rev = "6505c50b3659e0af5c30c224b13ef493eed41cbd" }  # the shaper the CTS case installs at its root
+mlibs.text.harfbuzz = { git = "https://github.com/meng-engine/mlibs", rev = "c43eb2bc021a96b687690c2ec8d2f3a77fa00932" }  # the shaper the CTS case installs at its root
 omui.player.cts = { path = "../../player/cts" }
 # The API an application describes, beside its declarations (declare_test).
 omui.agent = { path = "../../agent" }

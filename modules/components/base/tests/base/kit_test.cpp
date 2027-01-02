@@ -421,6 +421,6 @@ static UTest cases{"ui.base.kit", [] {
         std::println("ui.base kit gallery {:016x}", hash.value());
         expect(h.save_png(scratch_dir("ui-base-kit") / "kit@2x.png").has_value());
         // Pinned: GCC and LLVM, Linux, macOS and Windows draw these bytes.
-        expect(hash.value() == 0x1052ce5d88a6bc86ULL) << std::format("kit gallery {:016x}", hash.value());
+        expect(hash.value() == 0x83e53d630bca66feULL) << std::format("kit gallery {:016x}", hash.value());
     };
 }};

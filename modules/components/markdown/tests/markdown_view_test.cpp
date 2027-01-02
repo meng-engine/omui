@@ -694,7 +694,7 @@ UTest cases{"ui.markdown", [] {
         // Pinned: GCC and LLVM, Linux, macOS and Windows draw these bytes.
         // Re-pinned with M1 ⑤b: the sample's code block reads `import omui;` (was `import openmui;`).
         // Re-pinned with UI5 step 2: a block of text is as tall as its lines (no rounding up to a whole pixel).
-        expect(eq(hash.hex(), std::string("2b0b19fd6b3386ab")));
+        expect(eq(hash.hex(), std::string("92f3d27772d99403")));
     };
 
     "HTML as the source (format html, D-141): the same document as its Markdown — the same tree, the same pixels; appended to; its tasks as written"_test = [] {
