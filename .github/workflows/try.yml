@@ -40,7 +40,9 @@ jobs:
       - name: The build
         shell: pwsh
         run: |
-          $mcpp = Get-ChildItem "$HOME\.xlings\data\xpkgs\xim-x-mcpp\${{ matrix.version }}" -Recurse -Filter mcpp.exe | Select-Object -First 1
+          $found = Get-ChildItem "$HOME\.xlings" -Recurse -Force -File -Include 'mcpp.exe','mcpp' -ErrorAction SilentlyContinue
+          $found | ForEach-Object { "$($_.Length) $($_.FullName)" }
+          $mcpp = $found | Where-Object { $_.Length -gt 20MB -and $_.FullName -match [regex]::Escape('${{ matrix.version }}') } | Select-Object -First 1
           "the program: $($mcpp.FullName)"
           if ('${{ matrix.how }}' -eq 'unscheduled') { $env:MCPP_BMI_SCHEDULE = 'off' }
           if ('${{ matrix.how }}' -eq 'watched') {
