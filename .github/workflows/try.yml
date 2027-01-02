@@ -1,0 +1,51 @@
+name: try-windows
+on:
+  push:
+    branches: [try-windows]
+env:
+  XLINGS_VERSION: v2026.12.23.1
+  XLINGS_NON_INTERACTIVE: '1'
+jobs:
+  try:
+    name: ${{ matrix.version }} ${{ matrix.how }}
+    runs-on: windows-2025
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { version: 2027.1.2.1,   how: watched }
+          - { version: 2026.12.29.2, how: watched }
+          - { version: 2027.1.2.1,   how: unscheduled }
+          - { version: 2026.12.26.1, how: plain }
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - name: xlings and mcpp
+        run: |
+          git clone -q https://github.com/luban-os/osal.git ../osal
+          (cd ../osal && bash tools/ci/tools.sh mcpp)
+          sed -i 's/"mcpp": *"[^"]*"/"mcpp": "${{ matrix.version }}"/' .xlings.json
+          for attempt in 1 2 3; do
+            if xlings install "mcpp@${{ matrix.version }}" -y -g && xlings install -y; then break; fi
+            sleep 20
+          done
+          mcpp --version
+          mcpp self config --mirror GLOBAL -y
+          find ~/.xlings/data/xpkgs/xim-x-mcpp -name 'mcpp.exe' | head
+      - name: The build
+        shell: pwsh
+        run: |
+          $mcpp = Get-ChildItem "$HOME\.xlings\data\xpkgs\xim-x-mcpp\${{ matrix.version }}" -Recurse -Filter mcpp.exe | Select-Object -First 1
+          "the program: $($mcpp.FullName)"
+          if ('${{ matrix.how }}' -eq 'unscheduled') { $env:MCPP_BMI_SCHEDULE = 'off' }
+          if ('${{ matrix.how }}' -eq 'watched') {
+            $cdb = 'C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\cdb.exe'
+            & $cdb -g -G -c '.echo STOPPED; .lastevent; !teb; r; kn 80; ~*k 12; lm; q' $mcpp.FullName build -p omui.example.counter --profile release 2>&1 | Tee-Object -FilePath watched.txt | Select-String -NotMatch 'declared as git|declare ''' | Select-Object -Last 400
+          } else {
+            & $mcpp.FullName build -p omui.example.counter --profile release 2>&1 | Select-String -NotMatch 'declared as git|declare ''' | Select-Object -Last 60
+            "ended: $LASTEXITCODE"
+          }
+          exit 0
