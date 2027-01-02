@@ -40,16 +40,23 @@ jobs:
       - name: The build
         shell: pwsh
         run: |
-          $found = Get-ChildItem "$HOME\.xlings" -Recurse -Force -File -Include 'mcpp.exe','mcpp' -ErrorAction SilentlyContinue
-          $found | ForEach-Object { "$($_.Length) $($_.FullName)" }
-          $mcpp = $found | Where-Object { $_.Length -gt 20MB -and $_.FullName -match [regex]::Escape('${{ matrix.version }}') } | Select-Object -First 1
-          "the program: $($mcpp.FullName)"
+          $payload = "$HOME\.xlings\data\xpkgs\xim-x-mcpp\${{ matrix.version }}"
+          Get-ChildItem $payload -Recurse -Force -File | Sort-Object Length -Descending | Select-Object -First 8 | ForEach-Object { "$($_.Length) $($_.FullName)" }
+          Get-ChildItem "$HOME\.xlings\data\xpkgs\xim-x-okrun" -Recurse -Force -File -ErrorAction SilentlyContinue | Sort-Object Length -Descending | Select-Object -First 4 | ForEach-Object { "$($_.Length) $($_.FullName)" }
+          $program = Get-ChildItem $payload -Recurse -Force -File | Sort-Object Length -Descending | Select-Object -First 1
+          $okrun = Get-ChildItem "$HOME\.xlings\data\xpkgs\xim-x-okrun" -Recurse -Force -File -Filter 'okrun*.exe' | Sort-Object Length -Descending | Select-Object -First 1
+          $line = @()
+          if ($program.Extension -ne '.exe') { $line += $okrun.FullName }
+          $line += $program.FullName
+          "the program: $line"
           if ('${{ matrix.how }}' -eq 'unscheduled') { $env:MCPP_BMI_SCHEDULE = 'off' }
+          $line += @('build', '-p', 'omui.example.counter', '--profile', 'release')
           if ('${{ matrix.how }}' -eq 'watched') {
             $cdb = 'C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\cdb.exe'
-            & $cdb -g -G -c '.echo STOPPED; .lastevent; !teb; r; kn 80; ~*k 12; lm; q' $mcpp.FullName build -p omui.example.counter --profile release 2>&1 | Tee-Object -FilePath watched.txt | Select-String -NotMatch 'declared as git|declare ''' | Select-Object -Last 400
+            & $cdb -g -G -c '.echo STOPPED; .lastevent; !teb; r; kn 80; ~*k 12; lm; q' @line 2>&1 | Tee-Object -FilePath watched.txt | Select-String -NotMatch 'declared as git|declare .mlibs' | Select-Object -Last 400
           } else {
-            & $mcpp.FullName build -p omui.example.counter --profile release 2>&1 | Select-String -NotMatch 'declared as git|declare ''' | Select-Object -Last 60
+            $rest = $line[1..($line.Length - 1)]
+            & $line[0] @rest 2>&1 | Select-String -NotMatch 'declared as git|declare .mlibs' | Select-Object -Last 60
             "ended: $LASTEXITCODE"
           }
           exit 0
