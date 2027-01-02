@@ -30,13 +30,13 @@ omui.abi = { path = "../abi" }
 omui.theme = { path = "../theme" }
 # A twin's picture as drawn (Twin::pixels): what a design step changed on screen.
 mrender = { git = "https://github.com/meng-engine/mrender", rev = "1cee95e44cbc097a84f174964bc228175081b2ba", default-features = false }
-mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "a41a60505eea6bf278fd30af7b561f7cfa485452" }
+mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "6505c50b3659e0af5c30c224b13ef493eed41cbd" }
 # The saved files' notice (fs::watcher): a reload looks only when the system says something changed.
 mcpplibs.os   = "0.4.27"
 
 [dev-dependencies]
 # Tests are mtest's (D-147).
 mcpplibs.mtest     = "0.11.7"
-mlibs.image = { git = "https://github.com/meng-engine/mlibs", rev = "a41a60505eea6bf278fd30af7b561f7cfa485452" }
+mlibs.image = { git = "https://github.com/meng-engine/mlibs", rev = "6505c50b3659e0af5c30c224b13ef493eed41cbd" }
 omui.ui.base = { path = "../components/base" }
 omui.host.headless = { path = "../host/headless" }

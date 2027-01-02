@@ -135,7 +135,7 @@ static UTest cases{"ui.base.more", [] {
         h.step();
         auto it = items(h, "main/price");
         expect(it.size() == 2 && it[0].role == Role::slider && it[0].name == "Price from" && it[1].name == "Price to") << "two sliders";
-        expect(it[0].value.get("max")->as_double() == 80 && it[1].value.get("min")->as_double() == 20) << "each bounded by the other";
+        expect(it[0].properties.get("max")->as_double() == 80 && it[1].properties.get("min")->as_double() == 20) << "each bounded by the other";
         expect(act(h, "main/price/low", "set_value", Value{}.set("value", 95.0)) == 0 && low.peek() == 80) << "kept on its side: at the high one";
         expect(undo(h) == 0 && low.peek() == 20) << "taken back";
         expect(act(h, "main/price/high", "decrement") == 0 && high.peek() == 75) << "stepped";
@@ -169,7 +169,7 @@ static UTest cases{"ui.base.more", [] {
                                }));
         h.step();
         const auto a = sem(h, "main/saved"), q = sem(h, "main/quota");
-        expect(a->role == Role::status && a->name == "Your changes are saved." && a->value.get("tone")->as_string() == "success") << "a status, its tone";
+        expect(a->role == Role::status && a->name == "Your changes are saved." && a->properties.get("tone")->as_string() == "success") << "a status, its tone";
         expect(!offers(*a, "activate") && !offers(*a, "dismiss")) << "nothing to press on the first";
         expect(q->name == "Almost full: You have used 90% of your storage." && q->description == "Upgrade") << "titled, its action described";
         expect(act(h, "main/quota", "activate") == 0 && acted == 1) << "its action";
@@ -229,7 +229,7 @@ static UTest cases{"ui.base.more", [] {
                                                           time_picker({.id = "late", .hour12 = true, .label = "End", .value = late})}));
         h.step();
         auto it = items(h, "main/at");
-        expect(it.size() == 2 && it[0].role == Role::spin_button && it[0].value.get("value")->as_int() == 9 && it[1].value.get("value")->as_int() == 30) << "hours, minutes";
+        expect(it.size() == 2 && it[0].role == Role::spin_button && it[0].value.as_int() == 9 && it[1].value.as_int() == 30) << "hours, minutes";
         expect(act(h, "main/at/hours", "increment") == 0 && at.peek() == "10:30" && undo(h) == 0 && at.peek() == "09:30") << "stepped, taken back";
         expect(act(h, "main/at/minutes", "set_value", Value{}.set("value", std::int64_t{47})) == 0 && at.peek() == "09:45") << "kept on its 5 minutes";
         expect(act(h, "main/at", "set_value", Value{}.set("value", "25:00")) == 1) << "not a time";
@@ -242,7 +242,7 @@ static UTest cases{"ui.base.more", [] {
         h.step();
         expect(at.peek() == "10:15") << at.peek();
         auto pm = items(h, "main/late");
-        expect(pm.size() == 3 && pm[0].value.get("value")->as_int() == 9 && pm[2].name == "PM") << "09 PM";
+        expect(pm.size() == 3 && pm[0].value.as_int() == 9 && pm[2].name == "PM") << "09 PM";
         expect(act(h, "main/late/period", "activate") == 0 && late.peek() == "09:05") << "to the morning";
     };
 
@@ -258,11 +258,16 @@ static UTest cases{"ui.base.more", [] {
         expect(act(h, "main/ink", "set_value", Value{}.set("value", "red")) == 1) << "not a colour";
         expect(act(h, "main/ink", "expand") == 0) << "open";
         auto it = items(h, "main/ink");
-        expect(it.size() == 2 + 4 && it[0].name == "Saturation and brightness" && it[1].name == "Hue" && it[2].name == "#ef4444" && it[2].bounds) << "its parts";
+        expect(it.size() == 4 + 4 && it[0].name == "Saturation and brightness" && it[1].name == "Saturation" && it[2].name == "Brightness" && it[3].name == "Hue" && it[4].name == "#ef4444" && it[4].bounds) << "its parts";
         expect(act(h, "main/ink/swatch_1", "activate") == 0 && ink.peek() == "#22c55e") << "a swatch";
         expect(act(h, "main/ink/hue", "set_value", Value{}.set("value", 0.0)) == 0 && ink.peek().starts_with("#c")) << ink.peek();
         expect(act(h, "main/ink/field", "set_value", Value{}.set("saturation", 0.0).set("brightness", 100.0)) == 0 && ink.peek() == "#ffffff") << "white";
         expect(act(h, "main/ink/field", "set_value", Value{}.set("saturation", 100.0).set("brightness", 100.0)) == 0 && ink.peek() == "#ff0000") << std::format("its hue kept through white: {}", ink.peek());
+        // The field's two ways are sliders of their own: stepped and set by whoever does not point.
+        expect(act(h, "main/ink/saturation", "set_value", Value{}.set("value", 50.0)) == 0 && ink.peek() == "#ff8080" && items(h, "main/ink")[1].value.as_double() == 50);
+        expect(act(h, "main/ink/brightness", "decrement") == 0 && items(h, "main/ink")[2].value.as_double() == 95) << ink.peek();
+        expect(act(h, "main/ink/brightness", "set_value", Value{}.set("value", 101.0)) != 0) << "within its range";
+        expect(undo(h) == 0 && undo(h) == 0 && ink.peek() == "#ff0000") << "each taken back";
         // The person drags in the field: one action, taken back whole.
         const auto field = *items(h, "main/ink")[0].bounds;
         const std::size_t before = h.runtime().history(h.runtime().root()).undo.size();
@@ -308,7 +313,7 @@ static UTest cases{"ui.base.more", [] {
         auto width = [&](std::string_view id) { return h.runtime().screen_bounds(h.runtime().find(id)).width; };
         expect(std::abs(width("main/split/list") - 296) < 1 && std::abs(width("main/split/detail") - 296) < 1) << std::format("halves: {}", width("main/split/list"));
         auto it = items(h, "main/split");
-        expect(it.size() == 1 && it[0].role == Role::splitter && it[0].name == "Resize Panels" && it[0].value.get("value")->as_double() == 50) << "its handle";
+        expect(it.size() == 1 && it[0].role == Role::splitter && it[0].name == "Resize Panels" && it[0].value.as_double() == 50) << "its handle";
         expect(act(h, "main/split/handle", "set_value", Value{}.set("value", 30.0)) == 0 && std::abs(share.peek() - 0.3) < 1e-9) << "an agent moves it";
         h.settle();
         expect(std::abs(width("main/split/list") - 0.3f * 592) < 1) << std::format("the list narrower: {}", width("main/split/list"));
@@ -485,7 +490,7 @@ static UTest cases{"ui.base.more", [] {
         expect(undo(h) == 0 && open.peek().empty()) << "taken back";
         expect(act(h, "main/files/button", "activate") == 0 && chosen.peek() == "button" && open.peek().size() == 2) << "a row inside closed ones chosen: they open";
         it = items(h, "main/files");
-        expect(it.size() == 5 && it[3].name == "button.cpp" && it[3].value.get("level")->as_int() == 3 && it[3].states.has(State::selected)) << "its level said";
+        expect(it.size() == 5 && it[3].name == "button.cpp" && it[3].properties.get("level")->as_int() == 3 && it[3].states.has(State::selected)) << "its level said";
         expect(undo(h) == 0 && chosen.peek().empty()) << "the choice taken back";
         // Keys: down, right opens, right goes in, left goes up, left closes.
         h.click("main/files");
@@ -551,7 +556,7 @@ static UTest cases{"ui.base.more", [] {
         h.settle();
         auto it = items(h, "main/outline");
         expect(fatal(eq(it.size(), std::size_t{3})));
-        expect(it[0].value.get("note") && it[0].value.get("note")->as_string() == "film") << "its note said";
+        expect(it[0].value.as_string() == "film") << "its note said";
         expect(eq(it[1].description, std::string("agent:ada has it")));
         expect(eq(it[1].bounds->height, 30.0f));
         // The icons are strokes, one a row; the dots two small discs at the end of the row.
@@ -605,7 +610,7 @@ static UTest cases{"ui.base.more", [] {
                                                            }, .width = Dim(260.0f), .height = Dim(200.0f)})}));
         h.settle();
         auto it = items(h, "main/later");
-        expect(it.size() == 2 && it[0].states.has(State::collapsible) && it[0].value.get("children")->as_int() == 2 && !it[1].states.has(State::collapsible));
+        expect(it.size() == 2 && it[0].states.has(State::collapsible) && it[0].properties.get("rows")->as_int() == 2 && !it[1].states.has(State::collapsible));
         expect(act(h, "main/later/a", "expand") == 0);
         h.settle();
         expect(items(h, "main/later").size() == 4 && told == std::vector<std::pair<std::string, bool>>{{"a", true}});
@@ -803,7 +808,7 @@ static UTest cases{"ui.base.more", [] {
         rows.set(Value(Value::List{row("a", "", true, true), row("a1", "a", true, false), row("a2", "a", true, false), row("b", "", true, false),
                                    row("c", "", true, true), row("d", "", false, false)}));
         h.settle();
-        expect(items(h, "main/moved")[0].value.get("draggable") != nullptr) << "a reader is told what drags";
+        expect(items(h, "main/moved")[0].properties.get("omui.draggable") != nullptr) << "a reader is told what drags";
     };
 
     "tree view: a drag near the bottom scrolls the rows under it"_test = [] {

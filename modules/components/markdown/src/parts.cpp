@@ -513,7 +513,6 @@ void Text::semantics(SemanticsContext&, spec::SemanticNode& n) const {
     n.actions.push_back({"set_selection", Effect::read, {}, {}, {{"anchor", "i64"}, {"focus", "i64"}}});
     if (services_ && services_->text_selection(node_)) n.states.set(State::selected);
     if (b.kind == mlibs::markdown::Kind::heading) {
-        n.value = Value(static_cast<std::int64_t>(b.level));
         n.properties.set("level", Value(static_cast<std::int64_t>(b.level)));
         if (!b.anchor.empty()) n.properties.set("anchor", Value(b.anchor));  // what scroll_to_anchor and links (#anchor) use
     }
@@ -851,7 +850,6 @@ void Task::semantics(SemanticsContext&, spec::SemanticNode& n) const {
         }
     n.name = name;
     n.states.set(State::checked, data->block.task == mlibs::markdown::Task::done);
-    n.value = Value(static_cast<std::int64_t>(data->task));
     if (!n.action("toggle")) n.actions.push_back({"toggle", Effect::reversible, {}, {}, {}});
     n.origin = origin_of(*data->hub);
 }

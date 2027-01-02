@@ -45,13 +45,13 @@ sources = ["src/core/native/web/*.cpp"]
 
 [dependencies]
 meng.agent.control = { git = "https://github.com/meng-engine/magent", rev = "3a944faf93075af1a4e3ce854159c7570a8d6a8b" }
-mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "a41a60505eea6bf278fd30af7b561f7cfa485452" }
-openlifa.openmui = { git = "https://github.com/openlifa/openmui", rev = "12f11ef2ed57ee339d08d63a80e3944982efd86a" }
+mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "6505c50b3659e0af5c30c224b13ef493eed41cbd" }
+openlifa.openmui = { git = "https://github.com/openlifa/openmui", rev = "ea1f2976bf20db80dfa262e986e915258932df02" }
 sunrisepeak.hanim = { git = "https://github.com/Sunrisepeak/hanim", rev = "101482354ce4f2ec7de5e33fe6d7512816487485", default-features = false }
-mlibs.geom = { git = "https://github.com/meng-engine/mlibs", rev = "a41a60505eea6bf278fd30af7b561f7cfa485452" }
-mlibs.input = { git = "https://github.com/meng-engine/mlibs", rev = "a41a60505eea6bf278fd30af7b561f7cfa485452" }
-mlibs.memory = { git = "https://github.com/meng-engine/mlibs", rev = "a41a60505eea6bf278fd30af7b561f7cfa485452" }
-mlibs.json = { git = "https://github.com/meng-engine/mlibs", rev = "a41a60505eea6bf278fd30af7b561f7cfa485452" }
+mlibs.geom = { git = "https://github.com/meng-engine/mlibs", rev = "6505c50b3659e0af5c30c224b13ef493eed41cbd" }
+mlibs.input = { git = "https://github.com/meng-engine/mlibs", rev = "6505c50b3659e0af5c30c224b13ef493eed41cbd" }
+mlibs.memory = { git = "https://github.com/meng-engine/mlibs", rev = "6505c50b3659e0af5c30c224b13ef493eed41cbd" }
+mlibs.json = { git = "https://github.com/meng-engine/mlibs", rev = "6505c50b3659e0af5c30c224b13ef493eed41cbd" }
 openlifa.openas    = "0.2.8"
 nlohmann.json      = "3.12.0"
 taskflow.taskflow  = "4.1.0"
@@ -67,15 +67,15 @@ hanim = { implies = ["view"], sources = ["src/view/hanim/*.cppm", "src/view/hani
 film = { implies = ["view"], sources = ["src/view/film/*.cppm", "src/view/film/*.cpp"] }
 
 [feature-deps.view]
-mlibs.math = { git = "https://github.com/meng-engine/mlibs", rev = "a41a60505eea6bf278fd30af7b561f7cfa485452" }
-mlibs.layout = { git = "https://github.com/meng-engine/mlibs", rev = "a41a60505eea6bf278fd30af7b561f7cfa485452" }
-mlibs.image = { git = "https://github.com/meng-engine/mlibs", rev = "a41a60505eea6bf278fd30af7b561f7cfa485452" }
-mlibs.text = { git = "https://github.com/meng-engine/mlibs", rev = "a41a60505eea6bf278fd30af7b561f7cfa485452" }
-mlibs.pipeline = { git = "https://github.com/meng-engine/mlibs", rev = "a41a60505eea6bf278fd30af7b561f7cfa485452" }
-mlibs.i18n = { git = "https://github.com/meng-engine/mlibs", rev = "a41a60505eea6bf278fd30af7b561f7cfa485452" }
-mlibs.compose = { git = "https://github.com/meng-engine/mlibs", rev = "a41a60505eea6bf278fd30af7b561f7cfa485452" }  # the morphs' slot (and mrender's effects and mlibs.image's decoder, read at theirs)
+mlibs.math = { git = "https://github.com/meng-engine/mlibs", rev = "6505c50b3659e0af5c30c224b13ef493eed41cbd" }
+mlibs.layout = { git = "https://github.com/meng-engine/mlibs", rev = "6505c50b3659e0af5c30c224b13ef493eed41cbd" }
+mlibs.image = { git = "https://github.com/meng-engine/mlibs", rev = "6505c50b3659e0af5c30c224b13ef493eed41cbd" }
+mlibs.text = { git = "https://github.com/meng-engine/mlibs", rev = "6505c50b3659e0af5c30c224b13ef493eed41cbd" }
+mlibs.pipeline = { git = "https://github.com/meng-engine/mlibs", rev = "6505c50b3659e0af5c30c224b13ef493eed41cbd" }
+mlibs.i18n = { git = "https://github.com/meng-engine/mlibs", rev = "6505c50b3659e0af5c30c224b13ef493eed41cbd" }
+mlibs.compose = { git = "https://github.com/meng-engine/mlibs", rev = "6505c50b3659e0af5c30c224b13ef493eed41cbd" }  # the morphs' slot (and mrender's effects and mlibs.image's decoder, read at theirs)
 # A world drawn on the host's device and shown as it is (Services::device, add_device_picture).
-mlibs.rhi = { git = "https://github.com/meng-engine/mlibs", rev = "a41a60505eea6bf278fd30af7b561f7cfa485452" }
+mlibs.rhi = { git = "https://github.com/meng-engine/mlibs", rev = "6505c50b3659e0af5c30c224b13ef493eed41cbd" }
 mrender = { git = "https://github.com/meng-engine/mrender", rev = "1cee95e44cbc097a84f174964bc228175081b2ba" }
 "mrender.text" = { git = "https://github.com/meng-engine/mrender", rev = "1cee95e44cbc097a84f174964bc228175081b2ba" }
 sunrisepeak.hanim = { git = "https://github.com/Sunrisepeak/hanim", rev = "101482354ce4f2ec7de5e33fe6d7512816487485", default-features = false, features = ["engine"] }
@@ -85,7 +85,7 @@ meng.agent = { git = "https://github.com/meng-engine/magent", rev = "3a944faf930
 
 [feature-deps.semantic]
 meng.agent = { git = "https://github.com/meng-engine/magent", rev = "3a944faf93075af1a4e3ce854159c7570a8d6a8b", features = ["session"] }  # meng.agent.session
-mlibs.unicode = { git = "https://github.com/meng-engine/mlibs", rev = "a41a60505eea6bf278fd30af7b561f7cfa485452" }  # the characters a look's faces drew (their order)
+mlibs.unicode = { git = "https://github.com/meng-engine/mlibs", rev = "6505c50b3659e0af5c30c224b13ef493eed41cbd" }  # the characters a look's faces drew (their order)
 
 # `machine`: an animation state machine driven by signals (omui.hanim:machine).
 [feature-deps.hanim]
@@ -101,9 +101,9 @@ programs = "directory"
 features = ["hanim", "film"]
 
 [dev-dependencies]
-mlibs.text.harfbuzz = { git = "https://github.com/meng-engine/mlibs", rev = "a41a60505eea6bf278fd30af7b561f7cfa485452" }  # the shaper its tests draw text with (mlibs.text's slot)
+mlibs.text.harfbuzz = { git = "https://github.com/meng-engine/mlibs", rev = "6505c50b3659e0af5c30c224b13ef493eed41cbd" }  # the shaper its tests draw text with (mlibs.text's slot)
 mcpplibs.mtest = "0.11.7"
-mlibs.cts = { git = "https://github.com/meng-engine/mlibs", rev = "a41a60505eea6bf278fd30af7b561f7cfa485452" }
+mlibs.cts = { git = "https://github.com/meng-engine/mlibs", rev = "6505c50b3659e0af5c30c224b13ef493eed41cbd" }
 
 [workspace]
 members = [
@@ -283,6 +283,10 @@ lto        = true
 debug      = false
 ndebug     = true
 trim_paths = true
+
+# One openhal for what is built together: opensal and mvulkan name 0.8.0, which 0.8.1 only adds to.
+[workspace.dependencies]
+openlifa.openhal = { version = "0.8.1", override = true }
 
 # One file for every system (an ok image): built by clang over openkal's own C library, and nothing of a system's in it.
 [workspace.target.'cfg(os = "openkal")']

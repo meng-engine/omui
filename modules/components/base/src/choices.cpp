@@ -455,7 +455,8 @@ spec::SemanticNode RangeSlider::item(std::string_view path, int thumb) const {
     n.id = std::format("{}/{}", path, thumb == 0 ? "low" : "high");
     n.role = Role::slider;
     n.name = std::format("{}{}", props.label.empty() ? std::string() : props.label + " ", thumb == 0 ? "from" : "to");
-    n.value = Value{}.set("value", thumb == 0 ? props.low : props.high).set("min", thumb == 0 ? props.min : props.low).set("max", thumb == 0 ? props.high : props.max);
+    n.value = thumb == 0 ? props.low : props.high;
+    n.properties.set("min", thumb == 0 ? props.min : props.low).set("max", thumb == 0 ? props.high : props.max).set("step", props.step);
     if (attached() && size_.width > 0) {
         const float x = x_of(thumb == 0 ? props.low : props.high, size_);
         n.bounds = parts::in_window(services().bounds(node()), {x - range_thumb / 2, (size_.height - range_thumb) / 2, range_thumb, range_thumb});
@@ -468,7 +469,7 @@ spec::SemanticNode RangeSlider::item(std::string_view path, int thumb) const {
 
 void RangeSlider::semantics(SemanticsContext&, spec::SemanticNode& node) const {
     if (node.name.empty()) node.name = props.label;
-    node.value = Value{}.set("low", props.low).set("high", props.high).set("min", props.min).set("max", props.max).set("step", props.step);
+    node.value = Value{}.set("low", props.low).set("high", props.high);  // how far each goes is its thumb's
 }
 
 std::vector<spec::SemanticNode> RangeSlider::virtual_items(std::string_view path) const { return {item(path, 0), item(path, 1)}; }

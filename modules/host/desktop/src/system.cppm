@@ -27,6 +27,7 @@ class SystemWindow;
 // How a window is opened.
 struct Opening {
     std::string title;
+    std::string app;  // the application's identity, where it has one ("org.example.notes"): what a desktop knows its windows by
     Size        size;
     std::optional<std::array<int, 2>> position;  // where it opens (none: where the system places it)
     bool        resizable = true;
@@ -63,6 +64,12 @@ struct Polled {
     std::optional<WindowState> state;  // the system changed it
     std::optional<bool>        shown;  // whether any of it can be seen: hidden, minimized or covered, and back
     bool                       appearance = false;  // the system's light or dark appearance changed (`dark`)
+    // Files let go over the window by a system that gives them, and not where they lie: told as a FileDropEvent.
+    struct Dropped {
+        Point                            position;
+        std::vector<Runtime::ChosenFile> files;
+    };
+    std::vector<Dropped>       dropped;
 };
 
 // Web pages in the system's own view over a window (D-141: an external surface). Gone before the window.
@@ -139,6 +146,10 @@ public:
     // Whether a present waits for the display's refresh, as a renderer's and a device's do when vsync is asked: a window's
     // own framebuffer shows a frame at once, and the loop holds itself to the rate.
     [[nodiscard]] virtual bool held_to_refresh() = 0;
+    // Whether the frame given last is still on its way to the person's eyes: another would wait behind it, or be seen by
+    // nobody. The loop draws the next once that one was seen (its poll wakes then), so that a frame shows what there is when
+    // it can be shown. A system that takes one at any time says no.
+    [[nodiscard]] virtual bool busy() { return false; }
     // The frame shown. `rows`: only those bands changed since the frame shown last; none: the whole frame.
     virtual void present(const mrender::raster::Surface& frame, std::optional<std::span<const mrender::RowSpan>> rows = std::nullopt) = 0;
     // The frame the window already shows, sent into its own framebuffer one band of rows at a time, top to bottom: the

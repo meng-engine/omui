@@ -182,7 +182,7 @@ TableSeen table_seen(std::string_view source, float width) {
     const std::string view = table->id.substr(0, table->id.rfind('/'));
     if (const auto scroll = h.tree().node(view); scroll && scroll->bounds) {
         seen.view = *scroll->bounds;
-        if (const Value* max = scroll->value.get("max_x")) seen.max_x = max->as_double();
+        if (const Value* max = scroll->properties.get("scroll_x_max")) seen.max_x = max->as_double();
     }
     for (const auto& n : nodes) {
         if (!n.id.starts_with(table->id + "/") || !n.bounds) continue;
@@ -209,9 +209,9 @@ UTest cases{"ui.markdown", [] {
         auto doc = h.tree().node("main/doc");
         expect(doc && doc->role == Role::document && doc->name == "openmui") << "a document named by its first heading";
         const auto h1 = h.tree().node("main/doc/b0");
-        expect(h1 && h1->role == Role::heading && h1->value == Value(std::int64_t{1}) && h1->name == "openmui");
+        expect(h1 && h1->role == Role::heading && h1->value.is_null() && *h1->properties.get("level") == Value(1) && h1->name == "openmui");
         const auto usage = find_role(h, Role::heading, "Usage");
-        expect(usage && usage->value == Value(std::int64_t{2}) && usage->properties.get("level") && *usage->properties.get("level") == Value(std::int64_t{2}) &&
+        expect(usage && usage->properties.get("level") && *usage->properties.get("level") == Value(std::int64_t{2}) &&
                usage->properties.get("anchor") && *usage->properties.get("anchor") == Value("usage") && usage->description.empty())
             << "level and anchor, its properties (S-16)";
         expect(find_role(h, Role::blockquote).has_value()) << "quotes are blockquotes";

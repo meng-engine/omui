@@ -200,7 +200,7 @@ static UTest cases{"ui.base", [] {
         key(h, Key::space);
         expect(!agree.peek()) << "Space on the focused checkbox";
         auto some = sem(h, "main/some");
-        expect(some.states.has(State::mixed) && some.value == Value("mixed"));
+        expect(some.states.has(State::mixed) && some.value.is_null());
         expect(act(h, "main/some", "toggle") == 0);
         expect(sem(h, "main/some").states.has(State::checked) && !sem(h, "main/some").states.has(State::mixed)) << "indeterminate goes to checked";
         h.settle();
@@ -221,7 +221,7 @@ static UTest cases{"ui.base", [] {
         const Rect b = bounds(h, "main/volume");
         expect(b.width == 218 && b.height == 24);
         auto n = sem(h, "main/volume");
-        expect(n.role == Role::slider && n.name == "Volume" && n.value.get("value")->as_double() == 30);
+        expect(n.role == Role::slider && n.name == "Volume" && n.value.as_double() == 30);
         // The track spans the width less a thumb: 9 .. 209.
         PointerEvent down;
         down.kind = PointerKind::down;
@@ -256,7 +256,7 @@ static UTest cases{"ui.base", [] {
         expect(act(h, "main/volume", "set_value", Value{}.set("value", "loud")) == 1);
         volume.set(1000.0);
         h.step();
-        expect(sem(h, "main/volume").value.get("value")->as_double() == 1000) << "a binding sets what it sets";
+        expect(sem(h, "main/volume").value.as_double() == 1000) << "a binding sets what it sets";
     };
 
     "slider's drag drawn with care (B4): a rubber band past an end, a thumb held at its step between ticks"_test = [] {
@@ -293,7 +293,7 @@ static UTest cases{"ui.base", [] {
         expect(volume.peek() == 100) << std::format("held at the end: {}", volume.peek());
         h.step({up});
         h.settle();
-        expect(volume.peek() == 100 && sem(h, "main/volume").value.get("value")->as_double() == 100);
+        expect(volume.peek() == 100 && sem(h, "main/volume").value.as_double() == 100);
     };
 
     "text box: typing, editing keys, selection, clipboard, undo, submit"_test = [] {
@@ -407,7 +407,7 @@ static UTest cases{"ui.base", [] {
         expect(t.data_value()->get("value")->get("after")->as_string() == "hello there!") << t.ndjson();
         dry.args = {};
         auto w = tree.act("main/wifi", "toggle", dry);
-        expect(w.data_value()->get("value")->get("after")->as_bool() == false && w.data_value()->get("value")->get("before")->as_bool()) << w.ndjson();
+        expect(w.data_value()->get("checked")->get("after")->as_bool() == false && w.data_value()->get("checked")->get("before")->as_bool()) << w.ndjson();
         auto del = tree.act("main/delete", "activate", dry);
         expect(del.data_value()->get("outcome")->as_string() == "needs-answer" && del.data_value()->get("effect")->as_string() == "irreversible") << del.ndjson();
         h.step();
@@ -750,8 +750,8 @@ static UTest cases{"ui.base", [] {
                                }));
         h.settle();
         auto n = sem(h, "main/city");
-        expect(n.role == Role::combo_box && n.name == "City" && n.value.get("value")->as_string() == "paris");
-        expect(n.value.get("options")->list()->size() == 3);
+        expect(n.role == Role::combo_box && n.name == "City" && n.value.as_string() == "paris");
+        expect(n.properties.get("options")->list()->size() == 3);
         expect(h.click("main/city"));
         h.settle();
         expect(sem(h, "main/city").states.has(State::expanded));
@@ -799,7 +799,7 @@ static UTest cases{"ui.base", [] {
                 inked += p.r != ground.r || p.g != ground.g || p.b != ground.b;
             }
         expect(inked == 0) << std::format("{} pixels of text under the chevron's room", inked);
-        expect(sem(h, "main/drawn").value.get("value")->as_string() == "automatic") << "its value whole";
+        expect(sem(h, "main/drawn").value.as_string() == "automatic") << "its value whole";
     };
 
     "overlays in a picture: an open select and an open menu"_test = [] {

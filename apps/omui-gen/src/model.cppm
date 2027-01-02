@@ -38,9 +38,19 @@ struct Role : Named {
     std::string aria;
     std::string accesskit;
     bool        interactive = false;
+    std::string tells;           // a state it is said to be without, too: checked, selected; empty: none
+    bool        number = false;  // its value is a number, within its min and max
+    std::string live;            // a change of it is said by itself: polite, assertive; empty: not
 };
 
-struct State : Named {};
+// The word something has in each translation of the tree (S-19); "-": none, and `why`.
+struct Worded : Named {
+    std::string aria;
+    std::string accesskit;
+    std::string why;
+};
+
+struct State : Worded {};
 
 struct Effect : Named {
     int  tier   = 0;
@@ -49,9 +59,9 @@ struct Effect : Named {
 
 struct Origin : Named {};
 
-// What a node of a document is beyond its text (properties.json; S-16).
-struct NodeProperty : Named {
-    std::string              type;    // bool, i64, string, enum
+// What a node is beyond its text and its value (properties.json; S-16).
+struct NodeProperty : Worded {
+    std::string              type;    // bool, i64, f64, string, list<string>, enum
     std::vector<std::string> values;  // an enum's
     std::vector<std::string> roles;   // none: any role
 };
@@ -63,6 +73,8 @@ struct MarkKind : Named {
 };
 
 struct Action : Named {
+    std::string      accesskit;  // what a screen reader asks for it by; "-": nothing, and `why`
+    std::string      why;
     std::string      effect;
     std::vector<Arg> args;
 };

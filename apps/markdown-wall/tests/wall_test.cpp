@@ -481,7 +481,7 @@ UTest cases{"showcase.markdown-wall", [] {
             a.h.advance(seconds(1));
             a.h.settle();
             const auto p = page_of(d.key);
-            if (readme.empty() && p.value.get("max_y") && p.value.get("max_y")->as_double() > 150) readme = d.key;
+            if (readme.empty() && p.properties.get("scroll_y_max") && p.properties.get("scroll_y_max")->as_double() > 150) readme = d.key;
             else if (install.empty() && !readme.empty()) install = d.key;
         }
         if (install.empty()) install = a.model.docs.front().key == readme ? a.model.docs.back().key : a.model.docs.front().key;
@@ -502,7 +502,7 @@ UTest cases{"showcase.markdown-wall", [] {
         const auto scrolled_by = a.h.tree().act(page, "scroll_to", call);
         expect(scrolled_by.exit_code() == std::optional<int>(0)) << scrolled_by.ndjson();
         a.h.advance(seconds(1));
-        const double scrolled = a.h.runtime().semantic_node(a.h.runtime().find(page)).value.get("y")->as_double();
+        const double scrolled = a.h.runtime().semantic_node(a.h.runtime().find(page)).properties.get("scroll_y")->as_double();
         expect(scrolled > 50) << std::format("scrolled down: {}", scrolled);
         expect(a.model.here().focused == readme && a.model.here().scroll > 50) << "where one is: the window read, and how far down";
         a.model.open(install);
@@ -514,7 +514,7 @@ UTest cases{"showcase.markdown-wall", [] {
         a.h.settle();
         expect(eq(a.model.canvas()->focused(), readme));
         const NodeId again = a.h.runtime().find(page_node());
-        expect(a.h.runtime().valid(again) && std::abs(a.h.runtime().semantic_node(again).value.get("y")->as_double() - scrolled) < 1) << "its page where it was";
+        expect(a.h.runtime().valid(again) && std::abs(a.h.runtime().semantic_node(again).properties.get("scroll_y")->as_double() - scrolled) < 1) << "its page where it was";
     };
 
     "a document opened from a search shows the words searched for: scrolled to and selected in it"_test = [] {

@@ -264,14 +264,15 @@ UTest cases{"ui.timeline.dope", [] {
         const auto item = s.node("main/opacity.k1");
         expect(item && item->role == Role::slider && item->name == "Opacity, key 2" && item->description.contains("0.500 s")) << (item ? item->name : "none");
         expect(item && item->bounds && close_to(item->bounds->x + item->bounds->width / 2, 132 + 80, 0.5)) << "where it is drawn";
+        expect(s.h.tree().violations().empty()) << "each fact in its place (spec S-18)";
         a11y::Mirror mirror(s.h.runtime());
         (void)mirror.refresh();
-        expect(mirror.perform({.target = a11y::key_of("main/opacity.k1"), .action = a11y::Action::increment}).exit_code() == std::optional<int>(0));
+        expect(mirror.perform({.target = accesskit::key_of("main/opacity.k1"), .action = accesskit::Action::increment}).exit_code() == std::optional<int>(0));
         expect(close_to(s.at("opacity", 1), 0.5 + 1.0 / 30)) << "a frame on";
-        expect(mirror.perform({.target = a11y::key_of("main/opacity.k1"), .action = a11y::Action::set_value, .number = 1.25}).exit_code() == std::optional<int>(0));
+        expect(mirror.perform({.target = accesskit::key_of("main/opacity.k1"), .action = accesskit::Action::set_value, .number = 1.25}).exit_code() == std::optional<int>(0));
         expect(close_to(s.at("opacity", 1), 1.25)) << "set";
-        const a11y::Node locked = a11y::describe(*s.node("main/bg.k0"));
-        expect(locked.disabled && !locked.has(a11y::Action::increment)) << "read, not stepped";
+        const accesskit::Node locked = accesskit::describe(*s.node("main/bg.k0"));
+        expect(locked.disabled && !locked.has(accesskit::Action::increment)) << "read, not stepped";
         expect(s.act("undo") && s.act("undo") && eq(s.text(), rows().json())) << "each step an entry of the history";
     };
 

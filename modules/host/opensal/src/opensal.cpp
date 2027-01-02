@@ -14,6 +14,7 @@ import mlibs.rhi;
 import openhal.link;
 import openhal.display;
 import osal.client;
+import osal.client.chosen;
 import opensal.surface;
 import opensal.keys;
 
@@ -28,7 +29,7 @@ namespace mod = ::opensal::mod;
 namespace keys = ::opensal::keys;
 using Clock = std::chrono::steady_clock;
 
-constexpr std::string_view kText = "text/plain;charset=utf-8";
+constexpr std::string_view kText = "text/plain;charset=utf-8", kFiles = "text/uri-list";
 constexpr float            kLine = 40;                                       // logical pixels of a wheel's notch, as omui's other hosts
 constexpr auto             kDoubleClick = std::chrono::milliseconds{500};
 constexpr auto             kPatience = std::chrono::seconds{10};             // for the provider's first words of a window
@@ -122,6 +123,35 @@ openas::Effect effect_of(surface::May most) {
     return openas::Effect::read;
 }
 
+// What a person gave, as an application has it: a name, and what it holds. What lies in a directory is opened once it is
+// read or looked into, and not before: there may be more than a program may have open.
+Runtime::ChosenFile chosen_of(osal::client::Chosen file) {
+    using Given = Runtime::ChosenFile;
+    Given::Access access;
+    if (!file.directory()) {
+        access.read = [file] { return file.read(); };
+        access.write = [file](std::string_view bytes) { return file.write(bytes); };
+        return {file.name(), std::move(access)};
+    }
+    access.entries = [file]() -> std::expected<std::vector<Given>, std::string> {
+        const auto within = file.entries();
+        if (!within) return std::unexpected(within.error());
+        std::vector<Given> out;
+        for (const auto& entry : *within) {
+            const auto opened = [file, name = entry.name] { return file.open(name); };
+            Given::Access of;
+            if (entry.directory)
+                of.entries = [opened]() -> std::expected<std::vector<Given>, std::string> {
+                    return opened().and_then([](const osal::client::Chosen& directory) { return chosen_of(directory).entries(); });
+                };
+            else of.read = [opened] { return opened().and_then([](const osal::client::Chosen& one) { return one.read(); }); };
+            out.emplace_back(entry.name, std::move(of));
+        }
+        return out;
+    };
+    return {file.name(), std::move(access)};
+}
+
 class SurfaceWindow;
 
 // ── the provider, and all the windows of this program ──
@@ -179,9 +209,23 @@ private:
     std::uint64_t                           offers_ = 0;
     std::optional<std::string>              mine_;
     surface::Offer                                   theirs_;
+    // What a person is asked to choose, and who waits for it.
+    osal::client::Picks                                 picks_;
+    std::map<std::uint64_t, Runtime::FilesChosen>       choices_;
+    // Files let go over a window: asked for, and put together from the messages they come in.
+    struct {
+        std::uint64_t         number = 0;
+        std::uint32_t         surface = 0;
+        host::Polled::Dropped all;
+    } dropped_;
     // Who waits for what another program copied, and until when.
     std::vector<std::function<void(std::string)>> takes_;
     Clock::time_point                             asked_until_{};
+    // A request of the system's to end the program is a person's who closes each window: the application says whether it goes.
+    std::stop_token                                         end_ = mcpplibs::os::interrupt::token();
+    bool                                                    told_end_ = false;
+    std::stop_callback<std::function<void()>>               asked_{end_, [this] { wake(); }};
+    SurfaceWindow* window_of(std::uint32_t surface) const;
     void given(std::string text) {
         for (const auto& take : std::exchange(takes_, {})) take(text);
     }
@@ -197,7 +241,7 @@ class SurfaceWindow final : public SystemWindow {
 public:
     SurfaceWindow(Surfaces& of, const Opening& opening)
         : of_{of}, framed_{!opening.framework || !of.has(::opensal::part::border)}, resizable_{opening.resizable}, parent_{static_cast<SurfaceWindow*>(opening.parent)},
-          open_{.modal = opening.modal, .bordered = framed_, .title = opening.title, .name = opening.title, .width = pixels(opening.size.width), .height = pixels(opening.size.height)} {
+          open_{.modal = opening.modal, .bordered = framed_, .title = opening.title, .name = opening.app.empty() ? opening.title : opening.app, .width = pixels(opening.size.width), .height = pixels(opening.size.height)} {
         of_.windows_.push_back(this);
         opens();
     }
@@ -244,19 +288,27 @@ public:
         of_.say(surface::Cursor{.surface = surface_->number(), .name = name == "none" ? std::string() : std::string(::opensal::cursor_named(name))});
     }
 
-    // A frame is taken at once, and shown when the provider has shown the one before.
-    bool held_to_refresh() override { return false; }
+    // The provider says when a person saw the last one, at the display's refresh: until then another is not drawn.
+    bool held_to_refresh() override { return true; }
+    bool busy() override {
+        of_.hears();
+        return !by_device_ && surface_->waits() && !surface_->gone() && (surface_->state().flags & is::seen) != 0;
+    }
+    // Drawn into the memory the provider reads, where it takes one now; else kept until it does.
     void present(const mrender::raster::Surface& frame, std::optional<std::span<const mrender::RowSpan>> rows) override {
         if (frame.width() <= 0 || frame.height() <= 0) return;
-        if (sized(frame) || !rows) keeps(frame, {0, height_});
+        if (sized(frame) || !rows) owed_.assign(1, {0, 0, width_, height_});
         else
-            for (const mrender::RowSpan band : *rows) keeps(frame, band);
+            for (const mrender::RowSpan band : *rows) owes(band);
         whole_ = true;
-        shows();
+        if (const auto canvas = takes_one()) return gives(*canvas, [&](const ::opensal::Rect& r) { writes(*canvas, frame, r); });
+        if (pixels_.empty()) keeps(frame, {0, 0, width_, height_});
+        else
+            for (const auto& r : owed_) keeps(frame, r);
     }
     void present_band(const mrender::raster::Surface& frame, mrender::RowSpan band) override {
         sized(frame);
-        keeps(frame, band);
+        if (owes(band)) keeps(frame, owed_.back());
         whole_ = band.bottom >= height_;
         shows();
     }
@@ -267,10 +319,10 @@ public:
     void release_framebuffer() override { by_device_ = true, owed_.clear(); }
     bool take_framebuffer() override { return by_device_ = false, true; }
     std::expected<mrender::raster::Surface, std::string> read_back() override {
-        if (pixels_.empty()) return std::unexpected("nothing shown yet");
+        if (pixels_.empty() && !shown_) return std::unexpected("nothing shown yet");
         mrender::raster::Surface out(width_, height_);
         for (int y = 0; y < height_; ++y)
-            std::ranges::transform(std::span(pixels_).subspan(static_cast<std::size_t>(y) * static_cast<std::size_t>(width_), static_cast<std::size_t>(width_)), out.row(y), [](std::uint32_t p) {
+            std::transform(row(y), row(y) + width_, out.row(y), [](std::uint32_t p) {
                 return mrender::raster::Rgba8{static_cast<std::uint8_t>(p >> 16), static_cast<std::uint8_t>(p >> 8), static_cast<std::uint8_t>(p), static_cast<std::uint8_t>(p >> 24)};
             });
         return out;
@@ -280,6 +332,20 @@ public:
         protocol_ = std::string(protocol), readers_ = std::move(came);
         speaks();
         return of_.has(::opensal::part::subject);
+    }
+
+    // The person chooses in what the provider shows; what comes of it is names, and what the files hold.
+    bool choose_files(const Runtime::FileChoice& choice, Runtime::FilesChosen chosen) override {
+        using Kind = Runtime::FileChoice::Kind;
+        surface::Pick pick{.surface = surface_->number(), .act = of_.act_, .title = choice.title, .name = choice.name};
+        pick.what = choice.kind == Kind::save ? surface::What::save : choice.kind == Kind::folder ? surface::What::directory : choice.many ? surface::What::files : surface::What::file;
+        for (const Runtime::FileFilter& filter : choice.filters)
+            for (const auto part : std::views::split(filter.pattern, ';'))
+                if (const std::string_view ending(part.begin(), part.end()); !ending.empty() && ending != "*") pick.endings.emplace_back(ending);
+        const auto number = of_.to_ ? of_.picks_.ask(*of_.to_, std::move(pick)) : 0;
+        if (number == 0) return false;
+        of_.choices_.emplace(number, std::move(chosen));
+        return true;
     }
 
     void synthesize(std::span<const InputEvent> events) override;
@@ -293,6 +359,13 @@ private:
         if (opened_) open_.width = std::max(1u, pixels(logical_size().width)), open_.height = std::max(1u, pixels(logical_size().height));
         surface::Open open = open_;
         open.of = parent_ && parent_->surface_ ? parent_->surface_->number() : 0;
+        // The picture lies in memory of the one before.
+        if (pixels_.empty() && shown_) {
+            std::vector<std::uint32_t> had;
+            for (int y = 0; y < height_; ++y) had.insert(had.end(), row(y), row(y) + width_);
+            pixels_ = std::move(had);
+        }
+        shown_.reset();
         surface_ = std::make_unique<osal::client::Window>(of_.to_, open);
         if (!resizable_) of_.say(surface::Limits{surface_->number(), open.width, open.height, open.width, open.height});
         if (!std::exchange(opened_, false)) return;
@@ -308,39 +381,63 @@ private:
     }
     static std::uint32_t pixels(float logical) { return static_cast<std::uint32_t>(std::max(0.0f, std::round(logical))); }
     void becomes(surface::As as) { of_.say(surface::Become{surface_->number(), as, of_.act_}); }
-    // The picture is kept in the frame's size. Another size is another picture: what was owed of the one before is not its.
+    // Another size is another picture: what was owed of the one before is not its.
     bool sized(const mrender::raster::Surface& frame) {
         if (width_ == frame.width() && height_ == frame.height()) return false;
-        width_ = frame.width(), height_ = frame.height(), whole_ = false, owed_.clear();
-        pixels_.assign(static_cast<std::size_t>(width_) * static_cast<std::size_t>(height_), 0);
+        width_ = frame.width(), height_ = frame.height(), whole_ = false, owed_.clear(), pixels_.clear(), shown_.reset();
         return true;
     }
-    void keeps(const mrender::raster::Surface& frame, mrender::RowSpan band) {
+    bool owes(mrender::RowSpan band) {
         const int top = std::clamp(band.top, 0, height_), bottom = std::clamp(band.bottom, top, height_);
-        if (bottom <= top) return;
-        for (int y = top; y < bottom; ++y)
-            std::transform(frame.row(y), frame.row(y) + width_, pixels_.begin() + static_cast<std::ptrdiff_t>(y) * width_, [](const mrender::raster::Rgba8& p) {
-                return std::uint32_t{p.a} << 24 | std::uint32_t{p.r} << 16 | std::uint32_t{p.g} << 8 | std::uint32_t{p.b};
-            });
-        owed_.push_back({0, top, width_, bottom - top});
+        if (bottom > top) owed_.push_back({0, top, width_, bottom - top});
+        return bottom > top;
     }
-    // What was drawn and is not shown yet, where one can be now. One drawn for another size than the window has by now is
-    // not: the next is on its way.
-    void shows() {
-        if (by_device_ || owed_.empty() || !whole_ || !surface_->ready()) return;
-        if (surface_->state().wide != static_cast<std::uint32_t>(width_) || surface_->state().high != static_cast<std::uint32_t>(height_)) return;
-        const auto canvas = surface_->next();
-        if (!canvas) return;
-        const auto copies = [&](const ::opensal::Rect& r) {
-            for (int y = r.y; y < r.y + r.height; ++y)
-                std::copy_n(pixels_.begin() + static_cast<std::ptrdiff_t>(y) * width_ + r.x, r.width, canvas->row(static_cast<std::uint32_t>(y)) + r.x);
-        };
-        // What is owed anew holds of what was missed as well: it is not copied twice.
-        const auto within = [](const ::opensal::Rect& r, const ::opensal::Rect& of) { return r.x >= of.x && r.y >= of.y && r.x + r.width <= of.x + of.width && r.y + r.height <= of.y + of.height; };
-        for (const auto& r : canvas->stale)
-            if (std::ranges::none_of(owed_, [&](const auto& each) { return within(r, each); })) copies(r);
-        for (const auto& r : owed_) copies(r);
+    // Red, green, blue, opacity as the provider has them: blue first. Of whole words, which a processor turns many at a time.
+    static std::uint32_t pixel(const mrender::raster::Rgba8& p) {
+        const auto word = std::bit_cast<std::uint32_t>(p);
+        static_assert(std::endian::native == std::endian::little);
+        return (word & 0xff00ff00u) | (word & 0xffu) << 16 | (word >> 16 & 0xffu);
+    }
+    static void writes(const osal::client::Canvas& canvas, const mrender::raster::Surface& frame, const ::opensal::Rect& r) {
+        for (int y = r.y; y < r.y + r.height; ++y) std::transform(frame.row(y) + r.x, frame.row(y) + r.x + r.width, canvas.row(static_cast<std::uint32_t>(y)) + r.x, pixel);
+    }
+    void keeps(const mrender::raster::Surface& frame, const ::opensal::Rect& r) {
+        pixels_.resize(static_cast<std::size_t>(width_) * static_cast<std::size_t>(height_));
+        for (int y = r.y; y < r.y + r.height; ++y)
+            std::transform(frame.row(y) + r.x, frame.row(y) + r.x + r.width, pixels_.begin() + static_cast<std::ptrdiff_t>(y) * width_ + r.x, pixel);
+    }
+    // A row of the picture as it was presented last: what is kept, else what the provider has.
+    const std::uint32_t* row(int y) const { return pixels_.empty() ? shown_->row(static_cast<std::uint32_t>(y)) : pixels_.data() + static_cast<std::ptrdiff_t>(y) * width_; }
+    // The memory to draw the next one into, where one can be shown now. One drawn for another size than the window has by now
+    // cannot: the next is on its way.
+    std::optional<osal::client::Canvas> takes_one() {
+        if (by_device_ || owed_.empty() || !whole_ || !surface_->ready()) return std::nullopt;
+        if (surface_->state().wide != static_cast<std::uint32_t>(width_) || surface_->state().high != static_cast<std::uint32_t>(height_)) return std::nullopt;
+        return surface_->next();
+    }
+    // What the canvas lacks and what is owed, each row written once (both are of whole rows); and it is shown.
+    void gives(const osal::client::Canvas& canvas, auto writes) {
+        std::vector<mrender::RowSpan> rows;
+        for (const auto& r : canvas.stale) rows.push_back({r.y, r.y + r.height});
+        for (const auto& r : owed_) rows.push_back({r.y, r.y + r.height});
+        std::ranges::sort(rows, {}, &mrender::RowSpan::top);
+        for (std::size_t i = 0; i < rows.size();) {
+            auto band = rows[i++];
+            while (i < rows.size() && rows[i].top <= band.bottom) band.bottom = std::max(band.bottom, rows[i++].bottom);
+            writes(::opensal::Rect{0, band.top, width_, band.bottom - band.top});
+        }
         surface_->show(std::exchange(owed_, {}));
+        shown_ = canvas;
+        std::vector<std::uint32_t>{}.swap(pixels_);    // as large as the window: kept no longer than it is needed
+    }
+    // What was kept, where it can be shown now.
+    void shows() {
+        if (pixels_.empty()) return;
+        if (const auto canvas = takes_one())
+            gives(*canvas, [&](const ::opensal::Rect& r) {
+                for (int y = r.y; y < r.y + r.height; ++y)
+                    std::copy_n(pixels_.begin() + static_cast<std::ptrdiff_t>(y) * width_ + r.x, r.width, canvas->row(static_cast<std::uint32_t>(y)) + r.x);
+            });
     }
     void tells_parts() {
         if (framed_) return;
@@ -383,8 +480,10 @@ private:
     surface::State        stood_;                                            // as it was told last
     bool                  told_end_ = false;                                 // that nothing shows it any more
     bool                  opened_ = false;                                   // the provider has said how it is
-    // The picture as it was presented last: blue, green, red, opacity.
-    std::vector<std::uint32_t>   pixels_;
+    // The picture as it was presented last, blue, green, red, opacity: kept here until the provider takes it, and then in
+    // the memory it was given.
+    std::vector<std::uint32_t>          pixels_;
+    std::optional<osal::client::Canvas> shown_;
     int                          width_ = 0, height_ = 0;
     bool                         whole_ = false;
     std::vector<::opensal::Rect> owed_;
@@ -535,6 +634,11 @@ void SurfaceWindow::synthesize(std::span<const InputEvent> events) {
 
 // ── the provider ──
 
+SurfaceWindow* Surfaces::window_of(std::uint32_t surface) const {
+    const auto window = std::ranges::find_if(windows_, [&](const SurfaceWindow* each) { return each->surface_ && each->surface_->number() == surface; });
+    return window == windows_.end() ? nullptr : *window;
+}
+
 std::expected<void, std::string> Surfaces::start(std::string_view) {
     if (to_ && !to_->over()) return {};
     const auto rings = [this] {
@@ -548,6 +652,9 @@ std::expected<void, std::string> Surfaces::start(std::string_view) {
     if (!met) return std::unexpected(met.error());
     to_ = *std::move(met);
     theirs_ = {}, mine_.reset(), ended_ = false, typed_to_ = 0, act_ = 0;
+    // What a provider that is gone was asked for is not chosen any more.
+    picks_ = {}, dropped_ = {};
+    for (auto& [number, chosen] : std::exchange(choices_, {})) chosen({});
     return {};
 }
 
@@ -608,6 +715,12 @@ void Surfaces::hears(const surface::Message& message, std::span<link::Held> hand
         for (SurfaceWindow* window : windows_) window->polled_.appearance = true;
     } else if (const auto* offer = std::get_if<surface::Offer>(&message)) {
         if (offer->place == surface::Place::clipboard) theirs_ = *offer, mine_.reset();
+        else if (SurfaceWindow* const window = window_of(offer->surface)) {
+            // Files alone are taken: what else a person drags is not for a window as a whole.
+            const bool files = std::ranges::contains(offer->types, kFiles);
+            if (!offer->dropped || !files) window->event(FileDropEvent{.kind = files ? FileDropEvent::Kind::over : FileDropEvent::Kind::leave, .position = place_of(offer->x, offer->y), .files = {}});
+            else dropped_ = {offer->number, offer->surface, {place_of(offer->x, offer->y), {}}}, say(surface::Ask{offer->number, std::string(kFiles), offer->act});
+        }
     } else if (const auto* ask = std::get_if<surface::Ask>(&message)) {
         const bool there = mine_ && ask->number == offers_ && ask->type == kText;
         osal::client::give(*to_, *ask, there ? std::optional(std::as_bytes(std::span(*mine_))) : std::nullopt);
@@ -616,6 +729,22 @@ void Surfaces::hears(const surface::Message& message, std::span<link::Held> hand
         const auto window = std::ranges::find_if(windows_, [&](const SurfaceWindow* each) { return each->readers_ && each->protocol_ == reader->protocol; });
         if (window != windows_.end() && !handles.empty())
             (*window)->readers_({.actor = reader->who, .most = effect_of(reader->most)}, std::make_unique<ReaderWire>(handles.front().release().h));
+    } else if (const auto* files = std::get_if<surface::Files>(&message)) {
+        if (auto answer = picks_.hear(*files, handles))
+            if (auto asked = choices_.extract(answer->number)) {
+                std::vector<Runtime::ChosenFile> all;
+                for (auto& file : answer->files) all.push_back(chosen_of(std::move(file)));
+                asked.mapped()(std::move(all));
+            }
+        if (dropped_.number != 0 && files->number == dropped_.number) {
+            for (auto&& [name, held] : std::views::zip(files->names, handles)) dropped_.all.files.push_back(chosen_of({name, std::move(held)}));
+            if (files->more) return;
+            if (SurfaceWindow* const window = window_of(dropped_.surface)) {
+                if (dropped_.all.files.empty()) window->event(FileDropEvent{.kind = FileDropEvent::Kind::leave, .position = dropped_.all.position, .files = {}});
+                else window->polled_.dropped.push_back(std::move(dropped_.all));
+            }
+            dropped_ = {};
+        }
     } else if (const auto* give = std::get_if<surface::Give>(&message)) {
         const auto bytes = osal::client::content(*give, handles);
         given(bytes ? std::string(reinterpret_cast<const char*>(bytes->data()), bytes->size()) : std::string());
@@ -635,7 +764,7 @@ std::vector<Polled> Surfaces::poll(std::span<SystemWindow* const> windows, bool 
     const auto waiting = [&] {
         return std::ranges::any_of(windows, [](SystemWindow* each) {
             const Polled& polled = static_cast<SurfaceWindow*>(each)->polled_;
-            return !polled.events.empty() || polled.quit || polled.state || polled.shown || polled.appearance;
+            return !polled.events.empty() || polled.quit || polled.state || polled.shown || polled.appearance || !polled.dropped.empty();
         });
     };
     // While the provider is gone it is looked for again and again.
@@ -645,6 +774,8 @@ std::vector<Polled> Surfaces::poll(std::span<SystemWindow* const> windows, bool 
     if (wait && !waiting() && waits(until)) hears();
     // One that does not give what it copied has given nothing.
     if (!takes_.empty() && Clock::now() >= asked_until_) given({});
+    if (end_.stop_requested() && !std::exchange(told_end_, true))
+        for (SystemWindow* window : windows) static_cast<SurfaceWindow*>(window)->polled_.quit = true, static_cast<SurfaceWindow*>(window)->event(CloseRequestEvent{});
     std::vector<Polled> out;
     for (SystemWindow* window : windows) out.push_back(static_cast<SurfaceWindow*>(window)->takes());
     return out;

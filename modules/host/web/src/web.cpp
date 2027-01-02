@@ -70,6 +70,19 @@ bool same(const std::optional<Rect>& a, const std::optional<Rect>& b) {
 // events are: one page a program.
 int files_asked = 0;
 std::map<int, std::function<void(std::expected<std::string, std::string>)>> files_awaited;
+std::map<int, Runtime::FilesChosen> choices_awaited;
+
+// What a browser's chooser shows: ".png,.jpg"; empty: any.
+std::string accepted(const std::vector<Runtime::FileFilter>& filters) {
+    std::string all;
+    for (const auto& filter : filters)
+        for (const auto part : std::views::split(filter.pattern, ';')) {
+            const std::string_view extension(part);
+            if (extension.empty() || extension == "*") return {};
+            all += std::format("{}.{}", all.empty() ? "" : ",", extension);
+        }
+    return all;
+}
 
 // A request a page without agents was sent (WebOptions::agents none): answered that nothing serves it.
 void unserved(std::string_view line, const std::function<void(std::string_view)>& reply) {
@@ -183,6 +196,25 @@ struct Web::Impl {
         if (page::exists()) {
             Runtime::NativeSurfaces surfaces = runtime->native_surfaces();
             surfaces.play_recording = [](std::string_view url, double at, double rate) { return page::play_recording(url, at, rate); };
+            // The browser's own chooser. What is saved is given to the person as a download, which their browser puts where
+            // they have it; a folder is not a page's to have.
+            surfaces.choose_files = [this](const Runtime::FileChoice& choice, Runtime::FilesChosen chosen) {
+                if (choice.kind == Runtime::FileChoice::Kind::folder) return false;
+                if (choice.kind == Runtime::FileChoice::Kind::save) {
+                    const std::string name = choice.name.empty() ? "file" : choice.name;
+                    const auto given = [this, name](std::string_view bytes) -> std::expected<void, std::string> {
+                        if (!runtime->offer_file({name, "application/octet-stream", std::string(bytes)})) return std::unexpected(std::format("{} could not be given to the person", name));
+                        return {};
+                    };
+                    std::vector<Runtime::ChosenFile> one;
+                    one.emplace_back(name, Runtime::ChosenFile::Access{.read = {}, .write = given, .entries = {}});
+                    return chosen(std::move(one)), true;
+                }
+                const int number = ++files_asked;
+                if (!page::choose_files(accepted(choice.filters), choice.many, number)) return false;
+                choices_awaited.emplace(number, std::move(chosen));
+                return true;
+            };
             runtime->set_native_surfaces(std::move(surfaces));
         }
         runtime->set_file_offer([](const Runtime::OfferedFile& file) { return page::offer_file(file.name, file.type, file.bytes); });
@@ -282,6 +314,13 @@ struct Web::Impl {
                 if (y != 0) done(text);
                 else done(std::unexpected(text));
             }
+            return;
+        }
+        if (kind == page::Request::Kind::chosen) {
+            const auto awaited = choices_awaited.extract(x);
+            std::vector<Runtime::ChosenFile> files;
+            for (auto& [name, bytes] : page::chosen(x)) files.emplace_back(std::move(name), Runtime::ChosenFile::Access{.read = [held = std::move(bytes)] { return held; }, .write = {}, .entries = {}});
+            if (awaited) awaited.mapped()(std::move(files));
             return;
         }
         if (kind == page::Request::Kind::media) {

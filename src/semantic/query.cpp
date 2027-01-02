@@ -21,12 +21,10 @@ bool is_interactive(const spec::SemanticNode& n) {
     return std::ranges::any_of(n.actions, [](const spec::ActionDesc& a) { return a.effect != Effect::read; });
 }
 
-// A wanted value against a node's: a number is its value however it was written (JSON's 80 is a slider's
-// 80.0), and is a range's ({value, min, max, step}) value now; anything else, as it is.
+// A wanted value against a node's: a number is its value however it was written (JSON's 80 is a slider's 80.0);
+// anything else, as it is.
 bool same_value(const Value& has, const Value& wanted) {
-    if (!wanted.is_number()) return has == wanted;
-    const Value* now = has.is_number() ? &has : has.map() ? has.get("value") : nullptr;
-    return now && now->is_number() && now->as_double() == wanted.as_double();
+    return wanted.is_number() ? has.is_number() && has.as_double() == wanted.as_double() : has == wanted;
 }
 
 std::expected<std::vector<State>, QueryFailure> states_of(const Value& v, std::string_view field) {
@@ -157,9 +155,10 @@ std::expected<Condition, QueryFailure> Condition::parse(const Value& v) {
             c.query = std::move(*q);
         } else if (k == "absent") c.absent = x.as_bool();
         else if (k == "settled") c.settled = x.as_bool();
-        else if (k != "timeout") return std::unexpected(QueryFailure{QueryError::unknown_field, std::format("a condition has no field `{}` (q, absent, settled, timeout)", k), k});
+        else if (k == "changed") c.changed = x.as_bool();
+        else if (k != "timeout") return std::unexpected(QueryFailure{QueryError::unknown_field, std::format("a condition has no field `{}` (q, absent, settled, changed, timeout)", k), k});
     }
-    if (!c.query && !c.settled) return std::unexpected(QueryFailure{QueryError::nothing_to_wait_for, "a condition needs `q` or `settled`"});
+    if (!c.query && !c.settled && !c.changed) return std::unexpected(QueryFailure{QueryError::nothing_to_wait_for, "a condition needs `q`, `settled` or `changed`"});
     return c;
 }
 

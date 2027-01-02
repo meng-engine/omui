@@ -33,7 +33,8 @@ sources = ["src/*.cppm"]
 sources = ["src/native/accesskit/*.cppm", "src/native/accesskit/*.cpp"]
 
 [target.'cfg(any(all(os = "linux", arch = "x86_64"), all(os = "macos", arch = "aarch64"), all(os = "windows", arch = "x86_64")))'.dependencies]
-mcpplibs.mwrap.accesskit = "0.23.1"
+mcpplibs.mwrap.accesskit   = "0.23.1"
+openlifa.openmui-accesskit = { git = "https://github.com/openlifa/openmui", rev = "ea1f2976bf20db80dfa262e986e915258932df02" }  # a node as AccessKit's structure, and what is asked back
 
 # The service of each: AT-SPI, NSAccessibility, UI Automation.
 [target.'cfg(all(os = "linux", arch = "x86_64"))'.build]
@@ -51,8 +52,8 @@ sources = ["src/native/none/*.cpp"]
 [dependencies]
 omui.accessibility = { path = ".." }
 omui.core = { path = "../../../.", default-features = false, features = ["view"] }
-mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "a41a60505eea6bf278fd30af7b561f7cfa485452" }  # mlibs.error, mlibs.trace
+mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "6505c50b3659e0af5c30c224b13ef493eed41cbd" }  # mlibs.error, mlibs.trace
 
 [dev-dependencies]
-mlibs.text.harfbuzz = { git = "https://github.com/meng-engine/mlibs", rev = "a41a60505eea6bf278fd30af7b561f7cfa485452" }  # the shaper its tests draw text with (mlibs.text's slot)
+mlibs.text.harfbuzz = { git = "https://github.com/meng-engine/mlibs", rev = "6505c50b3659e0af5c30c224b13ef493eed41cbd" }  # the shaper its tests draw text with (mlibs.text's slot)
 mcpplibs.mtest = "0.11.7"

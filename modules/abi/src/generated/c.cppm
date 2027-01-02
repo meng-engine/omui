@@ -12,8 +12,8 @@ import std;
 export namespace omui::abi {
 
 inline constexpr std::uint32_t OMUI_SPEC_VERSION_MAJOR = 0;
-inline constexpr std::uint32_t OMUI_SPEC_VERSION_MINOR = 6;
-inline constexpr std::uint32_t OMUI_SPEC_VERSION = (0 << 16) | 6;
+inline constexpr std::uint32_t OMUI_SPEC_VERSION_MINOR = 7;
+inline constexpr std::uint32_t OMUI_SPEC_VERSION = (0 << 16) | 7;
 
 struct OmuiRuntime_T;
 using OmuiRuntime = OmuiRuntime_T*;

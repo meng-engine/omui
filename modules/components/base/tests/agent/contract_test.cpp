@@ -157,7 +157,7 @@ static UTest cases{"agent.interface-subject", [] {
         for (std::size_t index = 0; index < first["steps"].size(); ++index) expect(eq(ask(session, first["steps"][index].dump()).exit_code(), std::int64_t{0}));
         expect(eq(shown.exported, 1));
         const auto dark = ask(session, R"({"op":"ui.snapshot","root":"main/dark","depth":0})");
-        expect(dark.data()["nodes"][0]["value"].dump() == "true") << dark.data().dump();
+        expect(dark.data()["nodes"][0]["state"].dump().contains("\"checked\"")) << dark.data().dump();
     };
 
     "at an application's endpoint the kernel's own requests are reached: `log`, `find` in words, `help` — and the protocol's `find` is still its own"_test = [] {

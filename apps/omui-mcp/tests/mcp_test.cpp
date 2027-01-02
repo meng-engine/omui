@@ -498,7 +498,7 @@ UTest cases{"mcp", [] {
                 call(12, "ui_transaction", Value{}.set("steps", Value(Value::List{Value{}.set("node", "prefs/volume").set("action", "set_value").set("args", Value{}.set("value", 90.0))}))
                                               .set("expect", Value(Value::List{Value{}.set("q", Value{}.set("id", "prefs/volume").set("value", 95.0))})))};
         serve(notes.h, server, c);
-        expect(!c.error(2) && c.text(2).contains("it would run (reversible); value false → true; it can be undone")) << c.text(2);
+        expect(!c.error(2) && c.text(2).contains("it would run (reversible); checked false → true; it can be undone")) << c.text(2);
         expect(!c.error(3)) << c.text(3);
         expect(!c.error(4) && c.text(4).contains("it would undo toggle on 'prefs/pinned'")) << c.text(4);
         expect(!c.error(5) && c.text(5).starts_with("undone: toggle on 'prefs/pinned'")) << c.text(5);

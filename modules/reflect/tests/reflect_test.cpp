@@ -66,7 +66,7 @@ UTest cases{"reflect", [] {
         expect(eq(h.tree().node("main/display_name")->name, std::string("Display name")));
         expect(eq(h.tree().node("main/dark")->name, std::string("Dark appearance")));
         expect(!h.tree().node("main/token")) << "hidden";
-        const Value* max = h.tree().node("main/audio/volume")->value.get("max");
+        const Value* max = h.tree().node("main/audio/volume")->properties.get("max");
         expect(max && max->as_double() == 11) << "the range annotation";
     };
 

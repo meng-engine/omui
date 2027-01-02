@@ -260,11 +260,12 @@ UTest cases{"ui.graph", [] {
         expect(e.act("main/node.hover", "move_to", Value{}.set("x", 300).set("y", 40)) && e.model_node("hover").at == graph::Vec{300, 40});
         expect(e.act("main/edge.e1", "rename", Value{}.set("label", "hovered")) && e.editor().model().edge("e1")->label == "hovered");
         expect(e.act("main/node.idle", "connect", Value{}.set("to", "split")));
+        expect(e.h.tree().violations().empty()) << "each fact in its place (spec S-18)";
         a11y::Mirror mirror(e.h.runtime());
         const auto tree = mirror.refresh();
-        const a11y::Node* split = nullptr;
-        for (const a11y::Node& n : tree.nodes)
-            if (n.key == a11y::key_of("main/node.split")) split = &n;
+        const accesskit::Node* split = nullptr;
+        for (const accesskit::Node& n : tree.nodes)
+            if (n.key == accesskit::key_of("main/node.split")) split = &n;
         expect(split != nullptr && split->label == "split") << "the node in the tree it serves";
     };
 

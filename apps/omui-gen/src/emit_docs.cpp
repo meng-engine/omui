@@ -29,15 +29,21 @@ std::string emit_docs(const Registry& reg) {
         "The machine-readable tables of the specification. Enumerators are append-only; their order is their value.\n\n",
         reg.spec);
 
-    out += "## Roles\n\n| # | Role | Interactive | ARIA | AccessKit | Meaning |\n|---|---|---|---|---|---|\n";
+    out += "## Roles\n\n`Says too`: a state such a node is said to be without; that its value is a number; that a change of it is said by itself.\n\n"
+           "| # | Role | Interactive | ARIA | AccessKit | Says too | Meaning |\n|---|---|---|---|---|---|---|\n";
     for (std::size_t i = 0; i < reg.roles.size(); ++i) {
         const Role& r = reg.roles[i];
-        out += std::format("| {} | `{}` | {} | {} | {} | {} |\n", i, r.name, r.interactive ? "yes" : "", r.aria, r.accesskit, cell(r.doc));
+        std::string too = r.tells;
+        for (const std::string& more : {r.number ? std::string("number") : std::string(), r.live})
+            if (!more.empty()) too += (too.empty() ? "" : ", ") + more;
+        out += std::format("| {} | `{}` | {} | {} | {} | {} | {} |\n", i, r.name, r.interactive ? "yes" : "", r.aria, r.accesskit, too, cell(r.doc));
     }
 
-    out += "\n## States\n\n| Bit | State | Meaning |\n|---|---|---|\n";
+    // What has no word in one of the two says why, after its meaning.
+    const auto meaning = [](const std::string& doc, const std::string& why) { return cell(why.empty() ? doc : std::format("{} (`-`: {}.)", doc, why)); };
+    out += "\n## States\n\n| Bit | State | ARIA | AccessKit | Meaning |\n|---|---|---|---|---|\n";
     for (std::size_t i = 0; i < reg.states.size(); ++i)
-        out += std::format("| {} | `{}` | {} |\n", i, reg.states[i].name, cell(reg.states[i].doc));
+        out += std::format("| {} | `{}` | {} | {} | {} |\n", i, reg.states[i].name, reg.states[i].aria, reg.states[i].accesskit, meaning(reg.states[i].doc, reg.states[i].why));
 
     out += "\n## Effects\n\n| Effect | Tier | Needs an answer | Meaning |\n|---|---|---|---|\n";
     for (const Effect& e : reg.effects)
@@ -46,21 +52,21 @@ std::string emit_docs(const Registry& reg) {
     out += "\n## Origins\n\n| Origin | Meaning |\n|---|---|\n";
     for (const Origin& o : reg.origins) out += std::format("| `{}` | {} |\n", o.name, cell(o.doc));
 
-    out += "\n## Node properties\n\n| Property | Type | Roles | Meaning |\n|---|---|---|---|\n";
+    out += "\n## Node properties\n\n| Property | Type | Roles | ARIA | AccessKit | Meaning |\n|---|---|---|---|---|---|\n";
     for (const NodeProperty& p : reg.node_properties) {
         std::string type = p.type, roles;
         for (std::size_t i = 0; i < p.values.size(); ++i) type += std::format("{}`{}`", i ? ", " : ": ", p.values[i]);
         for (std::size_t i = 0; i < p.roles.size(); ++i) roles += std::format("{}`{}`", i ? ", " : "", p.roles[i]);
-        out += std::format("| `{}` | {} | {} | {} |\n", p.name, cell(type), roles.empty() ? "any" : roles, cell(p.doc));
+        out += std::format("| `{}` | {} | {} | {} | {} | {} |\n", p.name, type.contains('<') ? std::format("`{}`", type) : cell(type), roles.empty() ? "any" : roles, p.aria, p.accesskit, meaning(p.doc, p.why));
     }
 
     out += "\n## Marks\n\n| # | Mark | ARIA | A child node's place | Meaning |\n|---|---|---|---|---|\n";
     for (std::size_t i = 0; i < reg.marks.size(); ++i)
         out += std::format("| {} | `{}` | {} | {} | {} |\n", i, reg.marks[i].name, reg.marks[i].aria, reg.marks[i].node ? "yes" : "", cell(reg.marks[i].doc));
 
-    out += "\n## Actions\n\n| Action | Default effect | Arguments | Meaning |\n|---|---|---|---|\n";
+    out += "\n## Actions\n\n| Action | Default effect | Arguments | AccessKit | Meaning |\n|---|---|---|---|---|\n";
     for (const Action& a : reg.actions)
-        out += std::format("| `{}` | `{}` | {} | {} |\n", a.name, a.effect, args_text(a.args), cell(a.doc));
+        out += std::format("| `{}` | `{}` | {} | {} | {} |\n", a.name, a.effect, args_text(a.args), a.accesskit, meaning(a.doc, a.why));
 
     out += "\n## Extensions\n\n| Extension | Version | Requires | Meaning |\n|---|---|---|---|\n";
     for (const Extension& e : reg.extensions) {

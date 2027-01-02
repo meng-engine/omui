@@ -109,6 +109,9 @@ bool may_draw_on_device(const DesktopOptions& o) {
 
 }  // namespace
 
+// The longest a frame is waited for that is never said to have been seen.
+constexpr std::chrono::milliseconds kUnseen{100};
+
 struct DesktopWindow::Impl final : WindowHost {
     Desktop::Impl*                           host = nullptr;
     WindowId                                 id = 0;
@@ -180,6 +183,7 @@ struct DesktopWindow::Impl final : WindowHost {
     bool                                     handed_back = false;  // handed back, and not begun again since
     std::uint64_t                            kept_for = 0;     // the picture the CPU was too slow to take over
     bool                                     resend = false;   // the framebuffer is not whole: sent again at the next turn
+    bool                                     owes_show = false;  // what is to be seen waits for the frame before it (host::SystemWindow::busy)
     // A window being resized is shown through its own framebuffer, the device drawing and its frame read back: a
     // swapchain is made anew at every new size, 16–460 ms of the loop each, measured under X11. Claimed again at rest.
     std::chrono::steady_clock::time_point    resized_at{};        // the last new size
@@ -745,8 +749,13 @@ struct DesktopWindow::Impl final : WindowHost {
             show_gpu(list, h, scale, w, hgt);
             return;
         }
+        owes_show = false;
         if (h == shown && frame.width() == w && frame.height() == hgt) {
             if (std::exchange(resend, false)) window->present(frame);
+            return;
+        }
+        if (window->busy()) {
+            owes_show = true;
             return;
         }
         resend = false;
@@ -1132,6 +1141,7 @@ std::expected<void, ViewFailure> DesktopWindow::open() {
     d.framework = d.options.frame == DesktopOptions::Frame::framework;
     const bool clear = see_through(d.options);
     host::Opening wo{.title = d.options.title,
+                               .app = d.options.app,
                                .size = d.options.size,
                                .position = d.options.position,
                                .resizable = d.options.resizable,
@@ -1371,6 +1381,10 @@ void DesktopWindow::synthesize(std::span<const InputEvent> events) {
 std::expected<mrender::raster::Surface, ViewFailure> DesktopWindow::window_pixels() {
     if (!impl_->window) return std::unexpected(ViewFailure{ViewError::not_open});
     if (impl_->gpu) return impl_->pixels();  // the frame the swapchain was given, exactly
+    // What waits for the frame before it is a part of what the window shows now.
+    for (const auto until = std::chrono::steady_clock::now() + 2 * kUnseen; impl_->owes_show && impl_->window->busy() && std::chrono::steady_clock::now() < until;)
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    if (impl_->owes_show) impl_->show();
     auto read = impl_->window->read_back();
     if (!read) return std::unexpected(ViewFailure{ViewError::capture_failed, std::move(read.error())});
     return std::move(*read);
@@ -1426,6 +1440,12 @@ Plan plan_of(DesktopWindow::Impl& d, bool wait) {
         sleep = false;
         timeout.reset();
     }
+    // A frame on its way is waited for, and what comes after it is drawn as soon as it was seen. One that is never said to
+    // have been seen does not hold the program.
+    if (wait && !d.gpu && (!sleep || d.owes_show)) {
+        sleep = d.window->busy();
+        if (sleep) timeout = std::min(timeout.value_or(kUnseen), kUnseen);
+    }
     // A device that was ready while input came waits for the next rest (UI9): a wait for an event alone would not
     // come back to take it, so the loop looks again soon.
     if (sleep && d.taking_over && d.ready_at) timeout = std::min(timeout.value_or(std::chrono::milliseconds(50)), std::chrono::milliseconds(50));
@@ -1470,6 +1490,12 @@ void turn(DesktopWindow::Impl& d, host::Polled& polled, bool was_idle, const Pla
         polled.quit = false;
         d.begin_close();
     }
+    for (auto& [position, files] : polled.dropped) {
+        FileDropEvent drop{.kind = FileDropEvent::Kind::drop, .position = position, .files = {}};
+        for (auto& file : files) drop.files.push_back(d.runtime->give_file(std::move(file)));
+        polled.events.push_back(std::move(drop));
+    }
+    polled.dropped.clear();
     if (d.closed_at) {
         // Closed: the application takes no more input.
         polled.events.clear();
@@ -1499,7 +1525,7 @@ void turn(DesktopWindow::Impl& d, host::Polled& polled, bool was_idle, const Pla
     // that is the only window, or stepped by hand, or served to assistive technology, runs one each turn.
     const bool due = d.runtime->next_timer() && *d.runtime->next_timer() <= d.runtime->now();
     if (!always && !rested && !polled.events.size() && !d.closed_at && !d.mirror && !given && !owed && !served && !due && d.idle && d.frames_shown > 0 &&
-        d.runtime->queue().approximate_size() == 0 && !d.runtime->owes_frame())
+        d.runtime->queue().approximate_size() == 0 && !d.runtime->owes_frame() && !d.owes_show)
         return;
     d.finish_endings(false);
     d.reload_effects();

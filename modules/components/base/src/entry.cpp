@@ -121,7 +121,10 @@ bool ChoicePopup::on_event(EventContext& ctx, const InputEvent& e) {
     return true;
 }
 
-void ChoicePopup::semantics(SemanticsContext&, spec::SemanticNode& node) const { node.actions.push_back({"dismiss", Effect::reversible, {}, {}, {}}); }
+void ChoicePopup::semantics(SemanticsContext&, spec::SemanticNode& node) const {
+    if (node.name.empty()) node.name = services_->get(services_->parent(node_), "label").as_string();  // its holder's
+    node.actions.push_back({"dismiss", Effect::reversible, {}, {}, {}});
+}
 
 ActResult ChoicePopup::act(ActContext&, std::string_view action) {
     if (action != "dismiss") return ActResult::fail(std::format("the popup has no action '{}'", action));
@@ -465,7 +468,7 @@ ActResult TagInput::set_tags(ActContext&, const Value& tags) {
 
 void TagInput::semantics(SemanticsContext&, spec::SemanticNode& node) const {
     if (node.name.empty()) node.name = props.label;
-    node.value = Value{}.set("tags", list_of(props.tags));
+    node.value = list_of(props.tags);
 }
 
 }  // namespace omui

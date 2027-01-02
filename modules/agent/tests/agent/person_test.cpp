@@ -245,6 +245,31 @@ static UTest cases{"agent.person", [] {
             << (timed.empty() ? std::string() : timed[0].json());
     };
 
+    "`wait` with `changed` answers once the tree is not as it was told, and draws nothing meanwhile"_test = [] {
+        Page page;
+        agent::Protocol protocol(page.rt);
+        page.frame();
+        const auto whole = talk(protocol, R"({"op":"snapshot","children_limit":0})");
+        expect(fatal(whole.size() == 2u && whole[0].get("data")->get("nodes")->list()->size() > 3u));
+        std::vector<Value> answer;
+        const auto waits = [&] {
+            answer.clear();
+            protocol.request(R"({"op":"wait","changed":true,"timeout":30})", [&](std::string_view record) { answer.push_back(parse_json(record).value()); });
+            protocol.poll();
+        };
+        waits();
+        for (int i = 0; i < 4; ++i) page.frame(), protocol.poll();
+        expect(answer.empty()) << "as it was told: " << (answer.empty() ? std::string() : answer.front().json());
+        expect(!page.rt.owes_frame()) << "a wait for a change is no reason to draw";
+        page.rt.focus(page.rt.find("main/save"));
+        page.frame(), protocol.poll();
+        expect(answer.size() == 2u && answer.back().get("exitCode")->as_int() == 0);
+        const auto changes = talk(protocol, R"({"op":"changes"})");
+        expect(changes[0].get("data")->get("added")->list()->empty() && changes[0].get("data")->json().contains("main/save")) << "what changed, and no more: " << changes[0].json();
+        waits();
+        expect(answer.empty()) << "told by `changes` too";
+    };
+
     "who may: at once in development; outside it once the person said yes; never once they turned it off (`agents.watch`)"_test = [] {
         Page page(AgentMode::dual_user);
         agent::Protocol protocol(page.rt);

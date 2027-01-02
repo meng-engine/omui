@@ -24,6 +24,7 @@ enum class Surfacing : std::uint8_t { native, drawn };
 
 using FileFilter = Runtime::FileFilter;
 using FileChoice = Runtime::FileChoice;
+using ChosenFile = Runtime::ChosenFile;
 using FilesChosen = Runtime::FilesChosen;
 using Notice = Runtime::Notice;
 using MenuEntry = Runtime::MenuEntry;

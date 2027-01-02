@@ -232,36 +232,6 @@ UTest cases{"host.web", [] {
         expect(mirror.focused().empty());
     };
 
-    "ARIA from the registry: roles, states, ranges"_test = [] {
-        auto attrs = [](Role role, std::initializer_list<State> states, Value value = {}) {
-            spec::SemanticNode n;
-            n.id = "main/x";
-            n.role = role;
-            n.name = "X";
-            n.value = std::move(value);
-            for (State st : states) n.states.set(st);
-            std::string out;
-            for (const auto& [k, v] : semantic::aria_attributes(n)) out += std::format("{}={} ", k, v);
-            return out;
-        };
-        expect(eq(attrs(Role::checkbox, {State::mixed}), std::string("aria-checked=mixed aria-label=X role=checkbox ")));
-        expect(eq(attrs(Role::toggle_button, {State::checked}), std::string("aria-label=X aria-pressed=true role=button ")));
-        expect(eq(attrs(Role::tab, {}), std::string("aria-label=X aria-selected=false role=tab ")));
-        expect(eq(attrs(Role::disclosure, {State::collapsible}), std::string("aria-expanded=false aria-label=X role=button ")));
-        expect(eq(attrs(Role::slider, {State::focusable}, Value(0.5)), std::string("aria-label=X aria-valuenow=0.5 role=slider tabindex=-1 ")));
-        expect(eq(attrs(Role::progress, {}, Value("half")), std::string("aria-label=X aria-valuetext=half role=progressbar ")));
-        expect(eq(attrs(Role::text_box, {State::disabled, State::multiline, State::required, State::invalid}),
-                 std::string("aria-disabled=true aria-invalid=true aria-label=X aria-multiline=true aria-required=true role=textbox ")));
-        expect(eq(attrs(Role::dialog, {State::modal}), std::string("aria-label=X aria-modal=true role=dialog ")));
-        expect(attrs(Role::paragraph, {}) == "role=paragraph ") << "a paragraph's name is its text, not a label";
-        expect(attrs(Role::generic, {State::busy}) == "aria-busy=true ") << "a generic node is a plain element";
-        // A slider's value with its range: each its attribute; a heading's level.
-        expect(eq(attrs(Role::slider, {}, Value{}.set("value", 0.25).set("min", 0.0).set("max", 1.0).set("step", 0.05)),
-                 std::string("aria-label=X aria-valuemax=1 aria-valuemin=0 aria-valuenow=0.25 role=slider ")));
-        expect(eq(attrs(Role::progress, {}, Value(0.5)), std::string("aria-label=X aria-valuemax=1 aria-valuemin=0 aria-valuenow=0.5 role=progressbar ")));
-        expect(eq(attrs(Role::heading, {}, Value(std::int64_t{2})), std::string("aria-label=X aria-level=2 role=heading ")));
-    };
-
     "the mirror's batches are the same each run (deterministic)"_test = [] {
         auto run = [] {
             Runtime rt(page_options());

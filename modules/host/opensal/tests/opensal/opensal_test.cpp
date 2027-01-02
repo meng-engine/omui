@@ -154,6 +154,107 @@ static UTest cases{"host.opensal", [] {
         expect(until([&] { return !desktop.step(false); })) << "closed by a person, it ends";
     };
 
+    "asked to end by the system, a program closes its windows as a person would, and ends in order"_test = [] {
+        if constexpr (std::filesystem::path::preferred_separator != '/') return;  // what asks a program to end here is a console's
+        else {
+            person().density = 120;
+            (void)system();
+            DesktopOptions options;
+            options.title = "It is asked";
+            options.size = {200, 120};
+            options.fonts = &fonts();
+            options.agent = false, options.accessibility = false, options.follow_system = false;
+            Desktop desktop(options);
+            expect(fatal(desktop.open().has_value()));
+            desktop.mount("main", column({}, {text({.text = "a word"})}));
+            for (int i = 0; i < 20; ++i) (void)desktop.step(false), std::this_thread::sleep_for(2ms);
+            constexpr int terminates = 15;
+            expect(std::raise(terminates) == 0);
+            bool goes_on = true;
+            for (int i = 0; i < 1000 && goes_on; ++i) goes_on = desktop.step(false), std::this_thread::sleep_for(2ms);
+            expect(!goes_on);
+        }
+    };
+
+    "files a person chooses are names and what they hold: nothing says where they lie"_test = [] {
+        person().density = 120;
+        (void)system();
+        const struct Place {
+            std::filesystem::path at = std::filesystem::temp_directory_path() / std::format("omui-opensal-files-{}", std::random_device{}());
+            ~Place() {
+                std::error_code left;
+                std::filesystem::remove_all(at, left);
+            }
+        } place;
+        std::filesystem::create_directories(place.at / "inner");
+        std::ofstream{place.at / "a.txt"} << "what a holds";
+        std::ofstream{place.at / "inner" / "b.txt"} << "what b holds";
+        DesktopOptions options;
+        options.title = "It asks";
+        options.size = {200, 120};
+        options.fonts = &fonts();
+        options.app = "org.example.asks";
+        options.agent = false, options.accessibility = false, options.follow_system = false;
+        Desktop desktop(options);
+        expect(fatal(desktop.open().has_value()));
+        desktop.mount("main", column({}, {text({.text = "a word"})}));
+        const auto number = person().number("It asks");
+        using Choice = Runtime::FileChoice;
+        using Files = std::vector<Runtime::ChosenFile>;
+        std::vector<std::string> endings;
+        std::filesystem::path    gives;
+        person().at->displays().chooses([&](const openhal::display::Pick& pick) {
+            endings = pick.endings;
+            return gives.empty() ? std::vector<std::filesystem::path>{} : std::vector{gives};
+        });
+        // It is asked with a person's act; the answer comes while the application goes on.
+        const auto asks = [&](Choice choice) -> std::optional<Files> {
+            std::optional<Files> answer;
+            person().at->clicks(number, 10, 10);
+            for (int i = 0; i < 20; ++i) (void)desktop.step(false), std::this_thread::sleep_for(2ms);
+            if (!desktop.runtime().native_surfaces().choose_files(choice, [&](Files files) { answer = std::move(files); })) return std::nullopt;
+            for (int i = 0; i < 1000 && !answer; ++i) (void)desktop.step(false), std::this_thread::sleep_for(2ms);
+            return answer;
+        };
+        gives = place.at / "a.txt";
+        const auto file = asks({.title = "Which?", .filters = {{.name = "Texts", .pattern = "txt;md"}}});
+        expect(fatal(file && file->size() == 1));
+        expect(file->front().name() == "a.txt" && file->front().path().empty() && file->front().read() == "what a holds");
+        expect(endings == std::vector<std::string>{"txt", "md"});
+        gives = place.at;
+        const auto directory = asks({.kind = Choice::Kind::folder});
+        expect(fatal(directory && directory->size() == 1));
+        const auto within = directory->front().entries();
+        expect(fatal(within && within->size() == 2)) << (within ? "" : within.error());
+        expect((*within)[0].name() == "a.txt" && (*within)[0].read() == "what a holds" && !(*within)[0].entries());
+        const auto inner = (*within)[1].entries();
+        expect(fatal(inner && inner->size() == 1)) << (inner ? "" : inner.error());
+        expect(inner->front().read() == "what b holds");
+        gives = place.at / "new.txt";
+        const auto saved = asks({.kind = Choice::Kind::save, .name = "new.txt"});
+        expect(fatal(saved && saved->size() == 1));
+        expect(saved->front().write("saved").has_value() && (std::ostringstream{} << std::ifstream{gives}.rdbuf()).str() == "saved");
+        gives.clear();
+        const auto none = asks({});
+        expect(none && none->empty()) << "one who chooses nothing has said so";
+        // Dropped on the window without being asked for: an event names them, and the runtime has them by those names.
+        std::vector<std::string> names;
+        desktop.mount("main", column({}, {painter({.id = "takes", .width = 200, .height = 120, .on_event = [&](EventContext&, const InputEvent& e) {
+                                              if (const auto* drop = std::get_if<FileDropEvent>(&e); drop && drop->kind == FileDropEvent::Kind::drop) names = drop->files;
+                                              return true;
+                                          }})}));
+        for (int i = 0; i < 5; ++i) (void)desktop.step(false);
+        person().at->drops(number, 30, 30, {place.at / "a.txt", place.at / "inner"});
+        for (int i = 0; i < 1000 && names.empty(); ++i) (void)desktop.step(false), std::this_thread::sleep_for(2ms);
+        expect(fatal(names.size() == 2));
+        expect(names[0].ends_with("/a.txt") && !names[0].contains(place.at.filename().string())) << names[0];
+        const auto dropped = desktop.runtime().given_file(names[0]);
+        expect(dropped && dropped->read() == "what a holds");
+        const auto inside = desktop.runtime().given_file(names[1]);
+        expect(inside && inside->entries().transform([](const auto& all) { return all.size(); }) == 1u);
+        expect(!desktop.runtime().given_file("given:99/a.txt")) << "what was not given is not there";
+    };
+
     "who may read the program is brought to it: what it means, as far as they may go, in their own name"_test = [] {
         person().density = 120;
         (void)system();

@@ -31,7 +31,9 @@ A manifest says it in one row: `"omui.host.opensal" = { feature = "opensal", tar
 
 ## Checked and measured
 
-`omui-devtools check image` builds example 03 both ways and holds the image's first picture to the native one's, byte for byte.
+`omui-devtools check image --window` builds example 03 both ways and holds the image's pictures to the native program's, byte for byte: the first without a window, and the one a window of this system shows. Given `--file` and `--expects` it holds a file built elsewhere to the picture it drew there.
+
+One image of 2027-01-02 drew the same bytes on Linux x64, on macOS (arm64, built for it beside the other) and on Android 14's emulator; the window on the Mac showed what one on Linux shows at twice the density.
 
 Example 03 in release, 2026-12-28, Linux x64, one window upon a desktop that speaks opensal:
 

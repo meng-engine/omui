@@ -803,11 +803,10 @@ struct ScrollNode {
 
     void semantics(SemanticsContext&, spec::SemanticNode& n) const {
         const Point m = max_offset();
-        n.value = Value{}
-                      .set("x", static_cast<double>(target.x))
-                      .set("y", static_cast<double>(target.y))
-                      .set("max_x", static_cast<double>(m.x))
-                      .set("max_y", static_cast<double>(m.y));
+        n.properties.set("scroll_x", static_cast<double>(target.x))
+            .set("scroll_y", static_cast<double>(target.y))
+            .set("scroll_x_max", static_cast<double>(m.x))
+            .set("scroll_y_max", static_cast<double>(m.y));
     }
 };
 

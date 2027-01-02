@@ -180,8 +180,16 @@ namespace omui::gen {
     std::string aria;
     std::string accesskit;
     bool interactive = false;
+    std::string tells;
+    bool number = false;
+    std::string live;
   };
-  struct State : Named {
+  struct Worded : Named {
+    std::string aria;
+    std::string accesskit;
+    std::string why;
+  };
+  struct State : Worded {
   };
   struct Effect : Named {
     int tier = 0;
@@ -189,7 +197,7 @@ namespace omui::gen {
   };
   struct Origin : Named {
   };
-  struct NodeProperty : Named {
+  struct NodeProperty : Worded {
     std::string type;
     std::vector<std::string> values;
     std::vector<std::string> roles;
@@ -199,6 +207,8 @@ namespace omui::gen {
     bool node = false;
   };
   struct Action : Named {
+    std::string accesskit;
+    std::string why;
     std::string effect;
     std::vector<Arg> args;
   };

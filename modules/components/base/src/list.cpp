@@ -257,7 +257,7 @@ void List::paint_over(PaintContext& ctx) const {
 // Its rows. Which are drawn is each item's (offscreen or not): the list's own node does not change while it scrolls —
 // a scroll is not the list's ten thousand children stated again.
 void List::semantics(SemanticsContext&, spec::SemanticNode& node) const {
-    node.value = Value{}.set("rows", static_cast<std::int64_t>(rows()));
+    node.properties.set("rows", static_cast<std::int64_t>(rows()));
     if (props.selectable == ListSelectable::multiple) node.states.set(State::multiselectable);
 }
 

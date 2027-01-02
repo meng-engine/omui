@@ -474,7 +474,8 @@ spec::SemanticNode DopeSheet::item_node(std::string_view path, const dope::Addre
     item.role = Role::slider;
     item.name = std::format("{}, key {}", row->name.empty() ? row->id : row->name, address.key + 1);
     item.description = std::format("at {}", seconds_text(key.at));
-    item.value = Value{}.set("value", key.at).set("min", 0.0).set("max", std::max(range().second, key.at)).set("step", rate() > 0 ? 1 / rate() : 0.01);
+    item.value = key.at;
+    item.properties.set("min", 0.0).set("max", std::max(range().second, key.at)).set("step", rate() > 0 ? 1 / rate() : 0.01);
     item.states.set(State::selected, std::ranges::contains(chosen_, address));
     if (props.disabled || row->locked) item.states.set(State::disabled, true);
     const Rect box = attached() ? services().bounds(this->node()) : Rect{};

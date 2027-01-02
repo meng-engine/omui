@@ -72,18 +72,21 @@ export namespace omui::spec {
 
     // roles
     out += "struct RoleInfo {\n    std::string_view name;\n    std::string_view aria;\n    std::string_view accesskit;\n"
-           "    bool             interactive;\n    std::string_view doc;\n};\n\n";
+           "    bool             interactive;\n    std::string_view tells;   // a state it is said to be without, too: checked, selected\n"
+           "    bool             number;  // its value is a number, within its min and max\n"
+           "    std::string_view live;    // a change of it is said by itself: polite, assertive\n    std::string_view doc;\n};\n\n";
     enumeration(out, "Role", "parse_role", reg.roles, "RoleInfo", "roles",
-                [](const Role& r) { return std::format("{}, {}, {}, {}, {}", q(r.name), q(r.aria), q(r.accesskit), r.interactive ? "true" : "false", q(r.doc)); },
+                [](const Role& r) { return std::format("{}, {}, {}, {}, {}, {}, {}, {}", q(r.name), q(r.aria), q(r.accesskit), r.interactive ? "true" : "false", q(r.tells), r.number ? "true" : "false", q(r.live), q(r.doc)); },
                 "What a semantic node is (roles.json).");
     out += "// Interactive roles must have a name (S-6) and should have an explicit id.\n"
            "[[nodiscard]] constexpr bool interactive(Role r) noexcept {\n"
            "    auto i = static_cast<std::size_t>(r);\n    return i < roles.size() && roles[i].interactive;\n}\n\n";
 
     // states
-    out += "struct StateInfo {\n    std::string_view name;\n    std::string_view doc;\n};\n\n";
+    out += "// `aria` and `accesskit`: its word in each translation (S-19); \"-\": none, and `why`.\n"
+           "struct StateInfo {\n    std::string_view name;\n    std::string_view aria;\n    std::string_view accesskit;\n    std::string_view why;\n    std::string_view doc;\n};\n\n";
     enumeration(out, "State", "parse_state", reg.states, "StateInfo", "states",
-                [](const State& s) { return std::format("{}, {}", q(s.name), q(s.doc)); },
+                [](const State& s) { return std::format("{}, {}, {}, {}, {}", q(s.name), q(s.aria), q(s.accesskit), q(s.why), q(s.doc)); },
                 "A state bit of a semantic node (states.json); the enumerator is the bit index.");
 
     // effects
@@ -107,6 +110,8 @@ export namespace omui::spec {
     // node properties
     out += "struct NodePropertyInfo {\n    std::string_view                  name;\n    PropType                          type;\n"
            "    std::span<const Role>             roles;   // none: any role\n    std::span<const std::string_view> values;  // an enum's\n"
+           "    std::string_view                  aria;    // its word in each translation (S-19); \"-\": none, and `why`\n"
+           "    std::string_view                  accesskit;\n    std::string_view                  why;\n"
            "    std::string_view                  doc;\n};\n\n";
     for (const NodeProperty& p : reg.node_properties) {
         if (!p.roles.empty()) {
@@ -123,11 +128,11 @@ export namespace omui::spec {
     out += "\n";
     enumeration(out, "NodeProperty", "parse_node_property", reg.node_properties, "NodePropertyInfo", "node_properties",
                 [](const NodeProperty& p) {
-                    const std::string_view type = p.type == "bool" ? "boolean" : p.type == "enum" ? "choice" : std::string_view(p.type);
-                    return std::format("{}, PropType::{}, {}, {}, {}", q(p.name), type, p.roles.empty() ? std::string("{}") : "node_property_roles_" + p.name,
-                                       p.values.empty() ? std::string("{}") : "node_property_values_" + p.name, q(p.doc));
+                    const std::string_view type = p.type == "bool" ? "boolean" : p.type == "enum" ? "choice" : p.type == "list<string>" ? "string_list" : std::string_view(p.type);
+                    return std::format("{}, PropType::{}, {}, {}, {}, {}, {}, {}", q(p.name), type, p.roles.empty() ? std::string("{}") : "node_property_roles_" + p.name,
+                                       p.values.empty() ? std::string("{}") : "node_property_values_" + p.name, q(p.aria), q(p.accesskit), q(p.why), q(p.doc));
                 },
-                "What a node of a document is beyond its text (properties.json; S-16).");
+                "What a node is beyond its text and its value (properties.json; S-16).");
 
     // marks
     out += "struct MarkInfo {\n    std::string_view name;\n    std::string_view aria;\n    bool             node;  // the range is a child node's place\n"
@@ -141,11 +146,12 @@ export namespace omui::spec {
     std::vector<std::string> arg_names;
     for (const Action& a : reg.actions) arg_names.push_back(args_array("action_args_" + a.name, a.args, decls));
     out += decls + "\n";
-    out += "struct ActionInfo {\n    std::string_view         name;\n    Effect                   effect;\n"
+    out += "struct ActionInfo {\n    std::string_view         name;\n    std::string_view         accesskit;  // what a screen reader asks for it by; \"-\": nothing, and `why`\n"
+           "    std::string_view         why;\n    Effect                   effect;\n"
            "    std::span<const ArgInfo> args;\n    std::string_view         doc;\n};\n\n";
     std::size_t ai = 0;
     enumeration(out, "Action", "parse_action", reg.actions, "ActionInfo", "actions",
-                [&](const Action& a) { return std::format("{}, Effect::{}, {}, {}", q(a.name), ident(a.effect), arg_names[ai++], q(a.doc)); },
+                [&](const Action& a) { return std::format("{}, {}, {}, Effect::{}, {}, {}", q(a.name), q(a.accesskit), q(a.why), ident(a.effect), arg_names[ai++], q(a.doc)); },
                 "The common actions (actions.json); a component may declare a stronger effect.");
 
     // extensions

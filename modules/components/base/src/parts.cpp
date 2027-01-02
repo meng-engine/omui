@@ -283,7 +283,8 @@ void choice_semantics(spec::SemanticNode& node, std::string_view label, const st
     if (node.name.empty()) node.name = label;
     Value::List listed;
     for (const std::string& o : options) listed.emplace_back(o);
-    node.value = Value{}.set("value", value).set("options", Value(std::move(listed)));
+    node.value = value;
+    node.properties.set("options", Value(std::move(listed)));
     node.states.set(State::expanded, expanded).set(State::collapsible);
 }
 

@@ -31,8 +31,7 @@ std::int64_t act(Headless& h, std::string_view node, std::string_view action, Va
 
 double value_of(Headless& h, std::string_view node) {
     auto n = h.tree().node(node);
-    const Value* v = n ? n->value.get("value") : nullptr;
-    return v ? v->as_double() : -1;
+    return n ? n->value.as_double(-1) : -1;
 }
 
 // A node's meaning: role, name, value, states — not its place.
@@ -64,7 +63,7 @@ UTest cases{"example.rating", [] {
             shelf::rating({.id = "average", .label = "Average", .readonly = true, .value = 3.6}),
         }));
         h.settle();
-        expect(eq(meaning(h, "main/book"), std::string(R"j(slider|Middlemarch|{"value":2,"min":0,"max":5,"step":0.5}|2)j")));
+        expect(eq(meaning(h, "main/book"), std::string("slider|Middlemarch|2|2")));
         expect(eq(act(h, "main/book", "set_value", Value{}.set("value", 3.7)), std::int64_t{0}));
         expect(stars.peek() == 3.5) << std::format("{}: snapped to half stars, both ways", stars.peek());
         expect(eq(act(h, "main/book", "increment"), std::int64_t{0}));

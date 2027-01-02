@@ -248,7 +248,7 @@ static UTest cases{"ui.base.kit", [] {
         expect(act(h, "main/qty", "set_value", Value{}.set("value", 99.0)) == 0 && qty.peek() == 10.0) << "kept within its max";
         expect(act(h, "main/qty", "set_value", Value{}.set("value", 3.3)) == 0 && qty.peek() == 3.5) << "kept on its step";
         const auto n = sem(h, "main/qty");
-        expect(n && n->role == Role::spin_button && n->name == "Quantity" && n->value.get("max") && n->value.get("max")->as_double() == 10) << "a spin button, its range said";
+        expect(n && n->role == Role::spin_button && n->name == "Quantity" && n->properties.get("max") && n->properties.get("max")->as_double() == 10) << "a spin button, its range said";
         // Typed: the digits, then Enter.
         expect(h.click("main/qty")) << "focused";
         h.type("7");

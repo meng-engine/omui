@@ -25,6 +25,8 @@ bool open_url(std::string_view) { return false; }
 bool play_recording(std::string_view, double, double) { return false; }
 void frame_began() {}
 bool offer_file(std::string_view, std::string_view, std::string_view) { return false; }
+bool choose_files(std::string_view, bool, int) { return false; }
+std::vector<Chosen> chosen(int) { return {}; }
 bool storage() { return false; }
 std::optional<std::string> storage_get(std::string_view) { return std::nullopt; }
 bool storage_set(std::string_view, std::string_view) { return false; }

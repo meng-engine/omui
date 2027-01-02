@@ -488,7 +488,8 @@ spec::SemanticNode CurveEditor::item_node(std::string_view path, const Curve& cu
         const curve::Key& key = curve.keys[address.key];
         node.name = std::format("{}, key {}", label, address.key + 1);
         node.description = std::format("at {}, value {}; the easing after it is {}", key.at, key.value, address.key + 1 < curve.keys.size() ? hanim::to_string(key.ease) : "none");
-        node.value = Value{}.set("value", key.value).set("min", view().y_min).set("max", view().y_max).set("step", step_y());
+        node.value = key.value;
+        node.properties.set("min", view().y_min).set("max", view().y_max).set("step", step_y());
         if (const auto where_is = position_of(where)) node.bounds = parts::in_window(box, rect_at(*where_is, hit_key));
         act("select");
         if (editable) {
@@ -504,7 +505,8 @@ spec::SemanticNode CurveEditor::item_node(std::string_view path, const Curve& cu
         const std::size_t base = address.handle == 2 ? 2 : 0;
         node.name = std::format("{}, easing after key {}, control {}", label, address.key + 1, address.handle);
         node.description = std::format("x {} of the way along the time, y {} of the way along the change, from {} to {}", bezier[base], bezier[base + 1], from.value, to.value);
-        node.value = Value{}.set("value", bezier[base + 1]).set("step", 0.01);
+        node.value = bezier[base + 1];
+        node.properties.set("step", 0.01);
         if (const auto where_is = position_of(where)) node.bounds = parts::in_window(box, rect_at(*where_is, hit_handle));
         act("select");
         if (editable) {

@@ -84,10 +84,9 @@ static UTest cases{"ui.base.inputs", [] {
         h.mount("main", column({.padding = 12, .gap = 8}, {rating({.id = "quality", .half = true, .label = "Quality"}),
                                                           rating({.id = "fixed", .label = "Fixed", .readonly = true, .value = 4.0})}));
         h.step();
-        const auto read = [&](std::string_view id) { return value_of(h, id).get("value") ? value_of(h, id).get("value")->as_double() : -1.0; };
+        const auto read = [&](std::string_view id) { return value_of(h, id).as_double(-1.0); };
         const auto node = h.tree().node("main/quality");
-        expect(node && node->role == Role::slider && node->name == "Quality" && value_of(h, "main/quality").get("max")->as_double() == 5.0 &&
-               value_of(h, "main/quality").get("step")->as_double() == 0.5);
+        expect(node && node->role == Role::slider && node->name == "Quality" && node->properties.get("max")->as_double() == 5.0 && node->properties.get("step")->as_double() == 0.5);
         expect(eq(act(h, "main/quality", "set_value", Value{}.set("value", 3.4)), 0) && eq(read("main/quality"), 3.5)) << "on its half steps";
         expect(eq(act(h, "main/quality", "increment"), 0) && eq(read("main/quality"), 4.0));
         expect(eq(act(h, "main/quality", "set_value", Value{}.set("value", "max")), 0) && eq(read("main/quality"), 5.0));

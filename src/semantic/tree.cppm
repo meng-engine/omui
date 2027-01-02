@@ -74,6 +74,8 @@ public:
     [[nodiscard]] Snapshot snapshot(const SnapshotOptions& options = {});
     // What changed since the previous call (the first call adds everything).
     [[nodiscard]] spec::SemanticDelta changes();
+    // Whether `changes` would tell something.
+    [[nodiscard]] bool changed();
     [[nodiscard]] std::vector<spec::SemanticNode> find(const Query& query);
     [[nodiscard]] std::optional<spec::SemanticNode> node(std::string_view id);
     // Performs an action by id: the runtime's act, with S-1/S-2/S-4 (and an

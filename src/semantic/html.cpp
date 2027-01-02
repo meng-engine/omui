@@ -12,25 +12,6 @@ namespace {
 // ARIA prohibits naming these: their name is their text.
 bool named_by_text(std::string_view aria) { return aria == "none" || aria == "generic" || aria == "paragraph" || aria == "code"; }
 
-bool ranged(Role r) {
-    return r == Role::slider || r == Role::spin_button || r == Role::progress || r == Role::meter || r == Role::scroll_bar || r == Role::timeline;
-}
-
-bool checkable(Role r) {
-    return r == Role::checkbox || r == Role::radio || r == Role::switch_ || r == Role::menu_item_checkbox || r == Role::menu_item_radio;
-}
-
-bool selectable(Role r) { return r == Role::tab || r == Role::option || r == Role::tree_item; }
-
-std::string value_text(const Value& v) {
-    switch (v.type()) {
-        case Value::Type::text: return std::string(v.as_string());
-        case Value::Type::integer: return std::format("{}", v.as_int());
-        case Value::Type::real: return std::format("{}", v.as_double());
-        default: return {};
-    }
-}
-
 std::string_view aria_of(Role role) { return spec::roles[static_cast<std::size_t>(role)].aria; }
 
 const Value* property(const spec::SemanticNode& n, std::string_view key) { return n.properties.get(key); }
@@ -55,7 +36,7 @@ std::string_view tag_of(const spec::SemanticNode& n, std::string_view inside, co
     const std::string_view aria = aria_of(n.role);
     if (aria == "heading") {
         const Value* stated = property(n, "level");
-        const double level = stated && stated->is_number() ? stated->as_double() : n.value.is_number() ? n.value.as_double() : 2.0;
+        const double level = stated && stated->is_number() ? stated->as_double() : 2.0;
         static constexpr std::array<std::string_view, 6> headings{"h1", "h2", "h3", "h4", "h5", "h6"};
         return headings[static_cast<std::size_t>(std::clamp(static_cast<int>(level), 1, 6) - 1)];
     }
@@ -124,7 +105,7 @@ Attributes attributes_of(const spec::SemanticNode& n, std::string_view tag, bool
         put("disabled", {});
         if (n.states.has(State::checked)) put("checked", {});
     }
-    for (const auto& [key, value] : aria_attributes(n)) {
+    for (const auto& [key, value] : spec::aria_attributes(n)) {
         // Before the program runs nothing is operated: no element takes the focus. A tag says its own role.
         if (key == "tabindex" && where == HtmlFor::document) continue;
         if (key == "role" && (!tag.empty() || value == "none")) continue;  // a div is no role already
@@ -133,6 +114,8 @@ Attributes attributes_of(const spec::SemanticNode& n, std::string_view tag, bool
         if (tag == "input" && (key == "aria-checked" || key == "aria-disabled")) continue;  // its attributes say them
         put(key, value);
     }
+    // The page's live region speaks for a status (once, not twice).
+    if (n.role == Role::status) put("aria-live", "off");
     return out;
 }
 
@@ -302,9 +285,8 @@ HtmlElement html_element(const spec::SemanticNode& n, std::string_view inside, c
     // What a person operates and what the canvas alone shows keep their ARIA form over the canvas.
     if (where == HtmlFor::live && (tag == "button" || tag == "input" || tag == "img")) tag = {};
     // A heading, a link, a button, a paragraph, an item, a cell: named by what they hold, as a reader and a search
-    // engine read them (a heading's value is its level, said by its tag).
-    const bool heading = n.role == Role::heading;
-    const bool by_content = heading || tag == "a" || tag == "button" || tag == "p" || tag == "li" || tag == "td" || tag == "th" || tag == "pre";
+    // engine read them.
+    const bool by_content = n.role == Role::heading || tag == "a" || tag == "button" || tag == "p" || tag == "li" || tag == "td" || tag == "th" || tag == "pre";
     element.tag = tag.empty() ? std::string("div") : std::string(tag);
     element.attributes = attributes_of(n, tag, by_content, where);
     if (tag == "img" || tag == "input" || (tag == "hr" && n.children.empty())) {
@@ -327,7 +309,7 @@ HtmlElement html_element(const spec::SemanticNode& n, std::string_view inside, c
         return element;
     }
     std::string text = by_content ? n.name : element_text(n);
-    if (by_content && !heading && n.value.type() == Value::Type::text && n.value.as_string() != n.name) text += (text.empty() ? "" : " ") + std::string(n.value.as_string());
+    if (by_content && n.value.type() == Value::Type::text && n.value.as_string() != n.name) text += (text.empty() ? "" : " ") + std::string(n.value.as_string());
     if (!n.marks.empty() && text == n.name) {
         element.content = marked(n, text, false, find, where, element.placed);
     } else {
@@ -337,57 +319,12 @@ HtmlElement html_element(const spec::SemanticNode& n, std::string_view inside, c
     return element;
 }
 
-std::vector<std::pair<std::string, std::string>> aria_attributes(const spec::SemanticNode& n) {
-    std::vector<std::pair<std::string, std::string>> a;
-    auto put = [&](std::string_view k, std::string_view v) { a.emplace_back(std::string(k), std::string(v)); };
-    const std::string_view aria = aria_of(n.role);
-    // The root is no `application`: that role turns a screen reader's
-    // reading off for all inside it, and the nodes inside say what they are.
-    if (n.id != "app" && aria != "generic") put("role", aria);
-    if (n.id != "app" && !n.name.empty() && !named_by_text(aria)) put("aria-label", n.name);
-    if (!n.description.empty()) put("aria-description", n.description);
-    const spec::StateSet s = n.states;
-    if (s.has(State::disabled)) put("aria-disabled", "true");
-    if (checkable(n.role)) put("aria-checked", s.has(State::mixed) ? "mixed" : s.has(State::checked) ? "true" : "false");
-    if (n.role == Role::toggle_button) put("aria-pressed", s.has(State::mixed) ? "mixed" : s.has(State::checked) ? "true" : "false");
-    if (selectable(n.role)) put("aria-selected", s.has(State::selected) ? "true" : "false");
-    else if (s.has(State::selected)) put("aria-selected", "true");
-    if (s.has(State::collapsible) || s.has(State::expanded)) put("aria-expanded", s.has(State::expanded) ? "true" : "false");
-    if (s.has(State::busy)) put("aria-busy", "true");
-    if (s.has(State::invalid)) put("aria-invalid", "true");
-    if (s.has(State::required)) put("aria-required", "true");
-    if (s.has(State::readonly)) put("aria-readonly", "true");
-    if (s.has(State::multiline)) put("aria-multiline", "true");
-    if (s.has(State::multiselectable)) put("aria-multiselectable", "true");
-    if (s.has(State::modal)) put("aria-modal", "true");
-    if (ranged(n.role)) {
-        if (n.value.is_number()) put("aria-valuenow", value_text(n.value));
-        else if (n.value.map()) {
-            // A slider's value with its range ({value, min, max, step}): each its attribute.
-            for (auto [key, attr] : {std::pair{"value", "aria-valuenow"}, {"min", "aria-valuemin"}, {"max", "aria-valuemax"}})
-                if (const Value* f = n.value.get(key); f && f->is_number()) put(attr, value_text(*f));
-        } else if (const std::string v = value_text(n.value); !v.empty()) put("aria-valuetext", v);
-        if (n.role == Role::progress && n.value.is_number() && !n.value.map()) {
-            put("aria-valuemin", "0");
-            put("aria-valuemax", "1");
-        }
-    }
-    // A heading's level (its value).
-    if (n.role == Role::heading && n.value.is_number()) put("aria-level", value_text(n.value));
-    // The page's live region speaks for a status (once, not twice).
-    if (n.role == Role::status) put("aria-live", "off");
-    if (s.has(State::focusable)) put("tabindex", "-1");
-    std::ranges::sort(a);
-    return a;
-}
-
 std::string element_text(const spec::SemanticNode& n) {
     std::string out;
-    if (n.id != "app" && named_by_text(aria_of(n.role))) out = n.name;
-    if (!ranged(n.role)) {
-        const std::string v = value_text(n.value);
-        if (!v.empty() && v != out) out = out.empty() ? v : std::format("{} {}", out, v);
-    }
+    if (named_by_text(aria_of(n.role))) out = n.name;
+    // A number within a range is its element's attribute (spec S-19); what else a node shows is its text.
+    if (!spec::roles[static_cast<std::size_t>(n.role)].number)
+        if (const std::string shown = spec::words(n.value); !shown.empty() && shown != out) out = out.empty() ? shown : std::format("{} {}", out, shown);
     return out;
 }
 

@@ -120,7 +120,6 @@ void Toggle::paint_over(PaintContext& ctx) const {
 void Toggle::semantics(SemanticsContext&, spec::SemanticNode& node) const {
     if (node.name.empty()) node.name = props.label;
     node.states.set(State::checked, props.checked);
-    node.value = Value(props.checked);
 }
 
 ActResult Toggle::toggle(ActContext&) {
@@ -231,7 +230,6 @@ void Checkbox::semantics(SemanticsContext&, spec::SemanticNode& node) const {
     if (node.name.empty()) node.name = props.label;
     node.states.set(State::checked, props.checked && !props.indeterminate);
     node.states.set(State::mixed, props.indeterminate);
-    node.value = props.indeterminate ? Value("mixed") : Value(props.checked);
 }
 
 ActResult Checkbox::toggle(ActContext&) {

@@ -737,6 +737,8 @@ struct Runtime::Impl {
     std::vector<std::string>                opened;
     std::function<bool(const Runtime::OfferedFile&)> file_offer;
     std::deque<Runtime::OfferedFile>        offered_files;
+    std::deque<std::pair<std::string, Runtime::ChosenFile>> given_files;  // those that have no path, by the name made for each
+    std::uint64_t                           files_given = 0;
     std::function<std::expected<std::string, ViewFailure>(Rect)> svg_capture;
     std::function<std::expected<std::vector<std::uint8_t>, ViewFailure>(Rect)> png_capture;
     std::function<std::expected<Value, ViewFailure>(const Value&)> source_reloader;

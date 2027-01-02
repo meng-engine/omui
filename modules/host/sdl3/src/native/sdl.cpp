@@ -1223,11 +1223,11 @@ struct Choosing {
 
 void answered(void* userdata, const char* const* files, int) {
     const std::unique_ptr<Choosing> choosing(static_cast<Choosing*>(userdata));
-    std::vector<std::filesystem::path> paths;
+    std::vector<Runtime::ChosenFile> all;
     if (!files) mlibs::log::warn("the file chooser could not be shown: {}", SDL_GetError());
     else
-        for (const char* const* file = files; *file; ++file) paths.push_back(mcpplibs::os::fs::from_utf8(*file));
-    choosing->chosen(std::move(paths));
+        for (const char* const* file = files; *file; ++file) all.emplace_back(mcpplibs::os::fs::from_utf8(*file));
+    choosing->chosen(std::move(all));
 }
 
 // The tray, and each entry's verb (an entry's callback is given its index).

@@ -281,7 +281,7 @@ UTest cases{"omui.ui.timeline.tracks", [] {
         Board board;
         const auto title = board.node("main/title");
         expect(fatal(title.has_value()));
-        expect(title->value.get("start")->as_double() == 0.0 && title->value.get("end")->as_double() == 2.0 && title->bounds.has_value()) << title->value.json();
+        expect(title->value.as_double() == 0.0 && title->properties.get("omui.end")->as_double() == 2.0 && title->bounds.has_value()) << title->properties.json();
         expect(board.act("main/title", "select"));
         expect(eq(board.last("selected"), std::string(R"({"items":["title"]})")));
         expect(board.act("main/title", "increment"));

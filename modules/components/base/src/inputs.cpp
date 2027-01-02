@@ -107,7 +107,8 @@ ActResult Rating::set_value(ActContext&, const Value& value) {
 
 void Rating::semantics(SemanticsContext&, spec::SemanticNode& node) const {
     if (node.name.empty()) node.name = props.label;
-    node.value = Value{}.set("value", props.value).set("min", 0.0).set("max", static_cast<double>(props.max)).set("step", step());
+    node.value = props.value;
+    node.properties.set("min", 0.0).set("max", static_cast<double>(props.max)).set("step", step());
     if (props.readonly) node.states.set(State::readonly, true);
     if (props.disabled) node.states.set(State::disabled, true);
 }

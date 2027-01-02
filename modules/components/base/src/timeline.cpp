@@ -241,12 +241,8 @@ void Timeline::semantics(SemanticsContext&, spec::SemanticNode& node) const {
     const auto at = static_cast<std::size_t>(std::clamp(props.value, 1.0, static_cast<double>(count())));
     // What the step is, in its words or by its number.
     node.description = at <= props.captions.size() ? props.captions[at - 1] : std::format("Step {} of {}", at, count());
-    node.value = Value{}
-                     .set("value", props.value)
-                     .set("min", 1.0)
-                     .set("max", static_cast<double>(count()))
-                     .set("step", 1.0)
-                     .set("shape", props.shape == "line" || props.shape == "ring" ? props.shape : std::string("path"));
+    node.value = props.value;
+    node.properties.set("min", 1.0).set("max", static_cast<double>(count())).set("step", 1.0);
 }
 
 // Each move is taken back by setting the step it replaced (S-12); one that moves nothing leaves no step to take back.

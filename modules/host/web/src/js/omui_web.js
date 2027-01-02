@@ -31,7 +31,7 @@ addToLibrary({
 
   $omuiPage__deps: ['$omuiCanvas', '$stringToNewUTF8', '$lengthBytesUTF8', '$getWasmTableEntry'],
   $omuiPage: {
-    TEXT: 1, PREEDIT: 2, KEY: 3, ACTIVATE: 4, FOCUS: 5, AGENT: 6, LINK: 7, SCROLL: 8, MEDIA: 9, FILE: 10,
+    TEXT: 1, PREEDIT: 2, KEY: 3, ACTIVATE: 4, FOCUS: 5, AGENT: 6, LINK: 7, SCROLL: 8, MEDIA: 9, FILE: 10, CHOSEN: 11,
     LINK_PORTS: [47110, 47111, 47112, 47113],  // where a bridge (omui connect) listens, the first free of them
     callback: 0,
     selector: '#canvas',
@@ -655,6 +655,27 @@ addToLibrary({
       document.body.appendChild(a); a.click(); document.body.removeChild(a);
       setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
       omuiPage.offered = (omuiPage.offered || []).concat([{ name: name, type: type, size: bytes.length }]);
+      return true;
+    },
+
+    // Files a person chooses in the browser's own chooser, each read whole before the program is told: how many there
+    // are, and then it takes them one by one. None: they chose none, or the browser asked nobody.
+    chosen: new Map(),
+    chooseFiles: function (accept, many, number) {
+      var P = omuiPage, told = function (files) { P.chosen.set(number, files); P.send(P.CHOSEN, number, files.length); };
+      // A browser opens it for a press of the person's alone, and says nothing where it does not: the program draws its own then.
+      if (typeof document === 'undefined' || (navigator.userActivation && !navigator.userActivation.isActive)) return false;
+      var input = document.createElement('input');
+      input.type = 'file'; input.accept = accept; input.multiple = !!many; input.style.display = 'none';
+      input.addEventListener('cancel', function () { input.parentNode.removeChild(input); told([]); });
+      input.addEventListener('change', function () {
+        input.parentNode.removeChild(input);
+        Promise.all(Array.from(input.files || [], function (file) {
+          return file.arrayBuffer().then(function (bytes) { return { name: file.name, bytes: new Uint8Array(bytes) }; });
+        })).then(told, function () { told([]); });
+      });
+      document.body.appendChild(input);
+      input.click();
       return true;
     },
 
@@ -1329,6 +1350,20 @@ addToLibrary({
   omui_web_offer_file__deps: ['$omuiPage', '$UTF8ToString'],
   omui_web_offer_file: function (name, type, bytes, size) {
     return omuiPage.offerFile(UTF8ToString(name), UTF8ToString(type), HEAPU8.subarray(bytes, bytes + size)) ? 1 : 0;
+  },
+
+  omui_web_choose_files__deps: ['$omuiPage', '$UTF8ToString'],
+  omui_web_choose_files: function (accept, many, number) { return omuiPage.chooseFiles(UTF8ToString(accept), many, number) ? 1 : 0; },
+  // The next of those that were chosen: its name, and its bytes in memory of the program's own; 0: there is no more.
+  omui_web_chosen__deps: ['$omuiPage', '$stringToNewUTF8', 'malloc'],
+  omui_web_chosen: function (number, bytes, size) {
+    var files = omuiPage.chosen.get(number), file = files && files.shift();
+    if (!file) { omuiPage.chosen.delete(number); return 0; }
+    var at = _malloc(file.bytes.length || 1);
+    HEAPU8.set(file.bytes, at);
+    HEAP32[bytes >> 2] = at;
+    HEAP32[size >> 2] = file.bytes.length;
+    return stringToNewUTF8(file.name);
   },
 
   // localStorage, where the page has it (reading it throws where the person

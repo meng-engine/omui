@@ -389,26 +389,27 @@ UTest cases{"ui.curve", [] {
 
     "a screen reader reads every key and control, steps a value as a slider's, and sets it"_test = [] {
         Editor e;
+        expect(e.h.tree().violations().empty()) << "each fact in its place (spec S-18)";
         a11y::Mirror mirror(e.h.runtime());
         const auto first = mirror.refresh();
-        const a11y::Node* top = nullptr;
-        for (const a11y::Node& n : first.nodes)
-            if (n.key == a11y::key_of("main/fade.k1")) top = &n;
+        const accesskit::Node* top = nullptr;
+        for (const accesskit::Node& n : first.nodes)
+            if (n.key == accesskit::key_of("main/fade.k1")) top = &n;
         expect(top != nullptr) << "the key is in the tree it serves";
         if (!top) return;
         expect(top->role == "Slider" && top->label == "Fade, key 2" && top->number && within(*top->number, 1.0) && top->min && top->max) << "a slider with its number and range";
-        expect(top->description.contains("at 0.5") && top->has(a11y::Action::increment) && top->has(a11y::Action::decrement)) << top->description;
+        expect(top->description.contains("at 0.5") && top->has(accesskit::Action::increment) && top->has(accesskit::Action::decrement)) << top->description;
         const double step = top->step.value_or(0);
         expect(step > 0);
-        expect(mirror.perform({.target = a11y::key_of("main/fade.k1"), .action = a11y::Action::decrement}).exit_code() == std::optional<int>(0)) << "stepped down";
+        expect(mirror.perform({.target = accesskit::key_of("main/fade.k1"), .action = accesskit::Action::decrement}).exit_code() == std::optional<int>(0)) << "stepped down";
         expect(within(e.curve("fade").keys[1].value, 1.0 - step, 1e-9)) << "by its step";
-        expect(mirror.perform({.target = a11y::key_of("main/fade.k1"), .action = a11y::Action::set_value, .number = 0.4}).exit_code() == std::optional<int>(0));
+        expect(mirror.perform({.target = accesskit::key_of("main/fade.k1"), .action = accesskit::Action::set_value, .number = 0.4}).exit_code() == std::optional<int>(0));
         expect(within(e.curve("fade").keys[1].value, 0.4)) << "set";
         const auto handle = e.node("main/ease.h0.2");
-        const a11y::Node control = a11y::describe(*handle);
+        const accesskit::Node control = accesskit::describe(*handle);
         expect(control.role == "Slider" && control.label == "Ease, easing after key 1, control 2" && control.description.contains("x 0 ") && control.number && within(*control.number, 1.0)) << control.description;
-        const a11y::Node held = a11y::describe(*e.node("main/held.k1"));
-        expect(held.disabled && !held.has(a11y::Action::increment)) << "a locked key is read, not stepped";
+        const accesskit::Node held = accesskit::describe(*e.node("main/held.k1"));
+        expect(held.disabled && !held.has(accesskit::Action::increment)) << "a locked key is read, not stepped";
         expect(e.act("undo") && e.act("undo")) << "and each step was an entry of the history";
     };
 

@@ -1,0 +1,38 @@
+# The tools of a build, and who shows an image's windows on this system: osal beside this repository at the commit omui.host.opensal
+# names, and openhal-display built at the commit osal names, both by osal's own steps. Said to the steps after it: OSAL,
+# OPENHAL_DISPLAY, OPENHAL_GPU.
+name: windows of a system
+description: mcpp and okrun, and the providers of this system's windows
+runs:
+  using: composite
+  steps:
+    - name: osal, at the commit omui is built over
+      shell: bash
+      run: |
+        rev="$(sed -n 's/^osal\.client *=.*rev *= *"\([0-9a-f]*\)".*/\1/p' modules/host/opensal/mcpp.toml)"
+        git clone -q https://github.com/luban-os/osal.git ../osal
+        git -C ../osal checkout -q "$rev"
+        echo "OSAL=$(cd ../osal && pwd)" >> "$GITHUB_ENV"
+    - name: mcpp and okrun
+      shell: bash
+      run: cd ../osal && bash tools/ci/tools.sh mcpp okrun
+    - name: mcpp as this repository names it
+      shell: bash
+      run: |
+        version="$(sed -n 's/.*"mcpp": *"\([^"]*\)".*/\1/p' .xlings.json)"
+        for attempt in 1 2 3 4 5; do
+          if xlings install "mcpp@$version" -y -g && xlings install -y; then break; fi
+          [ "$attempt" != 5 ] || { echo "::error::mcpp could not be installed"; exit 1; }
+          sleep 30
+        done
+        mcpp --version
+        mcpp self config --mirror GLOBAL -y
+    - name: The displays of this system
+      shell: bash
+      run: |
+        (cd ../osal && bash tools/ci/ohal.sh "$RUNNER_TEMP/ohal")
+        sed -n 's/^OSAL_TEST_DISPLAYS=/OPENHAL_DISPLAY=/p' "$GITHUB_ENV" | tail -1 > "$RUNNER_TEMP/display" && cat "$RUNNER_TEMP/display" >> "$GITHUB_ENV"
+    - name: An X server without a monitor
+      if: runner.os == 'Linux'
+      shell: bash
+      run: sudo apt-get update && sudo apt-get install -y xvfb

@@ -1136,7 +1136,41 @@ public:
         std::filesystem::path   start;         // where it begins (default: the working directory)
         std::string             name;          // save: the name offered
     };
-    using FilesChosen = std::function<void(std::vector<std::filesystem::path>)>;  // none: cancelled
+    // A file or a directory a person chose: a name, and what it holds. A
+    // system need not say where it lies --- a page, a desktop that gives a
+    // program the files themselves --- so it is read and written by this alone.
+    class ChosenFile {
+    public:
+        // How one is reached that has no path; what cannot be done is left out.
+        struct Access {
+            std::function<std::expected<std::string, std::string>()>             read;
+            std::function<std::expected<void, std::string>(std::string_view)>    write;
+            std::function<std::expected<std::vector<ChosenFile>, std::string>()> entries;
+        };
+        explicit ChosenFile(std::filesystem::path path);
+        ChosenFile(std::string name, Access access);
+        [[nodiscard]] const std::string& name() const noexcept { return name_; }
+        // Where the system says it lies; empty where it does not.
+        [[nodiscard]] const std::filesystem::path& path() const noexcept { return path_; }
+        // All it holds; or the reason it cannot be read.
+        [[nodiscard]] std::expected<std::string, std::string> read() const;
+        // These bytes in the place of what it held.
+        std::expected<void, std::string> write(std::string_view bytes) const;
+        // What lies in a directory, by name.
+        [[nodiscard]] std::expected<std::vector<ChosenFile>, std::string> entries() const;
+
+    private:
+        std::string                   name_;
+        std::filesystem::path         path_;
+        std::shared_ptr<const Access> access_;
+    };
+    using FilesChosen = std::function<void(std::vector<ChosenFile>)>;  // none: cancelled
+    // A file the person gave without being asked --- dropped on the window ---, by the name its event has it by: its path,
+    // or, where the system gives the file and not its place, a name a host made for it by `give_file`. None: nothing of that
+    // name was given. The last files without a path are kept (at most given_kept).
+    static constexpr std::size_t given_kept = 256;
+    [[nodiscard]] std::optional<ChosenFile> given_file(std::string_view name) const;
+    std::string give_file(ChosenFile file);
     struct Notice {
         std::string title, body;
         std::string verb;  // pressed: the application's verb it invokes (none: it only tells)

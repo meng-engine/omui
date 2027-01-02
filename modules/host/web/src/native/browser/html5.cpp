@@ -37,6 +37,8 @@ int  omui_web_open_url(const char* url);
 int  omui_web_play_recording(const char* url, double at, double rate);
 void omui_web_frame_began();
 int  omui_web_offer_file(const char* name, const char* type, const char* bytes, int size);
+int  omui_web_choose_files(const char* accept, int many, int number);
+char* omui_web_chosen(int number, std::uint8_t** bytes, std::uint32_t* size);
 int  omui_web_store();
 char* omui_web_store_get(const char* key);
 int  omui_web_store_set(const char* key, const char* value);
@@ -139,7 +141,7 @@ std::uint32_t buttons_of(unsigned short b) {
 }
 
 // What the page's library says (src/js/omui_web.js: the same numbers).
-constexpr int page_text = 1, page_preedit = 2, page_key = 3, page_activate = 4, page_focus = 5, page_agent = 6, page_link = 7, page_scroll = 8, page_media = 9, page_file = 10;
+constexpr int page_text = 1, page_preedit = 2, page_key = 3, page_activate = 4, page_focus = 5, page_agent = 6, page_link = 7, page_scroll = 8, page_media = 9, page_file = 10, page_chosen = 11;
 // KeyboardEvent.keyCode while an input method composes.
 constexpr unsigned composing = 229;
 
@@ -246,6 +248,7 @@ void on_page(int kind, int a, int b, char* text) {
         case page_scroll: asked.push_back({Request::Kind::scroll, std::move(t), a, b}); break;
         case page_media: asked.push_back({Request::Kind::media, {}, a, b}); break;
         case page_file: asked.push_back({Request::Kind::file, std::move(t), a, b}); break;
+        case page_chosen: asked.push_back({Request::Kind::chosen, {}, a, b}); break;
         default: break;
     }
 }
@@ -383,6 +386,18 @@ bool play_recording(std::string_view url, double at, double rate) { return omui_
 void frame_began() { omui_web_frame_began(); }
 bool offer_file(std::string_view name, std::string_view type, std::string_view bytes) {
     return omui_web_offer_file(std::string(name).c_str(), std::string(type).c_str(), bytes.data(), static_cast<int>(bytes.size())) != 0;
+}
+
+bool choose_files(std::string_view accept, bool many, int number) { return omui_web_choose_files(std::string(accept).c_str(), many, number) != 0; }
+std::vector<Chosen> chosen(int number) {
+    std::vector<Chosen> all;
+    std::uint8_t*       bytes = nullptr;
+    std::uint32_t       size = 0;
+    while (char* const name = omui_web_chosen(number, &bytes, &size)) {
+        all.push_back({taken(name), std::string(reinterpret_cast<const char*>(bytes), size)});
+        std::free(bytes);
+    }
+    return all;
 }
 
 bool storage() { return omui_web_store() != 0; }

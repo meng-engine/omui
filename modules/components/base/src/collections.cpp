@@ -671,11 +671,11 @@ spec::SemanticNode TreeView::item(std::string_view path, std::string_view key) c
     for (std::string up = parent_of(key); !up.empty() && depth < 64; up = parent_of(up)) ++depth;
     const auto inside = kids_.find(std::string(key));
     const Value* said = row ? model_->at(*row).fields.get("children") : nullptr;
-    n.value = Value{}.set("level", static_cast<std::int64_t>(depth + 1))
-                  .set("children", inside != kids_.end() ? static_cast<std::int64_t>(inside->second.size()) : said && said->is_number() ? static_cast<std::int64_t>(said->as_double()) : 0);
+    n.properties.set("level", static_cast<std::int64_t>(depth + 1))
+        .set("rows", inside != kids_.end() ? static_cast<std::int64_t>(inside->second.size()) : said && said->is_number() ? static_cast<std::int64_t>(said->as_double()) : 0);
     if (row) {
-        if (const std::string_view note = field_of(model_->at(*row), "note"); !note.empty()) n.value.set("note", note);
-        if (flag(key, "drag", false)) n.value.set("draggable", true);
+        if (const std::string_view note = field_of(model_->at(*row), "note"); !note.empty()) n.value = Value(note);
+        if (flag(key, "drag", false)) n.properties.set("omui.draggable", true);
         n.description = std::string(field_of(model_->at(*row), "doc"));
     }
     n.states.set(State::selected, chosen(key));
@@ -695,8 +695,9 @@ spec::SemanticNode TreeView::item(std::string_view path, std::string_view key) c
 
 void TreeView::semantics(SemanticsContext&, spec::SemanticNode& node) const {
     if (node.name.empty()) node.name = props.label;
-    node.value = Value{}.set("value", props.value).set("rows", static_cast<std::int64_t>(model_ ? model_->size() : 0));
-    if (props.multiple) node.value.set("selected", list_of(props.selected)), node.states.set(State::multiselectable);
+    node.value = props.value;  // what is chosen besides, each item says
+    node.properties.set("rows", static_cast<std::int64_t>(model_ ? model_->size() : 0));
+    if (props.multiple) node.states.set(State::multiselectable);
 }
 
 std::vector<spec::SemanticNode> TreeView::virtual_items(std::string_view path) const {
@@ -1127,7 +1128,7 @@ spec::SemanticNode DataGrid::header_item(std::string_view path, std::size_t c) c
     n.role = Role::column_header;
     n.name = header_of(c);
     const std::string sort = props.sort == props.fields[c] ? "ascending" : props.sort == "-" + props.fields[c] ? "descending" : "none";
-    n.value = Value{}.set("field", props.fields[c]).set("sort", sort);
+    n.properties.set("sort", sort);
     if (attached() && size_.width > 0) {
         const auto widths = column_widths(size_.width);
         float x = 0;
@@ -1165,7 +1166,7 @@ spec::SemanticNode DataGrid::row_item(std::string_view path, std::size_t at) con
 
 void DataGrid::semantics(SemanticsContext&, spec::SemanticNode& node) const {
     if (node.name.empty()) node.name = props.label;
-    node.value = Value{}.set("rows", static_cast<std::int64_t>(order().size())).set("sort", props.sort).set("selected", static_cast<std::int64_t>(props.selected.size()));
+    node.properties.set("rows", static_cast<std::int64_t>(order().size()));
     if (props.multiple) node.states.set(State::multiselectable);
 }
 

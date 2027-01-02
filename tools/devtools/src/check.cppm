@@ -45,7 +45,8 @@
 // distribution  the smallest application's distribution (B4, D-214): example 01 packed for this machine as a
 //           directory; Inter alone of the fonts (at most 0.9 MB), no window system's library.
 // image     one file for every system (an ok image, D-550): example 03 built for x86_64-openkal, unchanged, draws the
-//           picture the native one draws, to the byte.
+//           picture the native one draws, to the byte; with `window`, in a window of this system as well. Given the file
+//           and the picture it drew where it was built, one file is held to one picture on every system.
 // android   omui on Android (W10): example 01 packed into an APK (mcpp.plugins' dist-apk; the platform's
 //           NativeActivity, no Java) and checked inside — the application's library, the C++ runtime, the default
 //           fonts with their licences; then, where the machine can run an emulator (KVM), installed on Android 7.0
@@ -93,7 +94,13 @@ export namespace omui::devtools::check {
 [[nodiscard]] int media(const std::filesystem::path& root, std::vector<std::string> shows, bool check_only);
 [[nodiscard]] int android(const std::filesystem::path& root, const std::filesystem::path& out);
 [[nodiscard]] int distribution(const std::filesystem::path& root, const std::vector<std::string>& profile_args);
-[[nodiscard]] int image(const std::filesystem::path& root, const std::vector<std::string>& profile_args);
+struct OneFile {
+    std::filesystem::path file;     // the image (none: built here)
+    std::filesystem::path expects;  // the picture it drew elsewhere
+    std::filesystem::path keep;     // where the image and the pictures are left
+    bool                  window = false;
+};
+[[nodiscard]] int image(const std::filesystem::path& root, const std::vector<std::string>& profile_args, const OneFile& asked = {});
 [[nodiscard]] int web(const std::filesystem::path& root, std::string_view profile);
 [[nodiscard]] int browser_checks(const std::filesystem::path& root);
 

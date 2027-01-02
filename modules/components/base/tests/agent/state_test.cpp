@@ -92,7 +92,7 @@ static UTest cases{"state", [] {
         expect(after.node("main/name") && after.node("main/name")->states.has(State::focused)) << "the focus where it was";
         (void)new_build.rt.frame({seconds(0.1), {}});
         const auto list = after.node("main/list");
-        expect(list && list->value.get("y") && std::abs(list->value.get("y")->as_double() - 120) < 0.5) << "the list where it was scrolled to: "
+        expect(list && list->properties.get("scroll_y") && std::abs(list->properties.get("scroll_y")->as_double() - 120) < 0.5) << "the list where it was scrolled to: "
                                                                                                          << (list ? list->value.json() : std::string("none"));
         expect(after.node("main/secret") && after.node("main/secret")->value.as_string().empty()) << "the password typed again, not carried";
         const History history = new_build.rt.history(new_build.rt.undo_scope(new_build.rt.root()));

@@ -35,7 +35,7 @@ static UTest cases{"html", [] {
     "each role as HTML has it, its text and its attributes; the projection names each node for the program"_test = [] {
         sem::Snapshot snapshot;
         spec::SemanticNode heading = node("main/title", Role::heading, "Build <with> understanding");
-        heading.value = Value(1.0);
+        heading.properties.set("level", 1);
         spec::SemanticNode save = node("main/save", Role::button, "Save & close");
         save.states.set(State::focusable, true);
         spec::SemanticNode note = node("main/note", Role::paragraph, "Start with \"a working interface\".");

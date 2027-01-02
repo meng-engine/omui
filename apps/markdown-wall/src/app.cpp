@@ -110,7 +110,7 @@ Model::Camera Model::here() const {
         if (!c.focused.empty())
             if (const NodeId page = page_of(*runtime, canvas_path, c.focused); runtime->valid(page)) {
                 const spec::SemanticNode seen = runtime->semantic_node(page);  // kept: what is read from it points into it
-                if (const Value* down = seen.value.get("y")) c.scroll = down->as_double();
+                if (const Value* down = seen.properties.get("scroll_y")) c.scroll = down->as_double();
             }
     }
     return c;
