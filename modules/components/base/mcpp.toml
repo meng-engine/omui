@@ -33,8 +33,8 @@ sources  = ["src/*.cppm", "src/*.cpp", "src/generated/*.cppm", "src/generated/*.
 cxxflags = ["-ffp-contract=off", "-fno-fast-math"]
 
 [dependencies]
-"mrender.text" = { git = "https://github.com/meng-engine/mrender", rev = "1cee95e44cbc097a84f174964bc228175081b2ba" }
-mrender = { git = "https://github.com/meng-engine/mrender", rev = "1cee95e44cbc097a84f174964bc228175081b2ba" }  # the window frame's and liquid glass's own drawing
+"mrender.text" = { git = "https://github.com/meng-engine/mrender", rev = "c499427c0c46c6b56189597886d6ad5f04af902a" }
+mrender = { git = "https://github.com/meng-engine/mrender", rev = "c499427c0c46c6b56189597886d6ad5f04af902a" }  # the window frame's and liquid glass's own drawing
 omui.core = { path = "../../../.", default-features = false, features = ["view"] }
 mlibs.unicode = { git = "https://github.com/meng-engine/mlibs", rev = "6505c50b3659e0af5c30c224b13ef493eed41cbd" }
 mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "6505c50b3659e0af5c30c224b13ef493eed41cbd" }
@@ -74,7 +74,7 @@ modules = { "omui/define" = ["keymap"] }  # `defineKeymap` (omui.lang.ts:define 
 mlibs.text.harfbuzz = { git = "https://github.com/meng-engine/mlibs", rev = "6505c50b3659e0af5c30c224b13ef493eed41cbd" }  # the shaper its tests draw text with (mlibs.text's slot)
 mcpplibs.mtest = "0.11.7"
 mcpplibs.os = "0.4.27"
-mrender.text = { git = "https://github.com/meng-engine/mrender", rev = "1cee95e44cbc097a84f174964bc228175081b2ba" }
+mrender.text = { git = "https://github.com/meng-engine/mrender", rev = "c499427c0c46c6b56189597886d6ad5f04af902a" }
 omui.host.headless = { path = "../../host/headless" }
 # tests/agent, headless_test: the agent's endpoint and the headless host with these components in them. They are
 # tested here, above both: tests that reached up from below made a circle of packages.

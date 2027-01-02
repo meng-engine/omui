@@ -158,3 +158,14 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: failure()
         with: { name: "pictures-${{ matrix.os }}", path: pictures/, retention-days: 7 }
+      # A build tool that ended without a word: whether it does so each time, and what the system wrote of it.
+      - name: What ended, where nothing was said of it
+        if: failure() && runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          mcpp --version
+          okrun --version
+          mcpp build -p omui.example.counter --profile release
+          "directly: $LASTEXITCODE"
+          Get-WinEvent -FilterHashtable @{LogName='Application'; Id=1000} -MaxEvents 5 -ErrorAction SilentlyContinue | Format-List TimeCreated, Message
+          exit 0

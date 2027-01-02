@@ -142,9 +142,9 @@ mlibs.i18n = { git = "https://github.com/meng-engine/mlibs", rev = "6505c50b3659
 "mlibs.i18n.cldr" = { git = "https://github.com/meng-engine/mlibs", rev = "6505c50b3659e0af5c30c224b13ef493eed41cbd" }
 mcpplibs.os           = "0.4.27"
 # The development host (:devhost) draws the application's frames itself, glyphs too.
-mrender = { git = "https://github.com/meng-engine/mrender", rev = "1cee95e44cbc097a84f174964bc228175081b2ba" }
-"mrender.frame" = { git = "https://github.com/meng-engine/mrender", rev = "1cee95e44cbc097a84f174964bc228175081b2ba" }
-"mrender.text" = { git = "https://github.com/meng-engine/mrender", rev = "1cee95e44cbc097a84f174964bc228175081b2ba" }
+mrender = { git = "https://github.com/meng-engine/mrender", rev = "c499427c0c46c6b56189597886d6ad5f04af902a" }
+"mrender.frame" = { git = "https://github.com/meng-engine/mrender", rev = "c499427c0c46c6b56189597886d6ad5f04af902a" }
+"mrender.text" = { git = "https://github.com/meng-engine/mrender", rev = "c499427c0c46c6b56189597886d6ad5f04af902a" }
 mcpplibs.cmdline      = { version = "0.7.0", features = ["agent-skills"] }
 
 # Where `omui::run` shows an application (D-84): a desktop window, on the

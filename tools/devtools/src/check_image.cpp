@@ -39,6 +39,8 @@ std::expected<std::string, std::string> drawn(const fs::path& file, bool window,
     std::vector<std::string> args;
     if (image) args.push_back(mcpplibs::os::fs::utf8(file));
     if (window) args.insert(args.end(), {"--frames", "3"});
+    // Both by the CPU, whose picture is the same everywhere: a native program else takes this system's card.
+    if (window && !image) args.emplace_back("--cpu");
     else args.emplace_back("--headless");
     args.insert(args.end(), {"--png", mcpplibs::os::fs::utf8(picture)});
     // The native program's windows are its system's own, whoever OPENSAL names.

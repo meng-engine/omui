@@ -11,6 +11,7 @@ import mrender.vector;
 import mcpplibs.os;
 import mlibs.compose;
 import mlibs.rhi;
+import mlibs.trace;
 import openhal.link;
 import openhal.display;
 import osal.client;
@@ -158,6 +159,7 @@ class SurfaceWindow;
 
 class Surfaces final : public WindowSystem {
 public:
+    void begin() override;
     std::expected<void, std::string> start(std::string_view) override;
     void hold() override { ++holders_; }
     void release() override { --holders_, stop(); }
@@ -187,16 +189,21 @@ private:
     void returns();
     void hears();                                                            // what has come, each to the window it is about
     void hears(const surface::Message& message, std::span<link::Held> handles);
-    bool waits(std::optional<Clock::time_point> until);                      // for a word of the provider's, or `wake`; whether one came
+    enum class Came : std::uint8_t { nothing, messages, wake };
+    Came waits(std::optional<Clock::time_point> until);                      // for a word of the provider's, or `wake`
     bool has(std::string_view part) const { return to_ && std::ranges::contains(to_->hello().parts, part); }
     template <class M> bool say(const M& message, std::span<const link::Held> handles = {}) { return to_ && to_->say(message, handles); }
+
+    std::expected<std::shared_ptr<osal::client::Surfaces>, std::string> meets();
 
     Reach                                   provider_;
     bool                                    takes_devices_ = false;
     std::mutex                              mutex_;
     std::condition_variable                 rung_;
     bool                                    bell_ = false, woken_ = false;
+    bool                                    heard_ = false;                  // something since the last poll
     std::shared_ptr<osal::client::Surfaces> to_;                             // … whose thread rings that bell: it goes first
+    std::future<std::expected<std::shared_ptr<osal::client::Surfaces>, std::string>> begun_;    // asked for, and not taken yet
     std::vector<SurfaceWindow*>             windows_;
     int                                     holders_ = 0;
     std::optional<Clock::time_point>        gone_since_;                     // the provider is looked for since then
@@ -290,6 +297,7 @@ public:
 
     // The provider says when a person saw the last one, at the display's refresh: until then another is not drawn.
     bool held_to_refresh() override { return true; }
+    bool seen_by_its_first_frame() override { return true; }
     bool busy() override {
         of_.hears();
         return !by_device_ && surface_->waits() && !surface_->gone() && (surface_->state().flags & is::seen) != 0;
@@ -297,7 +305,7 @@ public:
     // Drawn into the memory the provider reads, where it takes one now; else kept until it does.
     void present(const mrender::raster::Surface& frame, std::optional<std::span<const mrender::RowSpan>> rows) override {
         if (frame.width() <= 0 || frame.height() <= 0) return;
-        if (sized(frame) || !rows) owed_.assign(1, {0, 0, width_, height_});
+        if (sized(frame.width(), frame.height()) || !rows) owed_.assign(1, {0, 0, width_, height_});
         else
             for (const mrender::RowSpan band : *rows) owes(band);
         whole_ = true;
@@ -306,8 +314,33 @@ public:
         else
             for (const auto& r : owed_) keeps(frame, r);
     }
+    std::optional<Canvas> canvas(int width, int height, std::span<const mrender::RowSpan> rows) override {
+        const auto one = by_device_ || width <= 0 || height <= 0 || surface_->state().wide != static_cast<std::uint32_t>(width) || surface_->state().high != static_cast<std::uint32_t>(height)
+                             ? std::nullopt : surface_->next();
+        if (!one || one->stride != one->width * 4) return std::nullopt;
+        // What it lacks is as it was shown, but for what is drawn anew.
+        const bool whole = sized(width, height) || !shown_ || !pixels_.empty() || !owed_.empty();
+        owed_.clear();
+        if (whole) owed_.push_back({0, 0, width_, height_});
+        else {
+            std::vector<bool> lacks(static_cast<std::size_t>(height_));
+            const auto mark = [&](int top, int bottom, bool as) { std::fill(lacks.begin() + std::clamp(top, 0, height_), lacks.begin() + std::clamp(bottom, std::clamp(top, 0, height_), height_), as); };
+            for (const auto& r : one->stale) mark(r.y, r.y + r.height, true);
+            for (const mrender::RowSpan band : rows) owes(band), mark(band.top, band.bottom, false);
+            for (int y = 0; y < height_; ++y)
+                if (lacks[static_cast<std::size_t>(y)]) std::copy_n(shown_->row(static_cast<std::uint32_t>(y)), width_, one->row(static_cast<std::uint32_t>(y)));
+        }
+        drawing_ = *one;
+        return Canvas{.pixels = mrender::raster::Surface::over({reinterpret_cast<mrender::raster::Rgba8*>(one->bytes.data()), one->bytes.size() / 4}, width_, height_), .whole = whole};
+    }
+    void present_drawn() override {
+        if (!drawing_) return;
+        surface_->show(std::exchange(owed_, {}));
+        shown_ = std::exchange(drawing_, std::nullopt);
+        std::vector<std::uint32_t>{}.swap(pixels_), whole_ = true;
+    }
     void present_band(const mrender::raster::Surface& frame, mrender::RowSpan band) override {
-        sized(frame);
+        sized(frame.width(), frame.height());
         if (owes(band)) keeps(frame, owed_.back());
         whole_ = band.bottom >= height_;
         shows();
@@ -382,9 +415,9 @@ private:
     static std::uint32_t pixels(float logical) { return static_cast<std::uint32_t>(std::max(0.0f, std::round(logical))); }
     void becomes(surface::As as) { of_.say(surface::Become{surface_->number(), as, of_.act_}); }
     // Another size is another picture: what was owed of the one before is not its.
-    bool sized(const mrender::raster::Surface& frame) {
-        if (width_ == frame.width() && height_ == frame.height()) return false;
-        width_ = frame.width(), height_ = frame.height(), whole_ = false, owed_.clear(), pixels_.clear(), shown_.reset();
+    bool sized(int width, int height) {
+        if (width_ == width && height_ == height) return false;
+        width_ = width, height_ = height, whole_ = false, owed_.clear(), pixels_.clear(), shown_.reset();
         return true;
     }
     bool owes(mrender::RowSpan band) {
@@ -483,7 +516,7 @@ private:
     // The picture as it was presented last, blue, green, red, opacity: kept here until the provider takes it, and then in
     // the memory it was given.
     std::vector<std::uint32_t>          pixels_;
-    std::optional<osal::client::Canvas> shown_;
+    std::optional<osal::client::Canvas> shown_, drawing_;
     int                          width_ = 0, height_ = 0;
     bool                         whole_ = false;
     std::vector<::opensal::Rect> owed_;
@@ -639,8 +672,8 @@ SurfaceWindow* Surfaces::window_of(std::uint32_t surface) const {
     return window == windows_.end() ? nullptr : *window;
 }
 
-std::expected<void, std::string> Surfaces::start(std::string_view) {
-    if (to_ && !to_->over()) return {};
+// Who shows the windows, started or connected to, and what it can do heard.
+std::expected<std::shared_ptr<osal::client::Surfaces>, std::string> Surfaces::meets() {
     const auto rings = [this] {
         {
             const std::lock_guard held{mutex_};
@@ -648,7 +681,18 @@ std::expected<void, std::string> Surfaces::start(std::string_view) {
         }
         rung_.notify_all();
     };
-    auto met = provider_ ? provider_().and_then([&](link::Provider provider) { return osal::client::Surfaces::at(std::move(provider), rings); }) : osal::client::Surfaces::open(rings);
+    return provider_ ? provider_().and_then([&](link::Provider provider) { return osal::client::Surfaces::at(std::move(provider), rings); }) : osal::client::Surfaces::open(rings);
+}
+
+// Another program's start is most of the time until the first window: it goes on beside this one's.
+void Surfaces::begin() {
+    if (!to_ && !begun_.valid()) begun_ = std::async(std::launch::async, [this] { return meets(); });
+}
+
+std::expected<void, std::string> Surfaces::start(std::string_view) {
+    if (to_ && !to_->over()) return {};
+    const mlibs::trace::Span span("start.provider", "host");  // what is left of it: until it has said what it can do
+    auto met = begun_.valid() ? begun_.get() : meets();
     if (!met) return std::unexpected(met.error());
     to_ = *std::move(met);
     theirs_ = {}, mine_.reset(), ended_ = false, typed_to_ = 0, act_ = 0;
@@ -660,34 +704,36 @@ std::expected<void, std::string> Surfaces::start(std::string_view) {
 
 void Surfaces::stop() {
     if (holders_ > 0 || !windows_.empty()) return;
-    to_.reset(), gone_since_.reset(), ended_ = false;
+    to_.reset(), begun_ = {}, gone_since_.reset(), ended_ = false;
 }
 
 std::expected<std::unique_ptr<SystemWindow>, std::string> Surfaces::open(const Opening& opening) {
     if (auto met = start({}); !met) return std::unexpected(met.error());
+    const mlibs::trace::Span span("start.surface", "host");  // from asking for the window until it has a size
     auto window = std::make_unique<SurfaceWindow>(*this, opening);
     // It has a size once the provider has said one.
     for (const auto until = Clock::now() + kPatience; !window->opened_;) {
         if (window->surface_->gone()) return std::unexpected(std::format("no window is given: {}", *window->surface_->gone()));
         if (to_->over()) return std::unexpected("the surfaces' provider is gone");
-        if (!waits(until)) return std::unexpected("the surfaces' provider says nothing of the window");
+        if (waits(until) == Came::nothing) return std::unexpected("the surfaces' provider says nothing of the window");
         hears();
     }
     return window;
 }
 
-bool Surfaces::waits(std::optional<Clock::time_point> until) {
+Surfaces::Came Surfaces::waits(std::optional<Clock::time_point> until) {
     std::unique_lock held{mutex_};
     const auto come = [&] { return bell_ || woken_; };
     if (until) (void)rung_.wait_until(held, *until, come);
     else rung_.wait(held, come);
-    return std::exchange(bell_, false) | std::exchange(woken_, false);
+    const bool messages = std::exchange(bell_, false);
+    return std::exchange(woken_, false) ? Came::wake : messages ? Came::messages : Came::nothing;
 }
 
 void Surfaces::hears() {
     if (!to_) return;
     std::vector<link::Held> handles;
-    while (auto message = to_->next(&handles)) hears(*message, handles), handles.clear();
+    while (auto message = to_->next(&handles)) heard_ = true, hears(*message, handles), handles.clear();
     if (to_->over()) returns();
 }
 
@@ -771,7 +817,9 @@ std::vector<Polled> Surfaces::poll(std::span<SystemWindow* const> windows, bool 
     if (gone_since_ && !ended_ && windows_.size()) timeout = std::min(timeout.value_or(kLooks), kLooks);
     std::optional<Clock::time_point> until = timeout ? std::optional(Clock::now() + *timeout) : std::nullopt;
     if (!takes_.empty()) until = std::min(until.value_or(asked_until_), asked_until_);
-    if (wait && !waiting() && waits(until)) hears();
+    // The bell may be of what was heard already, and told by the poll before: that ends no wait.
+    for (auto came = Came::messages; wait && came == Came::messages && !heard_ && !waiting();) came = waits(until), hears();
+    heard_ = false;
     // One that does not give what it copied has given nothing.
     if (!takes_.empty() && Clock::now() >= asked_until_) given({});
     if (end_.stop_requested() && !std::exchange(told_end_, true))

@@ -150,8 +150,21 @@ public:
     // nobody. The loop draws the next once that one was seen (its poll wakes then), so that a frame shows what there is when
     // it can be shown. A system that takes one at any time says no.
     [[nodiscard]] virtual bool busy() { return false; }
+    // Whether nothing of the window is seen before it has a frame. Then none stands in for the first one (a ground, where an
+    // application has not drawn yet), which would wait until that was seen.
+    [[nodiscard]] virtual bool seen_by_its_first_frame() { return false; }
     // The frame shown. `rows`: only those bands changed since the frame shown last; none: the whole frame.
     virtual void present(const mrender::raster::Surface& frame, std::optional<std::span<const mrender::RowSpan>> rows = std::nullopt) = 0;
+    // The memory the next frame of this size is seen from, for a window that has one: the frame is drawn there, so nothing is
+    // copied and the frame is kept once. `rows` are to be drawn, blue first (mrender::FrameOptions::blue_first); the others hold
+    // what was shown last, or none does (`whole`) and every row is to be drawn. Then it is `present_drawn`. None: no frame can be
+    // drawn there now, and one drawn elsewhere is given to `present`.
+    struct Canvas {
+        mrender::raster::Surface pixels;  // over that memory
+        bool                     whole = false;
+    };
+    [[nodiscard]] virtual std::optional<Canvas> canvas([[maybe_unused]] int width, [[maybe_unused]] int height, [[maybe_unused]] std::span<const mrender::RowSpan> rows) { return std::nullopt; }
+    virtual void present_drawn() {}
     // The frame the window already shows, sent into its own framebuffer one band of rows at a time, top to bottom: the
     // framebuffer is whole, as after `present`, once the band ending at the last row is sent.
     virtual void present_band(const mrender::raster::Surface& frame, mrender::RowSpan band) = 0;
@@ -191,6 +204,9 @@ public:
     virtual ~WindowSystem() = default;
     [[nodiscard]] virtual WindowHabits habits() const noexcept { return {}; }
 
+    // A host is made, and a window of it opens soon: what of the start needs nothing of this program --- another program that
+    // has the windows --- may begin, and goes on beside what this one prepares. Nothing is waited for.
+    virtual void begin() {}
     // Brought up as a window's opening does, before any window: a device can then be made on a thread of its own while the
     // window and the first frame are prepared. Idempotent; `open` calls it.
     virtual std::expected<void, std::string> start(std::string_view video_driver) = 0;

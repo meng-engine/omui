@@ -203,6 +203,8 @@ struct SdlWindow final : SystemWindow {
     bool choose_files(const Runtime::FileChoice& choice, Runtime::FilesChosen chosen) override;
     bool held_to_refresh() override;
     void present(const mrender::raster::Surface& frame, std::optional<std::span<const mrender::RowSpan>> rows) override;
+    std::optional<Canvas> canvas(int width, int height, std::span<const mrender::RowSpan> rows) override;
+    void present_drawn() override;
     void present_band(const mrender::raster::Surface& frame, mrender::RowSpan band) override;
     void release_framebuffer() override;
     bool take_framebuffer() override;
@@ -220,6 +222,7 @@ struct SdlWindow final : SystemWindow {
     bool                    shown_ = false;        // a frame is there (read back from it)
     SDL_Surface*            surface_ = nullptr;    // the framebuffer the frame shown last went into
     std::vector<SDL_Rect>   bands_;                // the bands sent last
+    bool whole_ = false;  // what `canvas` gave is to be shown whole
     std::unordered_map<std::string, SDL_Cursor*> cursors_;
     std::string             shape_ = "default";
     bool                    typing_ = false;
@@ -1130,6 +1133,32 @@ void SdlWindow::present(const mrender::raster::Surface& frame, std::optional<std
     SDL_RenderClear(renderer_);
     SDL_RenderTexture(renderer_, texture_, nullptr, nullptr);
     SDL_RenderPresent(renderer_);
+}
+
+// The window's surface is where the frame is seen from, and one frame after another lies there: each has the rows of the one
+// before. Blue first is how X11 and Windows keep it; another system's is given frames (`present`).
+std::optional<host::SystemWindow::Canvas> SdlWindow::canvas(int width, int height, std::span<const mrender::RowSpan> rows) {
+    SDL_Surface* const surface = framebuffer_ && width > 0 && height > 0 ? window_surface(*this) : nullptr;
+    if (!surface || surface->w != width || surface->h != height || surface->pitch != width * 4 || SDL_MUSTLOCK(surface)) return std::nullopt;
+    if (surface->format != SDL_PIXELFORMAT_BGRX32 && surface->format != SDL_PIXELFORMAT_BGRA32) return std::nullopt;
+    const bool whole = !shown_ || surface != surface_;
+    bands_.clear();
+    if (!whole)
+        for (const mrender::RowSpan band : rows) {
+            const int top = std::clamp(band.top, 0, height), bottom = std::clamp(band.bottom, top, height);
+            if (bottom > top) bands_.push_back(SDL_Rect{0, top, width, bottom - top});
+        }
+    surface_ = surface, whole_ = whole;
+    return Canvas{.pixels = mrender::raster::Surface::over({static_cast<mrender::raster::Rgba8*>(surface->pixels), static_cast<std::size_t>(width) * static_cast<std::size_t>(height)}, width, height),
+                  .whole = whole};
+}
+
+void SdlWindow::present_drawn() {
+    if (!surface_) return;
+    if (whole_) (void)SDL_UpdateWindowSurface(window_);
+    else if (!bands_.empty()) (void)SDL_UpdateWindowSurfaceRects(window_, bands_.data(), static_cast<int>(bands_.size()));
+    shown_ = true;
+    SDL_SetBooleanProperty(SDL_GetSurfaceProperties(surface_), holding, true);
 }
 
 void SdlWindow::present_band(const mrender::raster::Surface& frame, mrender::RowSpan band) {

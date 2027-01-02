@@ -154,6 +154,36 @@ static UTest cases{"host.opensal", [] {
         expect(until([&] { return !desktop.step(false); })) << "closed by a person, it ends";
     };
 
+    "what a person does while a frame is on its way is one turn, and the frame after it shows all of it"_test = [] {
+        person().density = 120;
+        (void)system();
+        agent::install();
+        DesktopOptions options;
+        options.title = "A list";
+        options.size = {240, 160};
+        options.fonts = &fonts();
+        options.app = "opensal-test";
+        options.agent = false, options.accessibility = false, options.follow_system = false;
+        Desktop desktop(options);
+        expect(fatal(desktop.open().has_value()));
+        std::vector<Element> rows;
+        for (int i = 0; i < 400; ++i) rows.push_back(box({.width = 200, .height = 20, .background = Color::hex(i % 2 ? 0xff336699 : 0xffffffff)}));
+        desktop.mount("main", column({}, {scroll({.id = "list", .width = 240, .height = 160}, {column({.id = "rows"}, std::move(rows))})}));
+        const auto number = person().number("A list");
+        for (int i = 0; i < 40; ++i) (void)desktop.step(false), std::this_thread::sleep_for(2ms);
+        const auto        before = desktop.frames_shown();
+        std::atomic<bool> done = false;
+        std::jthread      turns([&] {    // a wheel that tells of itself a thousand times a second
+            for (int i = 0; i < 400; ++i) (void)person().at->turns(number, 70, 50, 0, i % 40 < 20 ? 1 : -1), std::this_thread::sleep_for(1ms);
+            done = true;
+            (void)person().at->turns(number, 70, 50, 0, 1);
+        });
+        std::size_t loops = 0;
+        while (!done) (void)desktop.step(true), ++loops;
+        const auto frames = desktop.frames_shown() - before;
+        expect(frames >= 5u && loops <= frames * 2 + 10) << std::format("{} turns of the loop for {} frames", loops, frames);
+    };
+
     "asked to end by the system, a program closes its windows as a person would, and ends in order"_test = [] {
         if constexpr (std::filesystem::path::preferred_separator != '/') return;  // what asks a program to end here is a console's
         else {

@@ -180,6 +180,40 @@ void declare(const Probe& probe, mlibs::cts::Against who, std::source_location a
                 check.that(table.shows(*window, frame), std::format("the rows of change {} and no others", turn));
             }
         }, Level::exact);
+        add("frame.drawn", {"sees"}, [](Check& check, Table& table) {
+            SystemWindow* const window = table.open(check);
+            if (!window) return;
+            auto frame = picture(*window, 40);
+            const std::array<mrender::RowSpan, 1> all{{{0, frame.height()}}};
+            // Drawn where it is seen from: these rows, blue first. What was there before is not looked at.
+            const auto draws = [&](std::span<const mrender::RowSpan> rows) {
+                std::optional<SystemWindow::Canvas> canvas;
+                if (!table.until([&] { return window->busy() ? false : (canvas = window->canvas(frame.width(), frame.height(), rows), true); }) || !canvas) return false;
+                for (const auto& band : canvas->whole ? std::span<const mrender::RowSpan>(all) : rows) {
+                    for (int y = band.top; y < band.bottom; ++y) std::copy_n(frame.row(y), frame.width(), canvas->pixels.row(y));
+                    mrender::raster::turn_red_and_blue(canvas->pixels, band.top, band.bottom);
+                }
+                window->present_drawn();
+                return true;
+            };
+            if (!draws(all)) return;    // a window that has no such memory is given its frames
+            if (!check.that(table.shows(*window, frame), "a person sees what was drawn there")) return;
+            const auto back = window->read_back();
+            check.that(back && std::ranges::equal(back->pixels(), frame.pixels()), "and it is read back as it was");
+            for (int turn = 1; turn <= 4; ++turn) {
+                const std::array<mrender::RowSpan, 2> rows{{{4 * turn, 4 * turn + 3}, {60, 61 + turn}}};
+                for (const auto& band : rows)
+                    for (int y = band.top; y < band.bottom; ++y) std::ranges::fill(std::span(frame.row(y), static_cast<std::size_t>(frame.width())), mrender::raster::Rgba8{static_cast<std::uint8_t>(60 * turn), 20, 30, 255});
+                if (!check.that(draws(rows), "the next is drawn there too")) return;
+                check.that(table.shows(*window, frame), std::format("the rows of change {} and no others", turn));
+            }
+            // And a frame that is given after them is seen, and one drawn there after that.
+            frame = picture(*window, 90);
+            window->present(frame);
+            check.that(table.shows(*window, frame), "a frame that is given comes after those");
+            frame = picture(*window, 120);
+            if (draws(all)) check.that(table.shows(*window, frame), "and one that is drawn there after it");
+        }, Level::exact);
         add("frame.last", {"sees"}, [](Check& check, Table& table) {
             SystemWindow* const window = table.open(check);
             if (!window) return;
