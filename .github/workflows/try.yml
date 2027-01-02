@@ -27,6 +27,8 @@ jobs:
         run: |
           git clone -q https://github.com/luban-os/osal.git ../osal
           (cd ../osal && bash tools/ci/tools.sh mcpp)
+      - name: the version
+        run: |
           sed -i 's/"mcpp": *"[^"]*"/"mcpp": "${{ matrix.version }}"/' .xlings.json
           for attempt in 1 2 3; do
             if xlings install "mcpp@${{ matrix.version }}" -y -g && xlings install -y; then break; fi
