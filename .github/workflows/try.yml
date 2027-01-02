@@ -7,56 +7,30 @@ env:
   XLINGS_NON_INTERACTIVE: '1'
 jobs:
   try:
-    name: ${{ matrix.version }} ${{ matrix.how }}
+    name: as the check does it
     runs-on: windows-2025
-    timeout-minutes: 90
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { version: 2027.1.2.1,   how: watched }
-          - { version: 2026.12.29.2, how: watched }
-          - { version: 2027.1.2.1,   how: unscheduled }
-          - { version: 2026.12.26.1, how: plain }
+    timeout-minutes: 120
     defaults:
       run:
         shell: bash
     steps:
       - uses: actions/checkout@v4
-      - name: xlings and mcpp
-        run: |
-          git clone -q https://github.com/luban-os/osal.git ../osal
-          (cd ../osal && bash tools/ci/tools.sh mcpp)
-      - name: the version
-        run: |
-          sed -i 's/"mcpp": *"[^"]*"/"mcpp": "${{ matrix.version }}"/' .xlings.json
-          for attempt in 1 2 3; do
-            if xlings install "mcpp@${{ matrix.version }}" -y -g && xlings install -y; then break; fi
-            sleep 20
-          done
-          mcpp --version
-          mcpp self config --mirror GLOBAL -y
-          find ~/.xlings/data/xpkgs/xim-x-mcpp -name 'mcpp.exe' | head
-      - name: The build
+      - uses: ./.github/actions/windows-of-a-system
+      - name: The repository's tool, as the check builds it
+        run: mcpp build -p tools/devtools --profile ci 2>&1 | grep -v "declared as git\|declare '" | tail -5
+      - name: The example
         shell: pwsh
         run: |
-          $payload = "$HOME\.xlings\data\xpkgs\xim-x-mcpp\${{ matrix.version }}"
-          Get-ChildItem $payload -Recurse -Force -File | Sort-Object Length -Descending | Select-Object -First 8 | ForEach-Object { "$($_.Length) $($_.FullName)" }
-          Get-ChildItem "$HOME\.xlings\data\xpkgs\xim-x-okrun" -Recurse -Force -File -ErrorAction SilentlyContinue | Sort-Object Length -Descending | Select-Object -First 4 | ForEach-Object { "$($_.Length) $($_.FullName)" }
-          $program = Get-ChildItem $payload -Recurse -Force -File | Sort-Object Length -Descending | Select-Object -First 1
-          $okrun = Get-ChildItem "$HOME\.xlings\data\xpkgs\xim-x-okrun" -Recurse -Force -File -Filter 'okrun*.exe' | Sort-Object Length -Descending | Select-Object -First 1
-          $line = @()
-          if ($program.Extension -ne '.exe') { $line += $okrun.FullName }
-          $line += $program.FullName
-          "the program: $line"
-          if ('${{ matrix.how }}' -eq 'unscheduled') { $env:MCPP_BMI_SCHEDULE = 'off' }
-          $line += @('build', '-p', 'omui.example.counter', '--profile', 'release')
-          if ('${{ matrix.how }}' -eq 'watched') {
-            $cdb = 'C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\cdb.exe'
-            & $cdb -g -G -c '.echo STOPPED; .lastevent; !teb; r; kn 80; ~*k 12; lm; q' @line 2>&1 | Tee-Object -FilePath watched.txt | Select-String -NotMatch 'declared as git|declare .mlibs' | Select-Object -Last 400
-          } else {
-            $rest = $line[1..($line.Length - 1)]
-            & $line[0] @rest 2>&1 | Select-String -NotMatch 'declared as git|declare .mlibs' | Select-Object -Last 60
-            "ended: $LASTEXITCODE"
+          $payload = "$HOME\.xlings\data\xpkgs\xim-x-mcpp\2027.1.2.1"
+          $program = (Get-ChildItem $payload -Recurse -Force -File | Sort-Object Length -Descending | Select-Object -First 1).FullName
+          "the program: $program"
+          foreach ($turn in 1..2) {
+            & $program build -p omui.example.counter --profile release 2>&1 | Select-String -NotMatch 'declared as git|declare .m' | Select-Object -Last 8
+            "turn ${turn}: $LASTEXITCODE"
+            if ($LASTEXITCODE -eq 0) { exit 0 }
           }
+          $cdb = 'C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\cdb.exe'
+          & $cdb -g -G -c '.echo STOPPED; .lastevent; !teb; r; kn 60; ~*k 12; lm; q' $program build -p omui.example.counter --profile release 2>&1 | Out-File -Encoding utf8 watched.txt
+          $at = (Select-String -Path watched.txt -Pattern 'STOPPED' | Select-Object -First 1).LineNumber
+          Get-Content watched.txt | Select-Object -Skip ([Math]::Max(0, $at - 30)) -First 330
           exit 0
