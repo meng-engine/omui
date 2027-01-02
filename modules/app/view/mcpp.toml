@@ -24,12 +24,12 @@ sources = ["src/*.cppm", "src/*.cpp"]
 omui.app = { path = ".." }
 omui.core = { path = "../../../.", default-features = false, features = ["view"] }
 omui.viewdoc = { path = "../../viewdoc" }
-meng.agent = { git = "https://github.com/meng-engine/magent", rev = "3a944faf93075af1a4e3ce854159c7570a8d6a8b" }
-"meng.agent.control" = { git = "https://github.com/meng-engine/magent", rev = "3a944faf93075af1a4e3ce854159c7570a8d6a8b" }
+meng.agent = { git = "https://github.com/meng-engine/magent", rev = "a7ea58ad9f8e6f82afb6412a4947301cb90494e7" }
+"meng.agent.control" = { git = "https://github.com/meng-engine/magent", rev = "a7ea58ad9f8e6f82afb6412a4947301cb90494e7" }
 omui.lang.ts = { path = "../../lang/ts" }  # what a view's module imports
-mlibs.ts = { git = "https://github.com/meng-engine/mlibs", rev = "6505c50b3659e0af5c30c224b13ef493eed41cbd" }  # a view's declaration, evaluated
-mlibs.i18n = { git = "https://github.com/meng-engine/mlibs", rev = "6505c50b3659e0af5c30c224b13ef493eed41cbd" }
-mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "6505c50b3659e0af5c30c224b13ef493eed41cbd" }  # hash, quote
+mlibs.ts = { git = "https://github.com/meng-engine/mlibs", rev = "c43eb2bc021a96b687690c2ec8d2f3a77fa00932" }  # a view's declaration, evaluated
+mlibs.i18n = { git = "https://github.com/meng-engine/mlibs", rev = "c43eb2bc021a96b687690c2ec8d2f3a77fa00932" }
+mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "c43eb2bc021a96b687690c2ec8d2f3a77fa00932" }  # hash, quote
 openlifa.openas = "0.2.8"
 mcpplibs.os  = "0.4.27"
 
@@ -38,6 +38,6 @@ programs = "directory"
 
 [dev-dependencies]
 mcpplibs.mtest = "0.11.7"
-mlibs.text.harfbuzz = { git = "https://github.com/meng-engine/mlibs", rev = "6505c50b3659e0af5c30c224b13ef493eed41cbd" }
+mlibs.text.harfbuzz = { git = "https://github.com/meng-engine/mlibs", rev = "c43eb2bc021a96b687690c2ec8d2f3a77fa00932" }
 omui.ui.base = { path = "../../components/base" }  # what the example's view is made of
 omui.host.headless = { path = "../../host/headless" }

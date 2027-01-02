@@ -34,18 +34,18 @@ sources = ["src/*.cppm", "src/*.cpp"]
 [dependencies]
 omui.core = { path = "../../../." }
 omui.agent = { path = "../../agent" }  # the endpoint, through the agent surface's slot (installed by the program's root)
-mrender.cells = { git = "https://github.com/meng-engine/mrender", rev = "c499427c0c46c6b56189597886d6ad5f04af902a" }
-mlibs.text = { git = "https://github.com/meng-engine/mlibs", rev = "6505c50b3659e0af5c30c224b13ef493eed41cbd" }  # the cell measure, its own
-mlibs.compose = { git = "https://github.com/meng-engine/mlibs", rev = "6505c50b3659e0af5c30c224b13ef493eed41cbd" }
-meng.agent = { git = "https://github.com/meng-engine/magent", rev = "3a944faf93075af1a4e3ce854159c7570a8d6a8b" }
-"meng.agent.control" = { git = "https://github.com/meng-engine/magent", rev = "3a944faf93075af1a4e3ce854159c7570a8d6a8b" }
-mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "6505c50b3659e0af5c30c224b13ef493eed41cbd" }
-mlibs.geom = { git = "https://github.com/meng-engine/mlibs", rev = "6505c50b3659e0af5c30c224b13ef493eed41cbd" }  # a colour as #rrggbb
+mrender.cells = { git = "https://github.com/meng-engine/mrender", rev = "594f68b8a0c9a0d4876b20b0c184d53f118d792f" }
+mlibs.text = { git = "https://github.com/meng-engine/mlibs", rev = "c43eb2bc021a96b687690c2ec8d2f3a77fa00932" }  # the cell measure, its own
+mlibs.compose = { git = "https://github.com/meng-engine/mlibs", rev = "c43eb2bc021a96b687690c2ec8d2f3a77fa00932" }
+meng.agent = { git = "https://github.com/meng-engine/magent", rev = "a7ea58ad9f8e6f82afb6412a4947301cb90494e7" }
+"meng.agent.control" = { git = "https://github.com/meng-engine/magent", rev = "a7ea58ad9f8e6f82afb6412a4947301cb90494e7" }
+mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "c43eb2bc021a96b687690c2ec8d2f3a77fa00932" }
+mlibs.geom = { git = "https://github.com/meng-engine/mlibs", rev = "c43eb2bc021a96b687690c2ec8d2f3a77fa00932" }  # a colour as #rrggbb
 openlifa.openas = "0.2.8"
 mcpplibs.os   = "0.4.27"  # raw keys, the terminal's size, the standard streams
 
 [dev-dependencies]
 mcpplibs.mtest = "0.11.7"
-meng.agent.cts = { git = "https://github.com/meng-engine/magent", rev = "3a944faf93075af1a4e3ce854159c7570a8d6a8b" }  # the agent contract's suite on the terminal's subject
+meng.agent.cts = { git = "https://github.com/meng-engine/magent", rev = "a7ea58ad9f8e6f82afb6412a4947301cb90494e7" }  # the agent contract's suite on the terminal's subject
 omui.ui.base = { path = "../../components/base" }         # the components a window shows, in cells
-mlibs.image = { git = "https://github.com/meng-engine/mlibs", rev = "6505c50b3659e0af5c30c224b13ef493eed41cbd" }         # its decoder's slot, absent here as in a terminal's program
+mlibs.image = { git = "https://github.com/meng-engine/mlibs", rev = "c43eb2bc021a96b687690c2ec8d2f3a77fa00932" }         # its decoder's slot, absent here as in a terminal's program

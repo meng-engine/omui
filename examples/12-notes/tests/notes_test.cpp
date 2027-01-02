@@ -165,6 +165,6 @@ UTest cases{"example.notes", [] {
         expect(eq(verb(h, "notes.open", Value{}.set("key", "n9")).exit_code().value_or(-1), 1));
 
         // Re-pinned with UI5 step 2: a block of text is as tall as its lines (no rounding up to a whole pixel).
-        expect(eq(first, std::string("24edcb45bf295823")));  // the help says the macros are TypeScript (D-138)
+        expect(eq(first, std::string("e54356f1116eded7")));  // the help says the macros are TypeScript (D-138)
     };
 }};

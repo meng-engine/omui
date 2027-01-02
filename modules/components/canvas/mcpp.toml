@@ -35,18 +35,18 @@ sources  = ["src/*.cppm", "src/*.cpp", "src/kit/*.cppm", "src/kit/*.cpp"]
 cxxflags = ["-ffp-contract=off", "-fno-fast-math"]
 
 [dependencies]
-"mrender.text" = { git = "https://github.com/meng-engine/mrender", rev = "c499427c0c46c6b56189597886d6ad5f04af902a" }
+"mrender.text" = { git = "https://github.com/meng-engine/mrender", rev = "594f68b8a0c9a0d4876b20b0c184d53f118d792f" }
 omui.core = { path = "../../../.", default-features = false, features = ["view"] }
-mrender = { git = "https://github.com/meng-engine/mrender", rev = "c499427c0c46c6b56189597886d6ad5f04af902a" }
-mlibs.memory = { git = "https://github.com/meng-engine/mlibs", rev = "6505c50b3659e0af5c30c224b13ef493eed41cbd" }
-mlibs.geom = { git = "https://github.com/meng-engine/mlibs", rev = "6505c50b3659e0af5c30c224b13ef493eed41cbd" }
-mlibs.text = { git = "https://github.com/meng-engine/mlibs", rev = "6505c50b3659e0af5c30c224b13ef493eed41cbd" }
+mrender = { git = "https://github.com/meng-engine/mrender", rev = "594f68b8a0c9a0d4876b20b0c184d53f118d792f" }
+mlibs.memory = { git = "https://github.com/meng-engine/mlibs", rev = "c43eb2bc021a96b687690c2ec8d2f3a77fa00932" }
+mlibs.geom = { git = "https://github.com/meng-engine/mlibs", rev = "c43eb2bc021a96b687690c2ec8d2f3a77fa00932" }
+mlibs.text = { git = "https://github.com/meng-engine/mlibs", rev = "c43eb2bc021a96b687690c2ec8d2f3a77fa00932" }
 sunrisepeak.hanim = { git = "https://github.com/Sunrisepeak/hanim", rev = "101482354ce4f2ec7de5e33fe6d7512816487485", default-features = false }
-mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "6505c50b3659e0af5c30c224b13ef493eed41cbd" }
+mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "c43eb2bc021a96b687690c2ec8d2f3a77fa00932" }
 omui.expr = { path = "../../expr" }              # the kit's declarative behaviours: their operations' arguments
-mlibs.statechart = { git = "https://github.com/meng-engine/mlibs", rev = "6505c50b3659e0af5c30c224b13ef493eed41cbd" }  # … compiled to a chart, run on its Run (CV1.4–CV1.5)
-mlibs.json = { git = "https://github.com/meng-engine/mlibs", rev = "6505c50b3659e0af5c30c224b13ef493eed41cbd" }   # … read as their JSON
-mlibs.xdef = { git = "https://github.com/meng-engine/mlibs", rev = "6505c50b3659e0af5c30c224b13ef493eed41cbd" }   # … their snapshot's format checked first (D-209)
+mlibs.statechart = { git = "https://github.com/meng-engine/mlibs", rev = "c43eb2bc021a96b687690c2ec8d2f3a77fa00932" }  # … compiled to a chart, run on its Run (CV1.4–CV1.5)
+mlibs.json = { git = "https://github.com/meng-engine/mlibs", rev = "c43eb2bc021a96b687690c2ec8d2f3a77fa00932" }   # … read as their JSON
+mlibs.xdef = { git = "https://github.com/meng-engine/mlibs", rev = "c43eb2bc021a96b687690c2ec8d2f3a77fa00932" }   # … their snapshot's format checked first (D-209)
 
 [features]
 # The behaviours' design (src/design/, module omui.ui.canvas.design; CV1.9): read, compiled and changed where each value
@@ -54,20 +54,20 @@ mlibs.xdef = { git = "https://github.com/meng-engine/mlibs", rev = "6505c50b3659
 design = { sources = ["src/design/*.cppm", "src/design/*.cpp"] }
 
 [feature-deps.design]
-meng.agent = { git = "https://github.com/meng-engine/magent", rev = "3a944faf93075af1a4e3ce854159c7570a8d6a8b", features = ["documents"] }  # a kind's files: the changes spliced into them
-"meng.agent.control" = { git = "https://github.com/meng-engine/magent", rev = "3a944faf93075af1a4e3ce854159c7570a8d6a8b" }
+meng.agent = { git = "https://github.com/meng-engine/magent", rev = "a7ea58ad9f8e6f82afb6412a4947301cb90494e7", features = ["documents"] }  # a kind's files: the changes spliced into them
+"meng.agent.control" = { git = "https://github.com/meng-engine/magent", rev = "a7ea58ad9f8e6f82afb6412a4947301cb90494e7" }
 openlifa.openas      = "0.2.8"
 mcpplibs.os          = "0.4.27"
-mlibs.ts = { git = "https://github.com/meng-engine/mlibs", rev = "6505c50b3659e0af5c30c224b13ef493eed41cbd" }  # a module evaluated, and where it writes each value
+mlibs.ts = { git = "https://github.com/meng-engine/mlibs", rev = "c43eb2bc021a96b687690c2ec8d2f3a77fa00932" }  # a module evaluated, and where it writes each value
 
 [test]
 features = ["design"]
 
 [build-dependencies]
 omui.build = { path = "../../../tools/build", host-module = true }
-openlifa.openmui = { git = "https://github.com/openlifa/openmui", rev = "ea1f2976bf20db80dfa262e986e915258932df02" }  # its registry/: what the contracts are generated against
+openlifa.openmui = { git = "https://github.com/openlifa/openmui", rev = "a70da6399d60332aaee45a2118e8144de677f040" }  # its registry/: what the contracts are generated against
 
 [dev-dependencies]
 mcpplibs.mtest = "0.11.7"
 omui.host.headless = { path = "../../host/headless" }
-meng.agent.cts = { git = "https://github.com/meng-engine/magent", rev = "3a944faf93075af1a4e3ce854159c7570a8d6a8b" }  # tests/design_test.cpp: the design service's suite
+meng.agent.cts = { git = "https://github.com/meng-engine/magent", rev = "a7ea58ad9f8e6f82afb6412a4947301cb90494e7" }  # tests/design_test.cpp: the design service's suite

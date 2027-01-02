@@ -186,9 +186,9 @@ void declare(const Probe& probe, mlibs::cts::Against who, std::source_location a
             auto frame = picture(*window, 40);
             const std::array<mrender::RowSpan, 1> all{{{0, frame.height()}}};
             // Drawn where it is seen from: these rows, blue first. What was there before is not looked at.
-            const auto draws = [&](std::span<const mrender::RowSpan> rows) {
+            const auto draws = [&](std::span<const mrender::RowSpan> rows, const mrender::Moved& moved = {}) {
                 std::optional<SystemWindow::Canvas> canvas;
-                if (!table.until([&] { return window->busy() ? false : (canvas = window->canvas(frame.width(), frame.height(), rows), true); }) || !canvas) return false;
+                if (!table.until([&] { return window->busy() ? false : (canvas = window->canvas(frame.width(), frame.height(), rows, moved), true); }) || !canvas) return false;
                 for (const auto& band : canvas->whole ? std::span<const mrender::RowSpan>(all) : rows) {
                     for (int y = band.top; y < band.bottom; ++y) std::copy_n(frame.row(y), frame.width(), canvas->pixels.row(y));
                     mrender::raster::turn_red_and_blue(canvas->pixels, band.top, band.bottom);
@@ -206,6 +206,16 @@ void declare(const Probe& probe, mlibs::cts::Against who, std::source_location a
                     for (int y = band.top; y < band.bottom; ++y) std::ranges::fill(std::span(frame.row(y), static_cast<std::size_t>(frame.width())), mrender::raster::Rgba8{static_cast<std::uint8_t>(60 * turn), 20, 30, 255});
                 if (!check.that(draws(rows), "the next is drawn there too")) return;
                 check.that(table.shows(*window, frame), std::format("the rows of change {} and no others", turn));
+            }
+            // Rows that were shown, elsewhere: the window has them, and what came where they were is drawn.
+            for (const int down : {-7, 5, 12, -3}) {
+                const int              width = frame.width() - 20, top = std::max(0, down) + 8, bottom = 90 + std::min(0, down);
+                const mrender::Moved   moved{{10, top, width, bottom - top}, down};
+                mrender::move(frame, moved);
+                const mrender::RowSpan came = down > 0 ? mrender::RowSpan{8, top} : mrender::RowSpan{bottom, 90};
+                for (int y = came.top; y < came.bottom; ++y) std::ranges::fill(std::span(frame.row(y), static_cast<std::size_t>(frame.width())), mrender::raster::Rgba8{20, static_cast<std::uint8_t>(90 + 3 * down), 30, 255});
+                if (!check.that(draws({&came, 1}, moved), "the next is drawn there too")) return;
+                check.that(table.shows(*window, frame), std::format("the rows taken {} down, and those that came", down));
             }
             // And a frame that is given after them is seen, and one drawn there after that.
             frame = picture(*window, 90);

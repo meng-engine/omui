@@ -832,7 +832,7 @@ static UTest cases{"ui.base", [] {
         for (int y = 0; y < px.height(); ++y) hash.bytes(std::as_bytes(std::span(px.row(y), static_cast<std::size_t>(px.width()))));
         std::println("ui.base overlays {:016x}", hash.value());
         expect(h.save_png(scratch_dir("ui-base-overlays") / "overlays@2x.png").has_value());
-        expect(hash.value() == 0x72c22151093a094cULL) << std::format("overlays {:016x}", hash.value());
+        expect(hash.value() == 0xac75b21f6e354e5cULL) << std::format("overlays {:016x}", hash.value());
     };
 
     "list: a thousand rows, the visible ones materialised, all of them queryable (S-7)"_test = [] {
@@ -1051,7 +1051,7 @@ static UTest cases{"ui.base", [] {
         std::println("ui.base gallery {:016x}", hash.value());
         expect(h.save_png(scratch_dir("ui-base") / "gallery@2x.png").has_value());
         // Pinned: GCC and LLVM, Linux, macOS and Windows draw these bytes.
-        expect(hash.value() == 0x9ebc220003683659ULL) << std::format("gallery {:016x}", hash.value());
+        expect(hash.value() == 0x404963e3b8cb7fe9ULL) << std::format("gallery {:016x}", hash.value());
         // The same gallery as vectors: every control named, nothing left as pixels.
         const auto vectors = h.svg();
         expect(vectors.has_value()) << (vectors ? "" : vectors.error().text());
@@ -1126,7 +1126,7 @@ static UTest cases{"ui.base", [] {
         // timing. The reviewed middle frame agrees on GCC and LLVM; both
         // source and rest remain unchanged.
         expect(before == 0x4b96f196fc28423cULL) << std::format("before {:016x}", before);
-        expect(mid == 0x35db1e7db2c348e1ULL) << std::format("mid {:016x}", mid);
+        expect(mid == 0x48facf15e154efd8ULL) << std::format("mid {:016x}", mid);
         expect(rest == 0xbf27e7fc58818d4dULL) << std::format("rest {:016x}", rest);
     };
 }};

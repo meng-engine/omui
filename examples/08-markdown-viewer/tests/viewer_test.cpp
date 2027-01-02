@@ -151,6 +151,6 @@ UTest cases{"example.markdown-viewer", [] {
         std::println("    pixels {}", hash.hex());
         // Pinned: GCC and LLVM, Linux, macOS and Windows draw these bytes.
         // Re-pinned with UI5 step 2: a block of text is as tall as its lines (no rounding up to a whole pixel).
-        expect(eq(hash.hex(), std::string("e907f02618c9e7b8")));
+        expect(eq(hash.hex(), std::string("9d80ad35c8447944")));
     };
 }};

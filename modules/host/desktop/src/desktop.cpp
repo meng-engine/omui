@@ -166,7 +166,8 @@ struct DesktopWindow::Impl final : WindowHost {
     // last ten in motion took more than half the display's interval — and whether the window needs its device.
     double                                          cpu_frame_ms = 0;
     double                                          device_ms = -1;  // the last frame's on the device, where it is measured
-    std::span<const mrender::RowSpan>               changed_rows;  // the last update's bands (the tracker's, until its next)
+    std::span<const mrender::RowSpan>               drawn_rows;    // the last update's bands (the tracker's, until its next)
+    std::vector<mrender::RowSpan>                   changed_rows;  // and with them the rows that were taken elsewhere
     std::array<bool, 10>                            over_budget{};
     std::size_t                                     motion_frames = 0;
     bool                                            device_needed = false;
@@ -765,17 +766,17 @@ struct DesktopWindow::Impl final : WindowHost {
         const auto drawing = std::chrono::steady_clock::now();
         {
             mlibs::trace::Span span("render", "host");
-            changed_rows = damage.update(list, w, hgt, scale, {&runtime->images(), glyphs.get()});
+            drawn_rows = damage.update(list, w, hgt, scale, {&runtime->images(), glyphs.get()}, true);
         }
         // In bands at once — but not the first frames of a window the device takes over (UI9): the pool's threads would stay
         // for frames the CPU no longer draws.
         const bool parallel = options.parallel_raster && !taking_over;
         const mrender::RowSpan whole{0, hgt};
         // Where no device takes the window over, which begins with the CPU's frame, it is drawn where it is seen from.
-        if (auto canvas = taking_over || handed_back ? std::nullopt : window->canvas(w, hgt, changed_rows)) {
+        if (auto canvas = taking_over || handed_back ? std::nullopt : window->canvas(w, hgt, drawn_rows, damage.moved())) {
             {
                 mlibs::trace::Span span("render", "host");
-                draw_rows(list, scale, canvas->pixels, canvas->whole ? std::span(&whole, 1) : changed_rows, parallel, true);
+                draw_rows(list, scale, canvas->pixels, canvas->whole ? std::span(&whole, 1) : drawn_rows, parallel, true);
             }
             mlibs::trace::Span span("present", "host");
             window->present_drawn();
@@ -785,12 +786,14 @@ struct DesktopWindow::Impl final : WindowHost {
             if (anew) frame = mrender::raster::Surface(w, hgt);
             {
                 mlibs::trace::Span span("render", "host");
-                draw_rows(list, scale, frame, anew ? std::span(&whole, 1) : changed_rows, parallel);
+                if (!anew) mrender::move(frame, damage.moved());
+                draw_rows(list, scale, frame, anew ? std::span(&whole, 1) : drawn_rows, parallel);
             }
             mlibs::trace::Span span("present", "host");
             // The bands that changed, which is all the window's own framebuffer is sent (UI10: a small change costs
             // the CPU little, however large the window); every row the first time and after a resize.
-            window->present(frame, anew || damage.full() ? std::nullopt : std::optional(changed_rows));
+            mrender::changed_rows(drawn_rows, damage.moved(), changed_rows);
+            window->present(frame, anew || damage.full() ? std::nullopt : std::optional<std::span<const mrender::RowSpan>>(changed_rows));
         }
         drawn_w = w, drawn_h = hgt;
         shown = h;

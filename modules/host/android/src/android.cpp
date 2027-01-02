@@ -86,7 +86,7 @@ struct Surfaced {
         const mrender::FrameLayer layer{.name = "ui", .list = &list, .resources = resources, .scale = scale};
         mrender::FrameOptions how;
         how.background = Color::transparent();
-        how.rows = damage.update(list, width, height, scale, resources);
+        how.rows = damage.update(list, width, height, scale, resources, true), how.moved = damage.moved();
         how.parallel = &raster_parallel();
         if (!how.rows.empty()) (void)composed.render({&layer, 1}, frame, how);
         pixels.resize(static_cast<std::size_t>(width) * height * 4);
@@ -270,7 +270,7 @@ struct AndroidHost::Impl {
         how.background = options.background;
         how.external = [this](std::uint64_t number) { return runtime->picture(number); };  // a world in a viewport
         // Only the rows the list changes, their bands drawn at the same time: the bytes of a whole render.
-        how.rows = damage.update(list, width, height, scale, resources);
+        how.rows = damage.update(list, width, height, scale, resources, true), how.moved = damage.moved();
         how.parallel = &raster_parallel();
         if (!how.rows.empty()) (void)composed.render({&ui_layer, 1}, frame, how);
         const auto* first = reinterpret_cast<const std::uint8_t*>(frame.row(0));

@@ -652,6 +652,9 @@ void Runtime::Impl::compute_bounds(NodeId id, Point origin, const Affine& parent
         n.frame.y = placed->y;
     }
     n.content_offset = n.type->scroll_offset ? n.type->scroll_offset(n.instance) : Point{};
+    // By whole pixels of the display, where they are what moves it: its rows are then the last frame's, elsewhere
+    // (mrender::DamageTracker::moved), and its text is as sharp in motion as at rest.
+    if (parent_world.translation_only() && scale > 0) n.content_offset = {std::round(n.content_offset.x * scale) / scale, std::round(n.content_offset.y * scale) / scale};
 
     // The local transform: the frame's offset, then the visual transforms
     // about the centre — as drawn now (their transitions part way), and as

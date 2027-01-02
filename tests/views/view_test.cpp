@@ -1357,7 +1357,7 @@ static UTest cases{"view", [] {
         expect(mlibs::image::save_png(scratch_dir("view") / "scene@2x.png", v).has_value());
         expect(rt.display_list().balanced());
         // Pinned: GCC and LLVM, Linux, macOS and Windows render this scene to the same bytes.
-        expect(h.value() == 0xc1562298c3eb74e8ULL) << std::format("pixels {:016x}", h.value());
+        expect(h.value() == 0xf2c6be6cf897e7beULL) << std::format("pixels {:016x}", h.value());
         expect(rt.display_list().hash() == list_hash) << std::format("list {:016x}", rt.display_list().hash());
     };
 

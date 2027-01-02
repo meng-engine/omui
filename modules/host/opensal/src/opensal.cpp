@@ -314,7 +314,7 @@ public:
         else
             for (const auto& r : owed_) keeps(frame, r);
     }
-    std::optional<Canvas> canvas(int width, int height, std::span<const mrender::RowSpan> rows) override {
+    std::optional<Canvas> canvas(int width, int height, std::span<const mrender::RowSpan> rows, const mrender::Moved& moved) override {
         const auto one = by_device_ || width <= 0 || height <= 0 || surface_->state().wide != static_cast<std::uint32_t>(width) || surface_->state().high != static_cast<std::uint32_t>(height)
                              ? std::nullopt : surface_->next();
         if (!one || one->stride != one->width * 4) return std::nullopt;
@@ -326,9 +326,22 @@ public:
             std::vector<bool> lacks(static_cast<std::size_t>(height_));
             const auto mark = [&](int top, int bottom, bool as) { std::fill(lacks.begin() + std::clamp(top, 0, height_), lacks.begin() + std::clamp(bottom, std::clamp(top, 0, height_), height_), as); };
             for (const auto& r : one->stale) mark(r.y, r.y + r.height, true);
-            for (const mrender::RowSpan band : rows) owes(band), mark(band.top, band.bottom, false);
-            for (int y = 0; y < height_; ++y)
-                if (lacks[static_cast<std::size_t>(y)]) std::copy_n(shown_->row(static_cast<std::uint32_t>(y)), width_, one->row(static_cast<std::uint32_t>(y)));
+            const auto& to = moved.to;
+            if (moved) mark(to.y, to.y + to.height, true);
+            for (const mrender::RowSpan band : rows) mark(band.top, band.bottom, false);
+            mrender::changed_rows(rows, moved, changed_);
+            for (const mrender::RowSpan band : changed_) owes(band);
+            for (int y = 0; y < height_; ++y) {
+                if (!lacks[static_cast<std::size_t>(y)]) continue;
+                const auto* was = shown_->row(static_cast<std::uint32_t>(y));
+                auto*       row = one->row(static_cast<std::uint32_t>(y));
+                if (!moved || y < to.y || y >= to.y + to.height) std::copy_n(was, width_, row);
+                else {
+                    std::copy_n(was, to.x, row);
+                    std::copy_n(shown_->row(static_cast<std::uint32_t>(y - moved.down)) + to.x, to.width, row + to.x);
+                    std::copy_n(was + to.x + to.width, width_ - to.x - to.width, row + to.x + to.width);
+                }
+            }
         }
         drawing_ = *one;
         return Canvas{.pixels = mrender::raster::Surface::over({reinterpret_cast<mrender::raster::Rgba8*>(one->bytes.data()), one->bytes.size() / 4}, width_, height_), .whole = whole};
@@ -520,6 +533,7 @@ private:
     int                          width_ = 0, height_ = 0;
     bool                         whole_ = false;
     std::vector<::opensal::Rect> owed_;
+    std::vector<mrender::RowSpan> changed_;
     bool                         by_device_ = false;                         // a device shows its pictures
     Drawn                        drawn_;
     std::vector<WindowPart>      parts_;
