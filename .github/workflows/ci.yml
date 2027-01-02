@@ -15,7 +15,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  XLINGS_VERSION: v2026.12.23.1
+  XLINGS_VERSION: v2027.1.2.4
   XLINGS_NON_INTERACTIVE: '1'
 
 jobs:
