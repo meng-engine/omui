@@ -34,14 +34,14 @@ main = "src/main.cpp"
 sources = ["src/*.cppm", "src/*.cpp"]
 
 [dependencies]
-mlibs.text.fonts = { git = "https://github.com/meng-engine/mlibs", rev = "a41a60505eea6bf278fd30af7b561f7cfa485452" }  # every script it shows carried with it (D-214)
+mlibs.text.fonts = { git = "https://github.com/meng-engine/mlibs", rev = "6505c50b3659e0af5c30c224b13ef493eed41cbd" }  # every script it shows carried with it (D-214)
 mcpplibs.cmdline = "0.7.0"
 omui.sdk = { path = "../../modules/sdk" }
 omui.theme = { path = "../../modules/theme" }
-mlibs.math = { git = "https://github.com/meng-engine/mlibs", rev = "a41a60505eea6bf278fd30af7b561f7cfa485452" }
-mlibs.geom = { git = "https://github.com/meng-engine/mlibs", rev = "a41a60505eea6bf278fd30af7b561f7cfa485452" }  # a colour as #rrggbb
+mlibs.math = { git = "https://github.com/meng-engine/mlibs", rev = "6505c50b3659e0af5c30c224b13ef493eed41cbd" }
+mlibs.geom = { git = "https://github.com/meng-engine/mlibs", rev = "6505c50b3659e0af5c30c224b13ef493eed41cbd" }  # a colour as #rrggbb
 mcpplibs.os          = "0.4.27"
 
 [dev-dependencies]
 mcpplibs.mtest = "0.11.7"
-mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "a41a60505eea6bf278fd30af7b561f7cfa485452" }
+mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "6505c50b3659e0af5c30c224b13ef493eed41cbd" }

@@ -232,10 +232,10 @@ void NumberInput::commit_draft() {
 
 void NumberInput::semantics(SemanticsContext&, spec::SemanticNode& node) const {
     if (node.name.empty()) node.name = props.label;
-    Value v = Value{}.set("value", props.value).set("step", props.step);
-    if (props.min > -1e299) v.set("min", props.min);
-    if (props.max < 1e299) v.set("max", props.max);
-    node.value = std::move(v);
+    node.value = props.value;
+    node.properties.set("step", props.step);
+    if (props.min > -1e299) node.properties.set("min", props.min);
+    if (props.max < 1e299) node.properties.set("max", props.max);
     node.states.set(State::disabled, props.disabled).set(State::editable, !props.disabled);
 }
 

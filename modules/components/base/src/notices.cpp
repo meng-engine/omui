@@ -144,7 +144,7 @@ bool Alert::on_event(EventContext& ctx, const InputEvent& e) {
 void Alert::semantics(SemanticsContext&, spec::SemanticNode& node) const {
     if (node.name.empty()) node.name = props.title.empty() ? props.message : props.message.empty() ? props.title : props.title + ": " + props.message;
     static constexpr std::array<std::string_view, 4> tones{"info", "success", "warning", "danger"};
-    node.value = Value{}.set("tone", std::string(tones[static_cast<std::size_t>(props.tone)]));
+    node.properties.set("tone", tones[static_cast<std::size_t>(props.tone)]);
     if (!props.action.empty() && node.description.empty()) node.description = props.action;
     std::erase_if(node.actions, [&](const spec::ActionDesc& a) {
         return (a.name == "activate" && props.action.empty()) || (a.name == "dismiss" && !props.dismissible);
@@ -330,7 +330,7 @@ spec::SemanticNode Stepper::item(std::string_view path, std::size_t i) const {
 
 void Stepper::semantics(SemanticsContext&, spec::SemanticNode& node) const {
     if (node.name.empty()) node.name = props.label;
-    node.value = Value{}.set("value", props.value).set("steps", static_cast<std::int64_t>(props.steps.size()));
+    node.value = props.value;
 }
 
 std::vector<spec::SemanticNode> Stepper::virtual_items(std::string_view path) const {

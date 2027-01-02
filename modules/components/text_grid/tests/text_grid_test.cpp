@@ -4,7 +4,6 @@
 import std;
 import mlibs.text.harfbuzz;
 
-import omui.accessibility;
 import omui.host.headless;
 import omui.host.terminal;
 import omui.ui.base;
@@ -17,7 +16,6 @@ import mcpplibs.mtest;
 using namespace mlibs::testing;
 using namespace mcpplibs::mtest;
 using namespace omui;
-namespace a11y = omui::accessibility;
 
 namespace {
 

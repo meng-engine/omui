@@ -161,11 +161,12 @@ UTest cases{"ui.manipulate.point_brush", [] {
 
     "a screen reader hears how many points there are, what is held and where the brush is"_test = [] {
         Painter p;
+        expect(p.h.tree().violations().empty()) << "each fact in its place (spec S-18)";
         a11y::Mirror mirror(p.h.runtime());
         const auto tree = mirror.refresh();
-        const a11y::Node* node = nullptr;
-        for (const a11y::Node& one : tree.nodes)
-            if (one.key == a11y::key_of("main")) node = &one;
+        const accesskit::Node* node = nullptr;
+        for (const accesskit::Node& one : tree.nodes)
+            if (one.key == accesskit::key_of("main")) node = &one;
         expect(fatal(node != nullptr));
         expect(node->label == "Values" && node->description.contains("4 points, 2 above 0") && node->description.contains("a brush of 10 at 50, 10, adding 1")) << node->description;
     };

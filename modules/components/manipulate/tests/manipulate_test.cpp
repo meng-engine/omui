@@ -480,17 +480,18 @@ UTest cases{"ui.manipulate", [] {
 
     "a screen reader reads a box and its place, and moves it as the person's own act"_test = [] {
         Editor e;
+        expect(e.h.tree().violations().empty()) << "each fact in its place (spec S-18)";
         a11y::Mirror mirror(e.h.runtime());
         const auto first = mirror.refresh();
-        const a11y::Node* top = nullptr;
-        for (const a11y::Node& n : first.nodes)
-            if (n.key == a11y::key_of("main/a")) top = &n;
+        const accesskit::Node* top = nullptr;
+        for (const accesskit::Node& n : first.nodes)
+            if (n.key == accesskit::key_of("main/a")) top = &n;
         expect(top != nullptr) << "the box is in the tree it serves";
         if (!top) return;
         expect(top->label == "a" && top->description.contains("x 40, y 40, 120 by 80") && top->bounds) << top->description;
-        const a11y::Node held = a11y::describe(*e.node("main/lock"));
+        const accesskit::Node held = accesskit::describe(*e.node("main/lock"));
         expect(held.disabled) << "a locked box is read, not moved";
-        expect(mirror.perform({.target = a11y::key_of("main/a"), .action = a11y::Action::click}).exit_code() == std::optional<int>(0) && e.chosen() == std::vector<std::string>{"a"}) << "a click chooses it";
+        expect(mirror.perform({.target = accesskit::key_of("main/a"), .action = accesskit::Action::click}).exit_code() == std::optional<int>(0) && e.chosen() == std::vector<std::string>{"a"}) << "a click chooses it";
     };
 
     "pinned: the page, the boxes, the chosen one with its handles, a locked one dashed, the guides of a drag under way"_test = [] {

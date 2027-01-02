@@ -29,15 +29,16 @@ sources = ["src/*.cppm", "src/*.cpp"]
 omui.host.desktop = { path = "../desktop" }
 omui.agent = { path = "../../agent" }  # who reads the program is brought to its endpoint
 omui.core = { path = "../../../." }
-mrender = { git = "https://github.com/meng-engine/mrender", rev = "1cee95e44cbc097a84f174964bc228175081b2ba" }
-mlibs.compose = { git = "https://github.com/meng-engine/mlibs", rev = "a41a60505eea6bf278fd30af7b561f7cfa485452" }
-mlibs.rhi = { git = "https://github.com/meng-engine/mlibs", rev = "a41a60505eea6bf278fd30af7b561f7cfa485452" }  # a device claims its windows (rhi::Target)
+mrender = { git = "https://github.com/meng-engine/mrender", rev = "c499427c0c46c6b56189597886d6ad5f04af902a" }
+mlibs.compose = { git = "https://github.com/meng-engine/mlibs", rev = "6505c50b3659e0af5c30c224b13ef493eed41cbd" }
+mlibs.rhi = { git = "https://github.com/meng-engine/mlibs", rev = "6505c50b3659e0af5c30c224b13ef493eed41cbd" }  # a device claims its windows (rhi::Target)
+mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "6505c50b3659e0af5c30c224b13ef493eed41cbd" }  # mlibs.trace
 mcpplibs.os       = "0.4.27"
-osal.client       = { git = "https://github.com/luban-os/osal.git", rev = "c41140d9fd4bb789ddc6e8139f6a60f846abcc8d" }
+osal.client       = { git = "https://github.com/luban-os/osal.git", rev = "4b4d37029b4594ee313a3d1a82e49d43db5e075e" }
 openlifa.openas   = "0.2.8"
-openlifa.openhal  = "0.7.0"
-openhal.link      = { git = "https://github.com/luban-os/ohal.git", rev = "4ff5b559644b5f34469b329409dcdd52a730fc3c" }
-openlifa.opensal  = "0.8.2"
+openlifa.openhal  = "0.8.1"
+openhal.link      = { git = "https://github.com/luban-os/ohal.git", rev = "705c7b2b8362f422b9c7443a275fdcf60f681643" }
+openlifa.opensal  = { git = "https://github.com/openlifa/opensal.git", rev = "ef3ac7e334fd8d5bfd0b56524e77105a2881640b" }
 
 [test]
 programs = "directory"  # tests/opensal/: one program, each file run and filtered as before
@@ -45,8 +46,8 @@ programs = "directory"  # tests/opensal/: one program, each file run and filtere
 [dev-dependencies]
 meng.agent = { git = "https://github.com/meng-engine/magent", rev = "3a944faf93075af1a4e3ce854159c7570a8d6a8b" }
 omui.host.desktop.cts = { path = "../desktop/cts" }
-"mlibs.text" = { git = "https://github.com/meng-engine/mlibs", rev = "a41a60505eea6bf278fd30af7b561f7cfa485452" }
-mlibs.text.harfbuzz = { git = "https://github.com/meng-engine/mlibs", rev = "a41a60505eea6bf278fd30af7b561f7cfa485452" }  # the shaper its tests draw text with (mlibs.text's slot)
-osal.headless     = { git = "https://github.com/luban-os/osal.git", rev = "c41140d9fd4bb789ddc6e8139f6a60f846abcc8d" }
-osal.server       = { git = "https://github.com/luban-os/osal.git", rev = "c41140d9fd4bb789ddc6e8139f6a60f846abcc8d" }
+"mlibs.text" = { git = "https://github.com/meng-engine/mlibs", rev = "6505c50b3659e0af5c30c224b13ef493eed41cbd" }
+mlibs.text.harfbuzz = { git = "https://github.com/meng-engine/mlibs", rev = "6505c50b3659e0af5c30c224b13ef493eed41cbd" }  # the shaper its tests draw text with (mlibs.text's slot)
+osal.headless     = { git = "https://github.com/luban-os/osal.git", rev = "4b4d37029b4594ee313a3d1a82e49d43db5e075e" }
+osal.server       = { git = "https://github.com/luban-os/osal.git", rev = "4b4d37029b4594ee313a3d1a82e49d43db5e075e" }
 mcpplibs.mtest    = "0.11.7"

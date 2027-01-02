@@ -1,5 +1,5 @@
 // omui.semantic:html — the semantic tree as HTML (D-236, G2). What a node is in ARIA and the text its element holds:
-// what the Web host's live mirror gives each node (omui.host.web), and a static projection of a snapshot — what a
+// what the Web host's live mirror gives each node (omui.host.web; its attributes are spec::aria_attributes), and a static projection of a snapshot — what a
 // reader without JavaScript, or a search engine, reads before the program runs. One mapping for both, so the page's
 // text before and after the program starts is the semantic tree's.
 export module omui.semantic:html;
@@ -11,10 +11,6 @@ import :tree;
 import :look;
 
 export namespace omui::semantic {
-
-// A node's ARIA attributes, sorted by name: its role (none for the root, which is no `application`, and none for a
-// generic container), its name where its role takes one, its states, a range's value and bounds, a heading's level.
-[[nodiscard]] std::vector<std::pair<std::string, std::string>> aria_attributes(const spec::SemanticNode& node);
 
 // The text an element holds: its name where ARIA gives its role none (a paragraph, a generic run of text), and its
 // value where it is no range's (a text box's text).

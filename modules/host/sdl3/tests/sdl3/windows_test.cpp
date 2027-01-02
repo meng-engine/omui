@@ -353,10 +353,10 @@ static UTest cases{"host.sdl3.windows", [] {
         if (!d.accessibility_mirror() || !other.accessibility_mirror()) return;
         (void)d.accessibility_mirror()->refresh();
         (void)other.accessibility_mirror()->refresh();
-        expect(d.accessibility_mirror()->id_of(accessibility::key_of("main/alpha")).has_value() && !d.accessibility_mirror()->id_of(accessibility::key_of("tools/beta")).has_value());
-        expect(other.accessibility_mirror()->id_of(accessibility::key_of("tools/beta")).has_value() && !other.accessibility_mirror()->id_of(accessibility::key_of("main/alpha")).has_value());
+        expect(d.accessibility_mirror()->id_of(accesskit::key_of("main/alpha")).has_value() && !d.accessibility_mirror()->id_of(accesskit::key_of("tools/beta")).has_value());
+        expect(other.accessibility_mirror()->id_of(accesskit::key_of("tools/beta")).has_value() && !other.accessibility_mirror()->id_of(accesskit::key_of("main/alpha")).has_value());
         // What a screen reader asks of the second window is performed in the second's interface, as the person's input.
-        other.accessibility_mirror()->queue({.target = accessibility::key_of("tools/beta"), .action = accessibility::Action::click});
+        other.accessibility_mirror()->queue({.target = accesskit::key_of("tools/beta"), .action = accesskit::Action::click});
         for (int i = 0; i < 20 && second_presses.peek() == 0; ++i) d.step(false);
         expect(second_presses.peek() == 1 && first_presses.peek() == 0) << std::format("{} {}", first_presses.peek(), second_presses.peek());
     };

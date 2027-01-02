@@ -138,7 +138,6 @@ void Radio::paint_over(PaintContext& ctx) const {
 void Radio::semantics(SemanticsContext&, spec::SemanticNode& node) const {
     if (node.name.empty()) node.name = props.label;
     node.states.set(State::checked, chosen());
-    node.value = Value(props.value);
 }
 
 ActResult Radio::select(ActContext&) {

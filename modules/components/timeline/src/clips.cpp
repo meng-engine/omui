@@ -475,7 +475,9 @@ spec::SemanticNode Tracks::item_node(std::string_view path, std::size_t index) c
     item.role = Role::slider;
     item.name = span.label;
     item.description = std::format("on {}, from {} to {}", model_.rows[span.row].label, seconds_text(span.start), seconds_text(span.start + span.length));
-    item.value = Value{}.set("value", span.start).set("min", 0.0).set("max", std::max(span.start, props.time)).set("step", 1 / model_.rate).set("start", span.start).set("end", span.start + span.length);
+    item.value = span.start;
+    item.properties.set("min", 0.0).set("max", std::max(span.start, props.time)).set("step", 1 / model_.rate);
+    item.properties.set("omui.end", span.start + span.length);
     item.states.set(State::selected, std::ranges::contains(chosen_, index));
     const Rect box = attached() ? services().bounds(this->node()) : Rect{};
     if (const auto part = box_of(span.id)) item.bounds = spec::Rect{box.x + part->x, box.y + part->y, part->width, part->height};

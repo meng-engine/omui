@@ -519,7 +519,6 @@ export import :look;
 export import :html;
 == omui.semantic:html
 namespace omui::semantic {
-  [[nodiscard]] std::vector<std::pair<std::string, std::string>> aria_attributes(const spec::SemanticNode& node);
   [[nodiscard]] std::string element_text(const spec::SemanticNode& node);
   struct Inline {
     std::string tag;
@@ -606,6 +605,7 @@ namespace omui::semantic {
     std::optional<Query> query;
     bool absent = false;
     bool settled = false;
+    bool changed = false;
     [[nodiscard]] static std::expected<Condition, QueryFailure> parse(const Value& v);
   };
   [[nodiscard]] bool glob(std::string_view pattern, std::string_view text) noexcept;
@@ -674,6 +674,7 @@ namespace omui::semantic {
     explicit Tree(Runtime& runtime, TreeOptions options = {…});
     [[nodiscard]] Snapshot snapshot(const SnapshotOptions& options = {…});
     [[nodiscard]] spec::SemanticDelta changes();
+    [[nodiscard]] bool changed();
     [[nodiscard]] std::vector<spec::SemanticNode> find(const Query& query);
     [[nodiscard]] std::optional<spec::SemanticNode> node(std::string_view id);
     Envelope act(std::string_view id, std::string_view action, const Invocation& call = {…});
@@ -2173,7 +2174,24 @@ namespace omui {
       std::filesystem::path start;
       std::string name;
     };
-    using FilesChosen = std::function<void(std::vector<std::filesystem::path>)>;
+    class ChosenFile {
+      struct Access {
+        std::function<std::expected<std::string, std::string>()> read;
+        std::function<std::expected<void, std::string>(std::string_view)> write;
+        std::function<std::expected<std::vector<ChosenFile>, std::string>()> entries;
+      };
+      explicit ChosenFile(std::filesystem::path path);
+      ChosenFile(std::string name, Access access);
+      [[nodiscard]] const std::string& name() const noexcept;
+      [[nodiscard]] const std::filesystem::path& path() const noexcept;
+      [[nodiscard]] std::expected<std::string, std::string> read() const;
+      std::expected<void, std::string> write(std::string_view bytes) const;
+      [[nodiscard]] std::expected<std::vector<ChosenFile>, std::string> entries() const;
+    };
+    using FilesChosen = std::function<void(std::vector<ChosenFile>)>;
+    static constexpr std::size_t given_kept = 256;
+    [[nodiscard]] std::optional<ChosenFile> given_file(std::string_view name) const;
+    std::string give_file(ChosenFile file);
     struct Notice {
       std::string title, body;
       std::string verb;

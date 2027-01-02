@@ -109,6 +109,9 @@ bool may_draw_on_device(const DesktopOptions& o) {
 
 }  // namespace
 
+// The longest a frame is waited for that is never said to have been seen.
+constexpr std::chrono::milliseconds kUnseen{100};
+
 struct DesktopWindow::Impl final : WindowHost {
     Desktop::Impl*                           host = nullptr;
     WindowId                                 id = 0;
@@ -134,7 +137,8 @@ struct DesktopWindow::Impl final : WindowHost {
     std::unique_ptr<host::WebPages>          web_pages;
     mrender::CpuFrame                         composed;  // the frame's entry (mrender.frame): the host composes nothing itself
     mrender::DamageTracker                    damage;     // what the next list changes
-    mrender::raster::Surface                          frame;
+    mrender::raster::Surface                          frame;      // the CPU's, where the window has no memory to draw it in (empty: it has)
+    int                                               drawn_w = 0, drawn_h = 0;  // the size of what the CPU showed last
     std::uint64_t                            shown = 0;   // the list hash on screen
     std::size_t                              frames_shown = 0;
     std::size_t                              failed_frames = 0;  // in a row: a stage failed, the last good frame kept on screen
@@ -180,6 +184,7 @@ struct DesktopWindow::Impl final : WindowHost {
     bool                                     handed_back = false;  // handed back, and not begun again since
     std::uint64_t                            kept_for = 0;     // the picture the CPU was too slow to take over
     bool                                     resend = false;   // the framebuffer is not whole: sent again at the next turn
+    bool                                     owes_show = false;  // what is to be seen waits for the frame before it (host::SystemWindow::busy)
     // A window being resized is shown through its own framebuffer, the device drawing and its frame read back: a
     // swapchain is made anew at every new size, 16–460 ms of the loop each, measured under X11. Claimed again at rest.
     std::chrono::steady_clock::time_point    resized_at{};        // the last new size
@@ -286,7 +291,7 @@ struct DesktopWindow::Impl final : WindowHost {
                 if (const auto picture = mrender::raster::unpacked(*kept); picture && picture->width() == width && picture->height() == height)
                     return window->present(*picture);
         // A see-through window shows nothing until its first frame: what it leaves clear is not the theme's ground.
-        if (framework && window->transparent()) return;
+        if ((framework && window->transparent()) || window->seen_by_its_first_frame()) return;
         const Color ground = runtime->theme().color("background", options.background);
         mrender::raster::Surface empty(width, height);
         empty.clear(mrender::raster::premultiply(ground));
@@ -571,8 +576,10 @@ struct DesktopWindow::Impl final : WindowHost {
     // The frame as shown, read back (the GPU's texture, or the CPU's surface).
     std::expected<mrender::raster::Surface, ViewFailure> pixels() {
         if (!gpu || cpu_on_screen) {
-            if (frame.width() <= 0) return std::unexpected(ViewFailure{ViewError::nothing_shown});
-            return frame;
+            if (frame.width() > 0) return frame;
+            auto shown_there = drawn_w > 0 ? window->read_back() : std::unexpected(std::string{});
+            if (!shown_there) return std::unexpected(ViewFailure{ViewError::nothing_shown, shown_there.error()});
+            return *std::move(shown_there);
         }
         if (!gpu_frame) return std::unexpected(ViewFailure{ViewError::nothing_shown});
         auto bytes = device->read(gpu_frame, mlibs::rhi::Region{0, 0, gpu_w, gpu_h});
@@ -670,6 +677,7 @@ struct DesktopWindow::Impl final : WindowHost {
             return;
         }
         frame = std::move(seen);
+        drawn_w = width, drawn_h = height;
         damage = std::move(tracked);
         // The same picture the window has: what input interrupts is sent with the next turn.
         resend = !bands([&](mrender::RowSpan band) {
@@ -719,9 +727,8 @@ struct DesktopWindow::Impl final : WindowHost {
         // a page): 4.4–18.9 ms for 7.8 MB on this machine's X server, more than a 120 Hz frame's whole budget. Its
         // device is begun with its first frame at that size, so that its takeover comes at its first rest, not in its
         // first scroll.
-        if (static_cast<double>(frame.width()) * static_cast<double>(frame.height()) >= 1.0e6)
-            return need_device(std::format("the window is {} x {}: every full redraw sends {:.1f} MB", frame.width(), frame.height(),
-                                           static_cast<double>(frame.width()) * frame.height() * 4 / 1.0e6));
+        if (static_cast<double>(drawn_w) * static_cast<double>(drawn_h) >= 1.0e6)
+            return need_device(std::format("the window is {} x {}: every full redraw sends {:.1f} MB", drawn_w, drawn_h, static_cast<double>(drawn_w) * drawn_h * 4 / 1.0e6));
         if (frames_shown == 1 || !in_motion) return;  // the first frame is the window's, not its motion's
         over_budget[motion_frames++ % over_budget.size()] = cpu_frame_ms > budget;
         if (std::ranges::count(over_budget, true) >= 3)
@@ -745,45 +752,60 @@ struct DesktopWindow::Impl final : WindowHost {
             show_gpu(list, h, scale, w, hgt);
             return;
         }
-        if (h == shown && frame.width() == w && frame.height() == hgt) {
+        owes_show = false;
+        if (h == shown && drawn_w == w && drawn_h == hgt) {
             if (std::exchange(resend, false)) window->present(frame);
+            return;
+        }
+        if (window->busy()) {
+            owes_show = true;
             return;
         }
         resend = false;
         const auto drawing = std::chrono::steady_clock::now();
-        if (frame.width() != w || frame.height() != hgt) frame = mrender::raster::Surface(w, hgt);
         {
             mlibs::trace::Span span("render", "host");
-            // In bands at once — but not the first frames of a window the device takes over (UI9): the pool's threads
-            // would stay for frames the CPU no longer draws.
-            changed_rows = draw_cpu(list, scale, frame, damage, options.parallel_raster && !taking_over);
+            changed_rows = damage.update(list, w, hgt, scale, {&runtime->images(), glyphs.get()});
         }
-        {
+        // In bands at once — but not the first frames of a window the device takes over (UI9): the pool's threads would stay
+        // for frames the CPU no longer draws.
+        const bool parallel = options.parallel_raster && !taking_over;
+        const mrender::RowSpan whole{0, hgt};
+        // Where no device takes the window over, which begins with the CPU's frame, it is drawn where it is seen from.
+        if (auto canvas = taking_over || handed_back ? std::nullopt : window->canvas(w, hgt, changed_rows)) {
+            {
+                mlibs::trace::Span span("render", "host");
+                draw_rows(list, scale, canvas->pixels, canvas->whole ? std::span(&whole, 1) : changed_rows, parallel, true);
+            }
+            mlibs::trace::Span span("present", "host");
+            window->present_drawn();
+            frame = mrender::raster::Surface();
+        } else {
+            const bool anew = frame.width() != w || frame.height() != hgt;
+            if (anew) frame = mrender::raster::Surface(w, hgt);
+            {
+                mlibs::trace::Span span("render", "host");
+                draw_rows(list, scale, frame, anew ? std::span(&whole, 1) : changed_rows, parallel);
+            }
             mlibs::trace::Span span("present", "host");
             // The bands that changed, which is all the window's own framebuffer is sent (UI10: a small change costs
             // the CPU little, however large the window); every row the first time and after a resize.
-            window->present(frame, damage.full() ? std::nullopt : std::optional(changed_rows));
+            window->present(frame, anew || damage.full() ? std::nullopt : std::optional(changed_rows));
         }
+        drawn_w = w, drawn_h = hgt;
         shown = h;
         ++frames_shown;
         cpu_frame_ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - drawing).count();
     }
 
-    // The list drawn on the CPU into `into`: only the rows `tracked` says it can change, the same bytes as a full
-    // render (all of them the first time). Answers those rows.
-    std::span<const mrender::RowSpan> draw_cpu(const mrender::DisplayList& list, float scale, mrender::raster::Surface& into,
-                                               mrender::DamageTracker& tracked, bool parallel) {
-        const mrender::Resources resources{&runtime->images(), glyphs.get()};
-        const auto rows = tracked.update(list, into.width(), into.height(), scale, resources);
-        draw_rows(list, scale, into, rows, parallel);
-        return rows;
-    }
-    void draw_rows(const mrender::DisplayList& list, float scale, mrender::raster::Surface& into, std::span<const mrender::RowSpan> rows, bool parallel) {
+    // These rows of the list drawn on the CPU into `into`: the same bytes as a full render's.
+    void draw_rows(const mrender::DisplayList& list, float scale, mrender::raster::Surface& into, std::span<const mrender::RowSpan> rows, bool parallel, bool blue_first = false) {
         const mrender::Resources resources{&runtime->images(), glyphs.get()};
         const mrender::FrameLayer ui_layer{.name = "ui", .list = &list, .resources = resources, .scale = scale};
         mrender::FrameOptions how;
         how.background = options.background;
         how.rows = rows;
+        how.blue_first = blue_first;
         if (parallel) how.parallel = &raster_parallel();
         how.external = [this](std::uint64_t number) { return runtime->picture(number); };  // a world in a viewport
         if (!rows.empty()) (void)composed.render({&ui_layer, 1}, into, how);
@@ -944,6 +966,7 @@ DesktopWindow* Desktop::Impl::make_window(DesktopOptions given, std::string name
 Desktop::Desktop(DesktopOptions options) : impl_(std::make_unique<Impl>()) {
     Impl& h = *impl_;
     h.options = options;
+    system_windows().begin();
     install_drawing();  // what its renderers draw, where the program installed none (as the headless host does)
     // The system's appearance read from now, beside everything that follows (the window opening takes it).
     if (const host::SystemService* service = mlibs::compose::process().get(host::services_slot)) h.services = service->open();
@@ -1132,6 +1155,7 @@ std::expected<void, ViewFailure> DesktopWindow::open() {
     d.framework = d.options.frame == DesktopOptions::Frame::framework;
     const bool clear = see_through(d.options);
     host::Opening wo{.title = d.options.title,
+                               .app = d.options.app,
                                .size = d.options.size,
                                .position = d.options.position,
                                .resizable = d.options.resizable,
@@ -1371,6 +1395,10 @@ void DesktopWindow::synthesize(std::span<const InputEvent> events) {
 std::expected<mrender::raster::Surface, ViewFailure> DesktopWindow::window_pixels() {
     if (!impl_->window) return std::unexpected(ViewFailure{ViewError::not_open});
     if (impl_->gpu) return impl_->pixels();  // the frame the swapchain was given, exactly
+    // What waits for the frame before it is a part of what the window shows now.
+    for (const auto until = std::chrono::steady_clock::now() + 2 * kUnseen; impl_->owes_show && impl_->window->busy() && std::chrono::steady_clock::now() < until;)
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    if (impl_->owes_show) impl_->show();
     auto read = impl_->window->read_back();
     if (!read) return std::unexpected(ViewFailure{ViewError::capture_failed, std::move(read.error())});
     return std::move(*read);
@@ -1426,6 +1454,12 @@ Plan plan_of(DesktopWindow::Impl& d, bool wait) {
         sleep = false;
         timeout.reset();
     }
+    // A frame on its way is waited for, and what comes after it is drawn as soon as it was seen. One that is never said to
+    // have been seen does not hold the program.
+    if (wait && !d.gpu && (!sleep || d.owes_show)) {
+        sleep = d.window->busy();
+        if (sleep) timeout = std::min(timeout.value_or(kUnseen), kUnseen);
+    }
     // A device that was ready while input came waits for the next rest (UI9): a wait for an event alone would not
     // come back to take it, so the loop looks again soon.
     if (sleep && d.taking_over && d.ready_at) timeout = std::min(timeout.value_or(std::chrono::milliseconds(50)), std::chrono::milliseconds(50));
@@ -1470,6 +1504,12 @@ void turn(DesktopWindow::Impl& d, host::Polled& polled, bool was_idle, const Pla
         polled.quit = false;
         d.begin_close();
     }
+    for (auto& [position, files] : polled.dropped) {
+        FileDropEvent drop{.kind = FileDropEvent::Kind::drop, .position = position, .files = {}};
+        for (auto& file : files) drop.files.push_back(d.runtime->give_file(std::move(file)));
+        polled.events.push_back(std::move(drop));
+    }
+    polled.dropped.clear();
     if (d.closed_at) {
         // Closed: the application takes no more input.
         polled.events.clear();
@@ -1499,7 +1539,7 @@ void turn(DesktopWindow::Impl& d, host::Polled& polled, bool was_idle, const Pla
     // that is the only window, or stepped by hand, or served to assistive technology, runs one each turn.
     const bool due = d.runtime->next_timer() && *d.runtime->next_timer() <= d.runtime->now();
     if (!always && !rested && !polled.events.size() && !d.closed_at && !d.mirror && !given && !owed && !served && !due && d.idle && d.frames_shown > 0 &&
-        d.runtime->queue().approximate_size() == 0 && !d.runtime->owes_frame())
+        d.runtime->queue().approximate_size() == 0 && !d.runtime->owes_frame() && !d.owes_show)
         return;
     d.finish_endings(false);
     d.reload_effects();
@@ -1601,6 +1641,34 @@ void turn(DesktopWindow::Impl& d, host::Polled& polled, bool was_idle, const Pla
 
 }  // namespace
 
+// While the frame before is on its way no other can be shown, and what a person does meanwhile is gathered: one turn then
+// answers all of it, and a mouse that says where it is a thousand times a second asks for no more frames than are seen.
+// What is no person's --- another size, a close, a wake --- is taken at once.
+void gather(std::span<DesktopWindow::Impl* const> live, std::span<host::SystemWindow*> natives, std::vector<host::Polled>& polled, std::chrono::milliseconds most) {
+    const auto persons = [](const InputEvent& event) { return !std::holds_alternative<ResizeEvent>(event) && !std::holds_alternative<CloseRequestEvent>(event) && !std::holds_alternative<FocusEvent>(event); };
+    const auto waits = [&](const std::vector<host::Polled>& came) {
+        bool any = false;
+        for (std::size_t i = 0; i < came.size(); ++i) {
+            const host::Polled& of = came[i];
+            if (of.quit || of.state || of.shown || of.appearance || !of.dropped.empty() || !std::ranges::all_of(of.events, persons)) return false;
+            if (!of.events.empty() && (live[i]->gpu || !live[i]->window->busy())) return false;
+            any |= !of.events.empty();
+        }
+        return any;
+    };
+    const auto until = std::chrono::steady_clock::now() + most;
+    for (auto came = waits(polled); came;) {
+        const auto left = std::chrono::duration_cast<std::chrono::milliseconds>(until - std::chrono::steady_clock::now());
+        if (left <= std::chrono::milliseconds(0)) return;
+        auto more = system_windows().poll(natives, true, left);
+        came = waits(more);
+        for (std::size_t i = 0; i < more.size(); ++i) {
+            more[i].events.insert(more[i].events.begin(), std::make_move_iterator(polled[i].events.begin()), std::make_move_iterator(polled[i].events.end()));
+            polled[i] = std::move(more[i]);
+        }
+    }
+}
+
 bool Desktop::step(bool wait) {
     Impl& h = *impl_;
     DesktopWindow::Impl& first = *h.windows.front()->impl_;
@@ -1634,6 +1702,7 @@ bool Desktop::step(bool wait) {
     }
     // Every window's events, each for the window it is for (the focused window's keys, the pointer's window's motion).
     std::vector<host::Polled> polled = system_windows().poll(natives, sleep, timeout);
+    if (sleep) gather(live, natives, polled, std::min(timeout.value_or(kUnseen), kUnseen));
     // The system's appearance changed (told with the windows' events, or its services woke the loop): every runtime has it now.
     if (h.options.follow_system) {
         bool changed = false;

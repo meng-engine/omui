@@ -333,13 +333,14 @@ std::optional<Value> DomMirror::sync() {
         // A view that scrolls: where it is and how far it goes. Its children's places are places in what it scrolls.
         // How far is the node's to say; where it is is read once the batch's nodes are taken (below): the offset its
         // children's boxes were laid out with, which a glide moves frame by frame while the node states where it ends.
-        e.view = n.role == Role::scroll_view && n.value.map();
+        const auto goes = [&](std::string_view key) -> std::optional<std::int64_t> {
+            const Value* stated = n.properties.get(key);
+            return stated && stated->is_number() ? std::optional(round(static_cast<float>(stated->as_double()))) : std::nullopt;
+        };
+        const auto across = goes("scroll_x_max"), down = goes("scroll_y_max");
+        e.view = across && down;
         if (e.view) {
-            const auto number = [&](std::string_view key) {
-                const Value* stated = n.value.get(key);
-                return stated && stated->is_number() ? round(static_cast<float>(stated->as_double())) : std::int64_t{0};
-            };
-            e.extent = {number("max_x"), number("max_y")};
+            e.extent = {*across, *down};
             if (!std::ranges::contains(scrolls_, n.id)) scrolls_.push_back(n.id);
         } else if (e.scroll) {
             entry(n.id).set("scroll", Value{});

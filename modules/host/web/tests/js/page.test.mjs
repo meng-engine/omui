@@ -76,9 +76,9 @@ function page({ storage = new Storage(), clipboard = null, permissions = null, a
 test('the C++ side and the page agree on what each kind of event is', () => {
   const cpp = readFileSync(here('../../src/native/browser/html5.cpp'), 'utf8');
   const { P } = page();
-  const m = /page_text = (\d+), page_preedit = (\d+), page_key = (\d+), page_activate = (\d+), page_focus = (\d+), page_agent = (\d+), page_link = (\d+), page_scroll = (\d+), page_media = (\d+), page_file = (\d+)/.exec(cpp);
+  const m = /page_text = (\d+), page_preedit = (\d+), page_key = (\d+), page_activate = (\d+), page_focus = (\d+), page_agent = (\d+), page_link = (\d+), page_scroll = (\d+), page_media = (\d+), page_file = (\d+), page_chosen = (\d+)/.exec(cpp);
   assert.ok(m, 'html5.cpp names the kinds');
-  assert.deepEqual(m.slice(1).map(Number), [P.TEXT, P.PREEDIT, P.KEY, P.ACTIVATE, P.FOCUS, P.AGENT, P.LINK, P.SCROLL, P.MEDIA, P.FILE]);
+  assert.deepEqual(m.slice(1).map(Number), [P.TEXT, P.PREEDIT, P.KEY, P.ACTIVATE, P.FOCUS, P.AGENT, P.LINK, P.SCROLL, P.MEDIA, P.FILE, P.CHOSEN]);
 });
 
 test('opening: the textarea, the mirror\'s layer, the live regions, window.omui', () => {
@@ -211,6 +211,35 @@ test('a file given to the person: downloaded under its name, its bytes copied ou
   assert.deepEqual(plain(clicked), [['home.svg', 'blob:1']]);
   assert.equal(anchors(), before, 'the link is gone again');
   assert.deepEqual(plain(p.context.omuiPage.offered), [{ name: 'home.svg', type: 'image/svg+xml', size: 6 }]);
+});
+
+test('files a person chooses: each read whole, taken one by one; none where they chose none, or where nobody pressed', async () => {
+  const p = page(), { P, context, heard } = p;
+  context.HEAPU8 = new Uint8Array(64); context.HEAP32 = new Int32Array(context.HEAPU8.buffer);
+  let free = 16;
+  context._malloc = (size) => { const at = free; free += size; return at; };
+  const asked = [], make = p.document.createElement.bind(p.document);
+  p.document.createElement = (tag) => { const made = make(tag); if (tag === 'input') { made.click = () => {}; asked.push(made); } return made; };
+  const says = (input, what) => input.dispatchEvent ? input.dispatchEvent({ type: what, target: input }) : p.fire(input, what);
+  const file = (name, text) => ({ name, arrayBuffer: () => Promise.resolve(new TextEncoder().encode(text).buffer) });
+  const told = () => heard.filter((h) => h[0] === P.CHOSEN).map((h) => h.slice(1, 3));
+
+  assert.equal(context.omui_web_choose_files('.png,.jpg', 1, 3), 1);
+  assert.deepEqual([asked[0].type, asked[0].accept, asked[0].multiple], ['file', '.png,.jpg', true]);
+  asked[0].files = [file('a.png', 'one'), file('b.jpg', '')];
+  says(asked[0], 'change');
+  await new Promise((r) => setTimeout(r, 5));
+  assert.deepEqual(plain(told()), [[3, 2]]);
+  const taken = () => { const name = context.omui_web_chosen(3, 0, 4); return name === 0 ? null : [name, new TextDecoder().decode(context.HEAPU8.slice(context.HEAP32[0], context.HEAP32[0] + context.HEAP32[1]))]; };
+  assert.deepEqual([taken(), taken(), taken()], [['a.png', 'one'], ['b.jpg', ''], null]);
+  assert.equal(P.chosen.size, 0, 'and nothing of them is kept');
+
+  assert.equal(context.omui_web_choose_files('', 0, 4), 1);
+  says(asked[1], 'cancel');
+  assert.deepEqual(plain(told())[1], [4, 0], 'they chose none');
+
+  const nobody = page({ activation: { isActive: false } });
+  assert.equal(nobody.context.omui_web_choose_files('', 0, 5), 0, 'for a press alone: a browser that opens nothing says nothing');
 });
 
 test('an address: a new tab inside the person\'s activation, else this tab; never a script', () => {

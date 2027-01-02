@@ -57,7 +57,7 @@ static UTest cases{"ui.base.timeline", [] {
         const auto node = h.tree().node("main/course");
         expect(fatal(node.has_value()));
         expect(node->role == Role::slider && node->name == "The design" && node->description == "Start");
-        expect(eq(node->value.get("min")->as_double(), 1.0) && eq(node->value.get("max")->as_double(), 4.0) && eq(node->value.get("shape")->as_string(), std::string("line")));
+        expect(eq(node->properties.get("min")->as_double(), 1.0) && eq(node->properties.get("max")->as_double(), 4.0));
         expect(act(h, "main/course", "increment") == 0 && eq(at(), 2.0) && h.tree().node("main/course")->description == "The plans");
         expect(act(h, "main/course", "set_value", Value{}.set("value", 4.0)) == 0 && eq(at(), 4.0));
         expect(act(h, "main/course", "increment") == 0 && eq(at(), 4.0)) << "the last step is the last";
@@ -122,7 +122,6 @@ static UTest cases{"ui.base.timeline", [] {
         expect(fatal(slope != nullptr));
         expect(near(slope->point_at(2, {200, 200}), {100, 100})) << "the middle of the diagonal";
         expect(near(slope->point_at(1, {200, 200}), {10, 10}) && near(slope->point_at(3, {200, 200}), {190, 190}));
-        expect(eq(h.tree().node("main/slope")->value.get("shape")->as_string(), std::string("path")));
         const auto* wrong = rt.component<Timeline>(rt.find("main/wrong"));
         expect(fatal(wrong != nullptr));
         expect(near(wrong->point_at(1, {240, 28}), {10, 14}) && near(wrong->point_at(3, {240, 28}), {230, 14})) << "laid as a line";

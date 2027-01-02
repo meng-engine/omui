@@ -111,7 +111,7 @@ struct Reader {
             case Role::heading: {
                 md::Block made{.kind = md::Kind::heading};
                 const Value* level = n.properties.get("level");
-                made.level = static_cast<std::uint8_t>(std::clamp<std::int64_t>(level && level->is_number() ? level->as_int() : n.value.is_number() ? n.value.as_int() : 2, 1, 6));
+                made.level = static_cast<std::uint8_t>(std::clamp<std::int64_t>(level && level->is_number() ? level->as_int() : 2, 1, 6));
                 made.anchor = std::string(text_of(n, "anchor"));
                 made.content = inline_of(n);
                 into.children.push_back(std::move(made));

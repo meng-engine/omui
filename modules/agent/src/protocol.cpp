@@ -683,7 +683,10 @@ Envelope Protocol::handle(const Value& req, const Value& re, const Reply& reply,
             e.error(spec::error_code::not_found, std::format("no node '{}'", o.root)).result(spec::exit_code::failure);
             return e;
         }
-        return e.data(tree_.snapshot(o).to_value()).result(spec::exit_code::success);
+        const Value whole = tree_.snapshot(o).to_value();
+        // All of it was told: what is another from here on is a change.
+        if (o.root.empty() && o.depth < 0 && !o.interactive && o.offset == 0 && o.limit == 0 && o.children_limit == 0) (void)tree_.changes();
+        return e.data(whole).result(spec::exit_code::success);
     }
     if (op == "changes") {
         return e.data(spec::to_value(tree_.changes())).result(spec::exit_code::success);
@@ -881,7 +884,7 @@ Envelope Protocol::handle(const Value& req, const Value& re, const Reply& reply,
         const bool person = req.get("person") && req.get("person")->as_bool();
         const bool review = req.get("review") && req.get("review")->as_bool();
         Value fields = Value(Value::Map{});
-        for (std::string_view k : {"q", "absent", "settled"})
+        for (std::string_view k : {"q", "absent", "settled", "changed"})
             if (const Value* v = req.get(k)) fields.set(k, *v);
         std::optional<semantic::Condition> condition;
         if ((!person && !review) || !fields.map()->empty()) {
@@ -1629,7 +1632,9 @@ void Protocol::poll() {
         send(w.reply, e, w.re, who);
     }
     waits_ = std::move(still);
-    if (!waits_.empty() && options_.frames_while_waiting) runtime_.request_frame();
+    // Who waits for a change alone asks for no frame: a tree does not change by being drawn again.
+    const auto needs_frames = [](const Wait& w) { return w.person || w.review || !w.condition || w.condition->query || w.condition->settled; };
+    if (options_.frames_while_waiting && std::ranges::any_of(waits_, needs_frames)) runtime_.request_frame();
 }
 
 namespace {

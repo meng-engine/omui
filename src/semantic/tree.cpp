@@ -60,18 +60,22 @@ bool same_place(const std::optional<spec::Rect>& a, const std::optional<spec::Re
 
 namespace {
 
+// A view that scrolls says how far it goes.
+bool scrolls(const spec::SemanticNode& node) { return node.role == Role::scroll_view && node.properties.get("scroll_y_max"); }
+
 // Whether two reads of a node are one to a reader of places in views: but for where in the window it is, and how far a
-// view that scrolls (its x and y; not how far it goes) is scrolled.
+// view that scrolls is scrolled (not how far it goes).
 bool alike(const spec::SemanticNode& was, spec::SemanticNode& now) {
     const std::optional<spec::Rect> bounds = std::exchange(now.bounds, was.bounds);
-    std::optional<Value> value;
-    const auto extent = [](const Value& of, std::string_view key) { const Value* stated = of.get(key); return stated ? *stated : Value{}; };
-    if (was.role == Role::scroll_view && was.value.map() && now.value.map() && extent(was.value, "max_x") == extent(now.value, "max_x") &&
-        extent(was.value, "max_y") == extent(now.value, "max_y"))
-        value = std::exchange(now.value, was.value);
+    std::optional<Value> stated;
+    if (scrolls(was) && scrolls(now)) {
+        stated = now.properties;
+        for (const std::string_view place : {"scroll_x", "scroll_y"})
+            if (const Value* before = was.properties.get(place)) now.properties.set(place, *before);
+    }
     const bool same = was == now;
     now.bounds = bounds;
-    if (value) now.value = std::move(*value);
+    if (stated) now.properties = std::move(*stated);
     return same;
 }
 
@@ -85,7 +89,7 @@ void Tree::carry() {
         if (up == i) continue;
         const spec::SemanticNode& above = nodes_[up];
         Point by = carried_[up];
-        if (above.role == Role::scroll_view && above.value.map()) {
+        if (scrolls(above)) {
             auto [offset, met] = offsets.try_emplace(up);
             if (met)
                 if (const auto entry = index_.find(above.id); entry != index_.end()) offset->second = runtime_.scroll_offset(entry->second.node).value_or(Point{});
@@ -425,6 +429,11 @@ Snapshot Tree::snapshot(const SnapshotOptions& o) {
     return s;
 }
 
+bool Tree::changed() {
+    refresh();
+    return !gone_.empty() || !touched_.empty();
+}
+
 spec::SemanticDelta Tree::changes() {
     refresh();
     mlibs::trace::Span span("semantic.changes", "semantic");
@@ -506,9 +515,7 @@ Value Tree::state() {
         Value entry = Value{}.set("id", node.id).set("role", std::string(spec::name(node.role)));
         bool any = false;
         if (node.action("set_value") && !node.value.is_null() && !masked(node.value)) {
-            // A slider's {value, min, max, step}: its value; a text's or a choice's: itself.
-            const Value* inner = node.value.map() ? node.value.get("value") : nullptr;
-            entry.set("value", inner ? *inner : node.value);
+            entry.set("value", node.value);
             any = true;
         }
         if (node.action("toggle")) {
@@ -516,9 +523,8 @@ Value Tree::state() {
             any = true;
         }
         // Where a view the person scrolled is: its offset (a view at its start says nothing).
-        if (node.action("scroll_to") && node.value.map())
-            if (const double x = node.value.get("x") ? node.value.get("x")->as_double() : 0, y = node.value.get("y") ? node.value.get("y")->as_double() : 0;
-                x != 0 || y != 0) {
+        if (node.action("scroll_to") && scrolls(node))
+            if (const double x = node.properties.get("scroll_x")->as_double(), y = node.properties.get("scroll_y")->as_double(); x != 0 || y != 0) {
                 entry.set("scroll", Value{}.set("x", x).set("y", y));
                 any = true;
             }
@@ -544,8 +550,7 @@ Value Tree::restore(const Value& state, const Invocation& call) {
             }
             bool done = true;
             if (const Value* value = entry.get("value"); value && now->action("set_value")) {
-                const Value* inner = now->value.map() ? now->value.get("value") : nullptr;
-                if (!(inner ? *inner == *value : now->value == *value)) {
+                if (!(now->value == *value)) {
                     Invocation given = call;
                     given.args = Value{}.set("value", *value);
                     done = act(id, "set_value", given).exit_code().value_or(1) == 0 && done;
@@ -947,6 +952,7 @@ Envelope Tree::transaction(std::span<const Step> steps, const Invocation& call, 
 
 WaitState Tree::check(const Condition& c) {
     refresh();
+    if (c.changed && !changed()) return {false, "the tree is as it was told"};
     if (c.query) {
         const bool any = std::ranges::any_of(nodes_, [&](const spec::SemanticNode& n) { return c.query->matches(n); });
         if (any == c.absent)

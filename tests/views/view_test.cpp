@@ -1094,7 +1094,7 @@ static UTest cases{"view", [] {
         auto r8 = rt.bounds(rt.find("main/list/r8"));
         expect(r8.y >= 0 && r8.bottom() <= 100) << std::format("r8 at {}..{}", r8.y, r8.bottom());
         auto sem = rt.semantic_node(list);
-        expect(sem.role == Role::scroll_view && sem.value.get("max_y") && sem.value.get("max_y")->as_double() == 200.0);
+        expect(sem.role == Role::scroll_view && sem.properties.get("scroll_y_max") && sem.properties.get("scroll_y_max")->as_double() == 200.0);
     };
 
     "a scroll view at its end keeps the wheel; one with nothing to scroll passes it on"_test = [] {

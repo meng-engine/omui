@@ -117,7 +117,8 @@ bool Rating::on_event(omui::EventContext& ctx, const omui::InputEvent& e) {
 
 void Rating::semantics(omui::SemanticsContext&, omui::spec::SemanticNode& node) const {
     if (node.name.empty()) node.name = props.label;
-    node.value = omui::Value{}.set("value", props.value).set("min", 0).set("max", props.max).set("step", step());
+    node.value = props.value;
+    node.properties.set("min", 0).set("max", props.max).set("step", step());
     if (props.readonly) node.states.set(omui::State::readonly, true);
 }
 

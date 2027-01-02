@@ -177,15 +177,18 @@ struct Answer {
     bool        delivered = false;  // a result came back
 };
 
-// A range ({value, min, max, step}) as an agent reads it: its value now and its bounds ("60 (0–100, step 5)"), or
-// only its value; not a range, nothing.
-std::optional<std::string> range_text(const Value& v, bool bounds) {
-    const Value* now = v.map() ? v.get("value") : nullptr;
-    if (!now || !now->is_number() || !v.get("min") || !v.get("max")) return std::nullopt;
-    if (!bounds) return now->json();
-    const Value* step = v.get("step");
-    return std::format("{} ({}–{}{})", now->json(), v.get("min")->json(), v.get("max")->json(),
-                       step && step->is_number() && step->as_double() > 0 ? std::format(", step {}", step->json()) : std::string());
+// What a node is beyond its value, as an agent reads it: a number's range first ("0–100, step 5"), then each other
+// property by its name ("rows 12, sort ascending"); none, nothing.
+std::string properties_text(const Value* stated) {
+    if (!stated || !stated->map()) return {};
+    std::string out;
+    const auto add = [&](std::string part) { out += std::format("{}{}", out.empty() ? "" : ", ", part); };
+    const auto text = [](const Value& of) { return of.type() == Value::Type::text ? std::string(of.as_string()) : of.json(); };
+    const Value *min = stated->get("min"), *max = stated->get("max");
+    if (min && max) add(std::format("{}–{}", min->json(), max->json()));
+    for (const auto& [name, value] : *stated->map())
+        if (!(min && max && (name == "min" || name == "max")) && !(name == "step" && value.as_double() <= 0)) add(std::format("{} {}", name, text(value)));
+    return out;
 }
 
 // A step's semantic changes, a line each: "+ id role \"name\"", "- id",
@@ -205,11 +208,24 @@ std::string changes_text(const Value& changes) {
         for (const Value& n : *changed->list())
             if (const Value* fields = n.get("fields"); fields && fields->map())
                 for (const auto& [field, was] : *fields->map()) {
-                    const auto shown = [](const Value* v) {
-                        if (!v) return std::string("?");
-                        return range_text(*v, false).value_or(v->type() == Value::Type::text ? std::format("\"{}\"", v->as_string()) : v->json());
+                    const Value *before = was.get("before"), *after = was.get("after");
+                    const auto line = [&](std::string_view what, const Value* from, const Value* to) {
+                        const auto shown = [](const Value* v) { return !v ? std::string("none") : v->type() == Value::Type::text ? std::format("\"{}\"", v->as_string()) : v->json(); };
+                        lines.push_back(std::format("~ {} {}: {} → {}", str(n, "id"), what, shown(from), shown(to)));
                     };
-                    lines.push_back(std::format("~ {} {}: {} → {}", str(n, "id"), field, shown(was.get("before")), shown(was.get("after"))));
+                    if (field != "properties") {
+                        line(field, before, after);
+                        continue;
+                    }
+                    // Each property that is another now, by its name.
+                    std::set<std::string_view> names;
+                    for (const Value* side : {before, after})
+                        if (side && side->map())
+                            for (const auto& [name, value] : *side->map()) names.insert(name);
+                    for (const std::string_view name : names) {
+                        const Value *from = before ? before->get(name) : nullptr, *to = after ? after->get(name) : nullptr;
+                        if (!(from && to && *from == *to)) line(name, from, to);
+                    }
                 }
     if (lines.empty()) return "\nno semantic change";
     std::string out = "\nchanged:";
@@ -736,7 +752,8 @@ struct Server::Impl {
         else out = outcome == "refused" ? "it would be refused" : "it would fail";
         if (const Value* e = d.get("error")) out += std::format(": {}", str(*e, "text"));
         if (auto effect = str(d, "effect"); !effect.empty()) out += std::format(" ({})", effect);
-        if (const Value* v = d.get("value")) out += std::format("; value {} → {}", v->get("before") ? v->get("before")->json() : "null", v->get("after") ? v->get("after")->json() : "null");
+        for (const std::string_view what : {"value", "checked"})
+            if (const Value* v = d.get(what)) out += std::format("; {} {} → {}", what, v->get("before") ? v->get("before")->json() : "null", v->get("after") ? v->get("after")->json() : "null");
         if (const Value* u = d.get("undoable")) out += u->as_bool() ? "; it can be undone" : "; it cannot be undone";
         for (std::string_view k : {"undo", "redo"})
             if (auto l = str(d, k); !l.empty()) out += std::format("; it would {} {}", k, l);
@@ -787,7 +804,7 @@ struct Server::Impl {
                        !(value->list() && value->list()->empty()) && !(value->map() && value->map()->empty());
             };
             for (const auto& [from, to] : {std::pair<std::string_view, std::string_view>{"role", "role"}, {"name", "name"}, {"value", "value"},
-                                           {"state", "states"}, {"bounds", "bounds"}})
+                                           {"properties", "properties"}, {"state", "states"}, {"bounds", "bounds"}})
                 if (const Value* value = node.get(from); present(value)) out.set(to, *value);
             Value::List kids;
             if (const Value* listed_kids = node.get("children"); listed_kids && listed_kids->list())
@@ -1319,7 +1336,8 @@ std::string outline(const Value::List& nodes) {
         std::string l(static_cast<std::size_t>(depth) * 2, ' ');
         l += std::format("{} {}", id, str(n, "role"));
         if (auto name = str(n, "name"); !name.empty()) l += std::format(" \"{}\"", name);
-        if (const Value* v = n.get("value"); v && !v->is_null()) l += std::format(" = {}", range_text(*v, true).value_or(v->json()));
+        if (const Value* v = n.get("value"); v && !v->is_null()) l += std::format(" = {}", v->json());
+        if (const std::string more = properties_text(n.get("properties")); !more.empty()) l += std::format(" ({})", more);
         if (const Value* s = n.get("state"); s && s->list() && !s->list()->empty()) {
             std::string states;
             for (const Value& x : *s->list()) states += std::format("{}{}", states.empty() ? "" : " ", x.as_string());

@@ -221,7 +221,9 @@ public:
         std::thread([asked = pick_of(choice), chosen = std::move(chosen)] {
             auto picked = mcpplibs::mpal::pick(asked);
             if (!picked) warn("desktop: choosing files: {}", picked.error().text);
-            chosen(picked ? std::move(*picked) : std::vector<std::filesystem::path>{});  // (posted: the queue wakes the loop)
+            std::vector<Runtime::ChosenFile> files;
+            if (picked) for (auto& path : *picked) files.emplace_back(std::move(path));
+            chosen(std::move(files));  // (posted: the queue wakes the loop)
         }).detach();
         return true;
     }

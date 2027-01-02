@@ -53,13 +53,13 @@ struct ResizeEvent {
 struct CloseRequestEvent {};
 
 // Files the person drags from the system over the window: where they are while dragged
-// (`over`, where the host's system says), let go over it (`drop`, with their paths), or
+// (`over`, where the host's system says), let go over it (`drop`, with what names each), or
 // taken away (`leave`). A host whose system tells it nothing sends only the drop.
 struct FileDropEvent {
     enum class Kind : std::uint8_t { over, drop, leave };
     Kind                     kind = Kind::drop;
     Point                    position;
-    std::vector<std::string> files;  // drop: their paths, UTF-8
+    std::vector<std::string> files;  // drop: their paths, UTF-8; or names a runtime has them by (Runtime::given_file)
 };
 
 using InputEvent = std::variant<PointerEvent, WheelEvent, KeyEvent, TextEvent, PreeditEvent, FocusEvent, ResizeEvent,

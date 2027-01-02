@@ -15,7 +15,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  XLINGS_VERSION: v2026.12.23.1
+  XLINGS_VERSION: v2027.1.2.4
   XLINGS_NON_INTERACTIVE: '1'
 
 jobs:
@@ -94,3 +94,78 @@ jobs:
           # A program that renders films has minutes of work on four slow processors: 300 s, the default, ended it at its last case.
           mcpp test --workspace --profile ci --timeout 900 --exclude omui.reflect --exclude omui.devtools --exclude omui.example.headless-and-agent
           mcpp test -p omui.example.headless-and-agent --profile ci --cache local
+
+  # One file for every system (docs/images.md): example 03 built once as an ok image, and held to the picture the native program
+  # draws, without a window and in one of each system: a virtual X server's, the hosted Mac's, the hosted Windows'. Who shows the
+  # image's windows is osal and ohal's openhal-display, at the commits omui.host.opensal is built over.
+  image:
+    name: one file (built once)
+    needs: lint
+    if: ${{ needs.lint.outputs.test == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/windows-of-a-system
+      - name: The images, for the two kinds of processor
+        run: |
+          for arch in x86_64 aarch64; do
+            (cd "$OSAL" && mcpp build -p apps/osal --target "$arch-openkal")
+            mcpp build -p examples/03-counter --profile release --target "$arch-openkal"
+            mkdir -p "one-file/$arch"
+            cp "$OSAL/target/$arch-openkal"/*/bin/*/osal.oke "one-file/$arch/"
+            cp -r "target/$arch-openkal"/release/bin/*counter*/. "one-file/$arch/"
+          done
+          find one-file -type f | xargs ls -l
+      - name: Held to the native program's pictures
+        run: |
+          xvfb-run -a -s "-screen 0 1280x800x24" env OPENSAL="$PWD/one-file/x86_64/osal.oke" \
+            mcpp run omui-devtools -p tools/devtools --profile ci -- check image --profile release --window --file one-file/x86_64/tally.oke --keep pictures
+          cp pictures/image-headless.png one-file/expected.png
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: one-file, path: one-file/, retention-days: 7 }
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with: { name: pictures-linux, path: pictures/, retention-days: 7 }
+
+  systems:
+    name: one file on ${{ matrix.os }}
+    needs: image
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: macos-15,     arch: aarch64 }
+          - { os: windows-2025, arch: x86_64 }
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/windows-of-a-system
+      - uses: actions/download-artifact@v4
+        with: { name: one-file, path: one-file }
+      - name: Held to the native program's pictures here, and to the one it drew where it was built
+        run: |
+          chmod +x one-file/*/*.oke
+          OPENSAL="$PWD/one-file/${{ matrix.arch }}/osal.oke"
+          if command -v cygpath > /dev/null; then OPENSAL="$(cygpath -m "$OPENSAL")"; fi
+          export OPENSAL
+          mcpp run omui-devtools -p tools/devtools --profile ci -- check image --profile release --window --file one-file/${{ matrix.arch }}/tally.oke --expects one-file/expected.png --keep pictures
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with: { name: "pictures-${{ matrix.os }}", path: pictures/, retention-days: 7 }
+      # A build tool that ended without a word: whether it does so each time, and what the system wrote of it.
+      - name: What ended, where nothing was said of it
+        if: failure() && runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          mcpp --version
+          okrun --version
+          mcpp build -p omui.example.counter --profile release
+          "directly: $LASTEXITCODE"
+          Get-WinEvent -FilterHashtable @{LogName='Application'; Id=1000} -MaxEvents 5 -ErrorAction SilentlyContinue | Format-List TimeCreated, Message
+          exit 0

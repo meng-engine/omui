@@ -52,9 +52,9 @@ static UTest cases{"sdk.system", [] {
         for (const auto* name : {"a.png", "b.txt", "trip/c.png"}) std::ofstream(dir / name) << "x";
         Shown shown;
         System system(shown.h.runtime(), {.files = Surfacing::drawn});
-        std::optional<std::vector<std::filesystem::path>> answer;
+        std::optional<std::vector<ChosenFile>> answer;
         system.choose_files({.title = "Open a picture", .filters = {{"Pictures", "png"}}, .start = dir},
-                            [&](std::vector<std::filesystem::path> chosen) { answer = std::move(chosen); });
+                            [&](std::vector<ChosenFile> chosen) { answer = std::move(chosen); });
         shown.h.settle();
         expect(shown.there("system-files/panel/title") && shown.name_of("system-files/panel/title") == "Open a picture");
         // The folder first, then the picture; the text file left out.
@@ -67,17 +67,26 @@ static UTest cases{"sdk.system", [] {
         expect(shown.press("system-files/panel/actions/accept"));
         expect(!answer && shown.name_of("system-files/panel/problem") == "nothing chosen yet") << "nothing chosen: said, not answered";
         expect(shown.press("system-files/panel/entries/list/entry-1") && shown.press("system-files/panel/actions/accept"));
-        expect(answer && answer->size() == 1 && answer->front().filename() == "a.png") << (answer ? answer->size() : 99);
+        expect(answer && answer->size() == 1 && answer->front().name() == "a.png" && answer->front().read() == "x") << (answer ? answer->size() : 99);
         expect(!shown.there("system-files/panel")) << "gone once chosen";
 
         answer.reset();
-        system.choose_files({.kind = FileChoice::Kind::save, .start = dir, .name = "notes.md"}, [&](std::vector<std::filesystem::path> chosen) { answer = std::move(chosen); });
+        system.choose_files({.kind = FileChoice::Kind::save, .start = dir, .name = "notes.md"}, [&](std::vector<ChosenFile> chosen) { answer = std::move(chosen); });
         shown.h.settle();
         expect(shown.press("system-files/panel/actions/accept"));
-        expect(answer && answer->size() == 1 && answer->front() == dir / "notes.md") << "saved as the name offered";
+        expect(answer && answer->size() == 1 && answer->front().path() == dir / "notes.md") << "saved as the name offered";
+        expect(answer->front().write("what was written").has_value() && answer->front().read() == "what was written") << "and written there";
 
         answer.reset();
-        system.choose_files({.start = dir}, [&](std::vector<std::filesystem::path> chosen) { answer = std::move(chosen); });
+        system.choose_files({.kind = FileChoice::Kind::folder, .start = dir}, [&](std::vector<ChosenFile> chosen) { answer = std::move(chosen); });
+        shown.h.settle();
+        expect(shown.press("system-files/panel/actions/accept"));
+        expect(fatal(answer && answer->size() == 1));
+        const auto within = answer->front().entries();
+        expect(within && within->size() == 4 && (*within)[0].name() == "a.png") << "a folder: what lies in it";
+
+        answer.reset();
+        system.choose_files({.start = dir}, [&](std::vector<ChosenFile> chosen) { answer = std::move(chosen); });
         shown.h.settle();
         expect(shown.press("system-files/panel/actions/cancel"));
         expect(answer && answer->empty()) << "cancelled: nothing chosen";

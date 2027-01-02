@@ -5,6 +5,7 @@ A host brings a clock, input and a surface to a runtime. Nothing below depends o
 | Host | Surface | Input and services |
 |---|---|---|
 | `omui.host.desktop` on `omui.host.sdl3` | A desktop window, drawn by the device or by the CPU | Pointer, touch, keyboard, input methods, gamepads, clipboard, tray, notices, file choosers, assistive technology |
+| `omui.host.desktop` on `omui.host.opensal` | The same window, shown by another program: no window system's library in this one | Pointer, touch, pen, keyboard, input methods, clipboard, files chosen and dropped, whoever reads the tree |
 | `omui.host.web` | A canvas (WebGPU, WebGL2 or CPU), the tree as a hidden DOM | The page's pointer, touch, keys, input methods, clipboard; `window.omui` |
 | `omui.host.terminal` | Character cells | Keys, mouse, paste, focus; the size of the terminal |
 | `omui.host.android` | A `NativeActivity`'s window, drawn by the CPU | Touch, keys (Back is Escape), density, pause and resume |

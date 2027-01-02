@@ -85,7 +85,7 @@ float offset_of(Headless& h) {
 
 float stated_offset(Headless& h) {
     const auto node = h.tree().node("main/list");
-    return node && node->value.get("y") ? static_cast<float>(node->value.get("y")->as_double()) : -1.0f;
+    return node && node->properties.get("scroll_y") ? static_cast<float>(node->properties.get("scroll_y")->as_double()) : -1.0f;
 }
 
 void mount_list(Headless& h) {

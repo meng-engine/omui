@@ -175,7 +175,8 @@ bool Slider::on_event(EventContext& ctx, const InputEvent& e) {
 
 void Slider::semantics(SemanticsContext&, spec::SemanticNode& node) const {
     if (node.name.empty()) node.name = props.label;
-    node.value = Value{}.set("value", props.value).set("min", props.min).set("max", props.max).set("step", props.step);
+    node.value = props.value;
+    node.properties.set("min", props.min).set("max", props.max).set("step", props.step);
 }
 
 namespace {

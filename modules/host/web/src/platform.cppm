@@ -25,12 +25,13 @@ struct Canvas {
 // What a person did through the page's hidden DOM (assistive technology
 // moved the focus, or activated an element), or a request of window.omui's.
 struct Request {
-    enum class Kind : std::uint8_t { agent, focus, activate, link, scroll, media, file };
+    enum class Kind : std::uint8_t { agent, focus, activate, link, scroll, media, file, chosen };
     Kind        kind = Kind::agent;
     std::string text;  // agent: the request's line; link: the agent link's state (JSON); else the node's id
     int         x = 0, y = 0;  // scroll: where the page's element is scrolled to; media: which setting (0 dark, 1 reduced
                                // motion, 2 reduced transparency) and whether it holds; file: which asking (`fetch`'s
-                               // number) and whether it came — `text` its text, or why it did not
+                               // number) and whether it came — `text` its text, or why it did not;
+                               // chosen: which asking (`choose_files`'s number)
 };
 
 // What came since the last call: the page's events in order (the canvas's,
@@ -66,6 +67,12 @@ bool play_recording(std::string_view url, double at, double rate);
 void frame_began();
 // A file given to the person: the browser's download of it.
 bool offer_file(std::string_view name, std::string_view type, std::string_view bytes);
+
+// The browser's own chooser of files, for a press of the person's: `accept` as HTML has it (".png,.jpg"; empty: any). They
+// are told of by a Request of kind chosen with `number`, and taken then; none: the person chose none. False: no page.
+struct Chosen { std::string name, bytes; };
+bool choose_files(std::string_view accept, bool many, int number);
+[[nodiscard]] std::vector<Chosen> chosen(int number);
 
 // localStorage, where the page has it (keys as given: the caller prefixes them).
 [[nodiscard]] bool storage();

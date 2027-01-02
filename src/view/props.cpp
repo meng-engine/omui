@@ -36,7 +36,7 @@ constexpr std::array<std::string_view, 2> motion_props{"glyph_motion", "pixel_ef
 constexpr std::array<std::string_view, 1> slot_props{"motion"};
 
 // `undo_scope`: the node keeps its own history of what is done inside it (S-12).
-// `level`: a heading's level (its value, when its role is heading).
+// `level`: a heading's level (the property of its node, when its role is heading).
 constexpr std::array<std::string_view, 15> semantic_props{
     "label", "description", "role", "origin", "focusable", "disabled", "readonly", "verb", "verb_args", "effect", "answer", "person", "undo_scope",
     "selected", "level",

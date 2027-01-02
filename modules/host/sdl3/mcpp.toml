@@ -44,10 +44,10 @@ software-present = { forward = ["mcpplibs.mwrap.sdl3/no-render-accelerated"] }
 [dependencies]
 omui.host.desktop = { path = "../desktop" }
 omui.core = { path = "../../../." }
-mrender = { git = "https://github.com/meng-engine/mrender", rev = "1cee95e44cbc097a84f174964bc228175081b2ba" }
-mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "a41a60505eea6bf278fd30af7b561f7cfa485452" }
-mlibs.compose = { git = "https://github.com/meng-engine/mlibs", rev = "a41a60505eea6bf278fd30af7b561f7cfa485452" }
-mlibs.rhi = { git = "https://github.com/meng-engine/mlibs", rev = "a41a60505eea6bf278fd30af7b561f7cfa485452" }  # a device claims its windows (rhi::Target)
+mrender = { git = "https://github.com/meng-engine/mrender", rev = "c499427c0c46c6b56189597886d6ad5f04af902a" }
+mlibs.utils = { git = "https://github.com/meng-engine/mlibs", rev = "6505c50b3659e0af5c30c224b13ef493eed41cbd" }
+mlibs.compose = { git = "https://github.com/meng-engine/mlibs", rev = "6505c50b3659e0af5c30c224b13ef493eed41cbd" }
+mlibs.rhi = { git = "https://github.com/meng-engine/mlibs", rev = "6505c50b3659e0af5c30c224b13ef493eed41cbd" }  # a device claims its windows (rhi::Target)
 mcpplibs.os      = "0.4.27"
 mcpplibs.mwrap.sdl3 = "3.4.18.2"  # .2: SDL's switches as its features (no-hidapi, no-render-accelerated; D-355)
 
@@ -58,8 +58,8 @@ programs = "directory"  # tests/sdl3/: one program, each file run and filtered a
 "omui.host.desktop" = { path = "../desktop", features = ["services"] }  # … with the system's services, as the SDK has them
 omui.agent = { path = "../../agent" }
 "omui.accessibility" = { path = "../../accessibility" }
-"mlibs.text" = { git = "https://github.com/meng-engine/mlibs", rev = "a41a60505eea6bf278fd30af7b561f7cfa485452" }
-mlibs.text.harfbuzz = { git = "https://github.com/meng-engine/mlibs", rev = "a41a60505eea6bf278fd30af7b561f7cfa485452" }  # the shaper its tests draw text with (mlibs.text's slot)
+"mlibs.text" = { git = "https://github.com/meng-engine/mlibs", rev = "6505c50b3659e0af5c30c224b13ef493eed41cbd" }
+mlibs.text.harfbuzz = { git = "https://github.com/meng-engine/mlibs", rev = "6505c50b3659e0af5c30c224b13ef493eed41cbd" }  # the shaper its tests draw text with (mlibs.text's slot)
 mcpplibs.mtest = "0.11.7"
 omui.host.desktop.cts = { path = "../desktop/cts" }  # the window system's slot, held here
 # A web page in the system's own view (the macOS case): the web_view component.

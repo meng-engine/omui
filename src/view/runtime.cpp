@@ -3,6 +3,7 @@
 module omui.view;
 
 import std;
+import mcpplibs.os;
 import mlibs.stats;
 import omui.core;
 import meng.agent;
@@ -1436,6 +1437,47 @@ void Runtime::set_native_surfaces(NativeSurfaces surfaces) { impl_->native_surfa
 const Runtime::NativeSurfaces& Runtime::native_surfaces() const noexcept { return impl_->native_surfaces; }
 
 const std::vector<std::string>& Runtime::opened() const noexcept { return impl_->opened; }
+
+Runtime::ChosenFile::ChosenFile(std::filesystem::path path) : name_(mcpplibs::os::fs::utf8(path.filename())), path_(std::move(path)) {}
+Runtime::ChosenFile::ChosenFile(std::string name, Access access) : name_(std::move(name)), access_(std::make_shared<const Access>(std::move(access))) {}
+
+std::expected<std::string, std::string> Runtime::ChosenFile::read() const {
+    if (access_) return access_->read ? access_->read() : std::unexpected(std::format("{} cannot be read", name_));
+    return mcpplibs::os::fs::read(path_).transform_error([](const auto& error) { return error.message(); });
+}
+
+std::expected<void, std::string> Runtime::ChosenFile::write(std::string_view bytes) const {
+    if (access_) return access_->write ? access_->write(bytes) : std::unexpected(std::format("{} cannot be written", name_));
+    return mcpplibs::os::fs::write_atomic(path_, bytes).transform_error([](const auto& error) { return error.message(); });
+}
+
+std::expected<std::vector<Runtime::ChosenFile>, std::string> Runtime::ChosenFile::entries() const {
+    if (access_) return access_->entries ? access_->entries() : std::unexpected(std::format("{} is no directory", name_));
+    std::error_code         error;
+    std::vector<ChosenFile> all;
+    for (std::filesystem::directory_iterator at(path_, error), end; !error && at != end; at.increment(error)) all.emplace_back(at->path());
+    if (error) return std::unexpected(error.message());
+    std::ranges::sort(all, {}, &ChosenFile::name);
+    return all;
+}
+
+namespace {
+constexpr std::string_view given_as = "given:";  // no path of any system begins so
+}
+
+std::string Runtime::give_file(ChosenFile file) {
+    if (!file.path().empty()) return mcpplibs::os::fs::utf8(file.path());
+    std::string name = std::format("{}{}/{}", given_as, ++impl_->files_given, file.name());
+    impl_->given_files.emplace_back(name, std::move(file));
+    if (impl_->given_files.size() > given_kept) impl_->given_files.pop_front();
+    return name;
+}
+
+std::optional<Runtime::ChosenFile> Runtime::given_file(std::string_view name) const {
+    if (!name.starts_with(given_as)) return name.empty() ? std::nullopt : std::optional(ChosenFile(mcpplibs::os::fs::from_utf8(name)));
+    const auto found = std::ranges::find(impl_->given_files, name, &std::pair<std::string, ChosenFile>::first);
+    return found == impl_->given_files.end() ? std::nullopt : std::optional(found->second);
+}
 
 bool Runtime::offer_file(OfferedFile file) {
     if (file.name.empty() || file.name.find_first_of("/\\") != std::string::npos) return false;

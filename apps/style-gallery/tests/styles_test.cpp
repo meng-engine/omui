@@ -264,7 +264,7 @@ UTest cases{"showcase.styles", [] {
         a.h.settle();
         bool said = false;
         for (const auto& n : a.h.tree().snapshot().nodes)
-            if (n.id.ends_with("button-thickness") && n.value.get("value") && n.value.get("value")->as_double() == 60) said = true;
+            if (n.id.ends_with("button-thickness") && n.value.as_double() == 60) said = true;
         expect(said) << "the editor's thickness reads 60";
     };
 

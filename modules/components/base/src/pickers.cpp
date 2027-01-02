@@ -243,7 +243,9 @@ bool DatePicker::on_event(EventContext& ctx, const InputEvent& e) {
 
 void DatePicker::semantics(SemanticsContext&, spec::SemanticNode& node) const {
     if (node.name.empty()) node.name = props.label;
-    node.value = Value{}.set("value", props.value).set("min", props.min).set("max", props.max);
+    node.value = props.value;
+    if (!props.min.empty()) node.properties.set("earliest", props.min);
+    if (!props.max.empty()) node.properties.set("latest", props.max);
     node.states.set(State::expanded, expanded());
     node.states.set(State::collapsible);
 }
@@ -661,7 +663,8 @@ spec::SemanticNode TimePicker::item(std::string_view path, int part) const {
         n.role = Role::spin_button;
         n.name = part == 0 ? "Hours" : "Minutes";
         const std::int64_t v = part == 0 ? (props.hour12 ? (m / 60 % 12 == 0 ? 12 : m / 60 % 12) : m / 60) : m % 60;
-        n.value = Value{}.set("value", v).set("min", std::int64_t{part == 0 && props.hour12 ? 1 : 0}).set("max", std::int64_t{part == 0 ? (props.hour12 ? 12 : 23) : 59});
+        n.value = v;
+        n.properties.set("min", part == 0 && props.hour12 ? 1 : 0).set("max", part == 0 ? (props.hour12 ? 12 : 23) : 59);
         if (!props.disabled) {
             for (const char* a : {"increment", "decrement"}) n.actions.push_back({a, Effect::reversible, {}, {}, {}});
             // A whole number; the picker's own HH:MM taken back here too (S-12): any.
@@ -883,15 +886,25 @@ spec::SemanticNode ColorPicker::item(std::string_view path, std::string_view key
     if (key == "hue") {
         n.role = Role::slider;
         n.name = "Hue";
-        n.value = Value{}.set("value", std::round(hue_)).set("min", 0.0).set("max", 360.0);
+        n.value = std::round(hue_);
+        n.properties.set("min", 0.0).set("max", 360.0);
         for (const char* a : {"increment", "decrement"}) n.actions.push_back({a, Effect::reversible, {}, {}, {}});
         n.actions.push_back({"set_value", Effect::reversible, {}, {}, {{"value", "any"}}});  // degrees; the picker's #rrggbb taken back here too
         at = "at:hue";
     } else if (key == "field") {
-        n.role = Role::slider;
+        n.role = Role::group;
         n.name = "Saturation and brightness";
         n.value = Value{}.set("saturation", std::round(hsv.s * 100)).set("brightness", std::round(hsv.v * 100));
         n.actions.push_back({"set_value", Effect::reversible, {}, {}, {{"saturation", "f64"}, {"brightness", "f64"}}});
+        at = "at:field";
+    } else if (key == "saturation" || key == "brightness") {
+        // The field's two ways, a slider each: what a keyboard and a screen reader step.
+        n.role = Role::slider;
+        n.name = key == "saturation" ? "Saturation" : "Brightness";
+        n.value = std::round((key == "saturation" ? hsv.s : hsv.v) * 100);
+        n.properties.set("min", 0.0).set("max", 100.0);
+        for (const char* a : {"increment", "decrement"}) n.actions.push_back({a, Effect::reversible, {}, {}, {}});
+        n.actions.push_back({"set_value", Effect::reversible, {}, {}, {{"value", "any"}}});
         at = "at:field";
     } else {
         const std::size_t i = std::stoul(std::string(key.substr(7)));  // swatch_<n>
@@ -910,14 +923,13 @@ spec::SemanticNode ColorPicker::item(std::string_view path, std::string_view key
 std::vector<spec::SemanticNode> ColorPicker::virtual_items(std::string_view path) const {
     std::vector<spec::SemanticNode> out;
     if (!expanded()) return out;
-    out.push_back(item(path, "field"));
-    out.push_back(item(path, "hue"));
+    for (const std::string_view part : {"field", "saturation", "brightness", "hue"}) out.push_back(item(path, part));
     for (std::size_t i = 0; i < props.swatches.size(); ++i) out.push_back(item(path, std::format("swatch_{}", i)));
     return out;
 }
 
 std::optional<spec::SemanticNode> ColorPicker::virtual_item(std::string_view path, std::string_view key) const {
-    if (key == "hue" || key == "field") return item(path, key);
+    if (key == "hue" || key == "field" || key == "saturation" || key == "brightness") return item(path, key);
     if (key.starts_with("swatch_")) {
         std::size_t i = 0;
         const std::string_view n = key.substr(7);
@@ -938,6 +950,13 @@ ActResult ColorPicker::act_item(ActContext& ctx, std::string_view key, std::stri
         } else h += action == "increment" ? 5 : -5;
         h = std::fmod(std::fmod(h, 360.0) + 360.0, 360.0);
         return take(picking::hex(picking::from_hsv({h, hsv.s, hsv.v})), h);
+    }
+    if ((key == "saturation" || key == "brightness") && (action == "increment" || action == "decrement" || (action == "set_value" && given && given->is_number()))) {
+        const double was = (key == "saturation" ? hsv.s : hsv.v) * 100;
+        const double to = action == "set_value" ? given->as_double() : was + (action == "increment" ? 5 : -5);
+        if (action == "set_value" && (to < 0 || to > 100)) return ActResult::fail(std::format("a {} is 0–100", key));
+        const double share = std::clamp(to, 0.0, 100.0) / 100;
+        return take(picking::hex(picking::from_hsv({hue_, key == "saturation" ? share : hsv.s, key == "brightness" ? share : hsv.v})), hue_);
     }
     if (key == "field" && action == "set_value" && !given) {
         const Value* s = ctx.args.get("saturation");

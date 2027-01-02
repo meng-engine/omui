@@ -249,7 +249,7 @@ bool Pagination::on_event(EventContext& ctx, const InputEvent& e) {
 
 void Pagination::semantics(SemanticsContext&, spec::SemanticNode& node) const {
     if (node.name.empty()) node.name = props.label;
-    node.value = Value{}.set("value", std::clamp<std::int64_t>(props.page, 1, pages())).set("min", std::int64_t{1}).set("max", pages());
+    node.value = std::clamp<std::int64_t>(props.page, 1, pages());  // the last page is among its links
 }
 
 std::vector<spec::SemanticNode> Pagination::virtual_items(std::string_view path) const {

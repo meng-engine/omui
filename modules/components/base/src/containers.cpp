@@ -236,7 +236,7 @@ ActResult SplitView::decrement(ActContext&) { return to(props.ratio - split_step
 
 void SplitView::semantics(SemanticsContext&, spec::SemanticNode& node) const {
     if (node.name.empty()) node.name = props.label;
-    node.value = Value{}.set("ratio", props.ratio);
+    node.value = props.ratio;
 }
 
 std::vector<spec::SemanticNode> SplitView::virtual_items(std::string_view path) const { return {*virtual_item(path, "handle")}; }
@@ -248,7 +248,8 @@ std::optional<spec::SemanticNode> SplitView::virtual_item(std::string_view path,
     n.role = Role::splitter;
     n.name = props.label.empty() ? std::string("Resize") : std::format("Resize {}", props.label);
     const double lo = std::clamp(props.min, 0.0, 0.5);
-    n.value = Value{}.set("value", std::round(props.ratio * 100)).set("min", std::round(lo * 100)).set("max", std::round((1 - lo) * 100));
+    n.value = std::round(props.ratio * 100);
+    n.properties.set("min", std::round(lo * 100)).set("max", std::round((1 - lo) * 100));
     if (attached()) {
         const Rect me = services().bounds(node()), h = handle();
         n.bounds = spec::Rect{me.x + h.x, me.y + h.y, h.width, h.height};

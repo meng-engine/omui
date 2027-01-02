@@ -297,6 +297,15 @@ Registry read_registry(const std::filesystem::path& dir, Diagnostics& diags) {
     };
     auto file_of = [&](std::string_view name) { return mcpplibs::os::fs::generic_utf8(dir / name); };
 
+    // Each has a word in both translations, or says why it has none (S-19).
+    const auto worded = [&](Reader& r, Worded& x, const Node& e, std::string_view what) {
+        x.aria = r.str(e, "aria", true);
+        x.accesskit = r.str(e, "accesskit", true);
+        x.why = r.str(e, "why");
+        if ((x.aria == "-" || x.accesskit == "-") == x.why.empty())
+            diags.error(x.loc, std::format("{} `{}`: `why` says why it has no word (`-`), and only then", what, x.name));
+    };
+
     if (auto t = load("roles.json")) {
         Reader r{*t, diags};
         const Node root = t->root();
@@ -307,6 +316,11 @@ Registry read_registry(const std::filesystem::path& dir, Diagnostics& diags) {
             x.aria = r.str(e, "aria");
             x.accesskit = r.str(e, "accesskit");
             x.interactive = r.boolean(e, "interactive", false);
+            x.tells = r.str(e, "tells");
+            x.number = r.boolean(e, "number", false);
+            x.live = r.str(e, "live");
+            if (!x.tells.empty() && x.tells != "checked" && x.tells != "selected") diags.error(x.loc, std::format("role `{}`: `tells` is checked or selected", x.name));
+            if (!x.live.empty() && x.live != "polite" && x.live != "assertive") diags.error(x.loc, std::format("role `{}`: `live` is polite or assertive", x.name));
             reg.roles.push_back(std::move(x));
         });
     }
@@ -316,6 +330,7 @@ Registry read_registry(const std::filesystem::path& dir, Diagnostics& diags) {
         r.each(root, "state", [&](const Node& e) {
             State x;
             r.named(x, e);
+            worded(r, x, e, "state");
             reg.states.push_back(std::move(x));
         });
     }
@@ -345,6 +360,7 @@ Registry read_registry(const std::filesystem::path& dir, Diagnostics& diags) {
         r.each(root, "property", [&](const Node& e) {
             NodeProperty x;
             r.named(x, e);
+            worded(r, x, e, "property");
             x.type = r.str(e, "type", true);
             x.values = r.strings(e, "values");
             x.roles = r.strings(e, "roles");
@@ -368,6 +384,9 @@ Registry read_registry(const std::filesystem::path& dir, Diagnostics& diags) {
         r.each(root, "action", [&](const Node& e) {
             Action x;
             r.named(x, e);
+            x.accesskit = r.str(e, "accesskit", true);
+            x.why = r.str(e, "why");
+            if ((x.accesskit == "-") == x.why.empty()) diags.error(x.loc, std::format("action `{}`: `why` says why it has no word (`-`), and only then", x.name));
             x.effect = r.str(e, "effect", true);
             x.args = r.args(e, "args");
             reg.actions.push_back(std::move(x));
@@ -490,9 +509,9 @@ Registry read_registry(const std::filesystem::path& dir, Diagnostics& diags) {
     unique_names(reg.node_properties, "property", diags);
     unique_names(reg.marks, "mark", diags);
     for (const NodeProperty& property : reg.node_properties) {
-        constexpr std::array<std::string_view, 4> node_property_types{"bool", "i64", "string", "enum"};
+        constexpr std::array<std::string_view, 6> node_property_types{"bool", "i64", "f64", "string", "list<string>", "enum"};
         if (std::ranges::find(node_property_types, property.type) == node_property_types.end())
-            diags.error(property.loc, std::format("property `{}` has type `{}`", property.name, property.type), "bool, i64, string or enum");
+            diags.error(property.loc, std::format("property `{}` has type `{}`", property.name, property.type), "bool, i64, f64, string, list<string> or enum");
         if ((property.type == "enum") == property.values.empty())
             diags.error(property.loc, std::format("property `{}`: an enum states its values, no other type does", property.name));
         for (const std::string& role : property.roles)

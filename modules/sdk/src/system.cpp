@@ -99,7 +99,7 @@ struct System::Impl {
         FilesChosen chosen = std::move(picker->chosen);
         picker.reset();
         runtime.unmount(files_slot);
-        if (chosen) chosen(std::move(paths));
+        if (chosen) chosen(paths | std::views::transform([](std::filesystem::path& path) { return ChosenFile(std::move(path)); }) | std::ranges::to<std::vector>());
     }
 
     void enter(std::size_t index, const std::shared_ptr<Impl>& self) {
@@ -310,8 +310,8 @@ void System::choose_files(FileChoice choice, FilesChosen chosen) {
             // The answer may come on another thread, and after the window is gone: posted to the UI thread while it is there.
             const UiQueue::Poster to_window = d.runtime.queue().poster();
             const auto shared = std::make_shared<FilesChosen>(std::move(chosen));
-            if (native(choice, [to_window, shared](std::vector<std::filesystem::path> paths) {
-                    to_window.post([shared, paths = std::move(paths)]() mutable { (*shared)(std::move(paths)); });
+            if (native(choice, [to_window, shared](std::vector<ChosenFile> files) {
+                    to_window.post([shared, files = std::move(files)]() mutable { (*shared)(std::move(files)); });
                 }))
                 return;
             chosen = std::move(*shared);

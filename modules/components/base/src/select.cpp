@@ -204,6 +204,7 @@ bool SelectPopup::on_event(EventContext&, const InputEvent& e) {
 }
 
 void SelectPopup::semantics(SemanticsContext&, spec::SemanticNode& node) const {
+    if (node.name.empty()) node.name = services_->get(services_->parent(node_), "label").as_string();  // its select's
     node.actions.push_back({"dismiss", Effect::reversible, {}, {}, {}});
 }
 
